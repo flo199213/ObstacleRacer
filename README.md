@@ -12,7 +12,7 @@ von oben im Comic-Stil** generiert.
 
 ## Anforderungen
 1. **Plattform:** reine Browser-Anwendung, eine einzige Datei `index.html`, ohne Build und ohne Server. Muss am Handy testbar sein.
-2. **Startzustand:** Der Bildschirm ist komplett schwarz, damit der Beamer kein Licht projiziert. Es gibt keine sichtbaren Bedienelemente.
+2. **Startzustand:** Der Bildschirm ist komplett schwarz, damit der Beamer kein Licht projiziert. Nur wenn gar nichts angezeigt wird (keine Objekte, keine Strecke, kein Menü), erscheint mittig der Button „Jetzt loslegen“. Er öffnet direkt das Hauptmenü.
 3. **Menü:** Langes Tippen bzw. Klicken (ca. 550 ms) auf eine freie Fläche öffnet das Menü. Am Desktop geht auch ein Rechtsklick.
 4. **Objekte anlegen und bearbeiten:** PowerPoint-ähnlich, mit dem Finger bedienbar, jederzeit änderbar.
    - Formen: Rechteck, Abgerundet, Kreis, Ellipse, Dreieck, rechtwinkliges Dreieck, Raute, Trapez,
@@ -44,6 +44,15 @@ von oben im Comic-Stil** generiert.
      Im späteren Spiel sollen die Fahrzeuge hier herausfahren und einen Boxenstopp machen können.
    - Teile mit Fahrtrichtung (Start/Ziel, Boxengasse) haben im Objektmenü „Fahrtrichtung umkehren“.
    - Wird ein Teil verändert, wird die bisherige Strecke verworfen und muss neu generiert werden.
+10. **Live-Prüfung der Teile:** Liegt ein festes Teil zu nah am Rand oder an einem Hindernis, wird schon beim Verschieben rot gestrichelt eingezeichnet, wo die Strecke verlaufen würde.
+    Dazu gehören die Fahrbahnkanten samt Verlängerung und, falls hinter einem Ende keine glatte Kurve passt, die engstmöglichen 90°-Anschlusskurven nach links und rechts.
+    So lassen sich Fehler direkt beim Einrichten finden.
+11. **Rasen darf überlappen:** Der Rasen fester Teile darf über den Bildschirmrand oder über Hindernisse ragen. Frei liegen müssen nur Asphalt und Curbs. Beim Generieren wird der Rasen dort gekürzt.
+12. **Maßstab:** In den Strecken-Einstellungen gibt es einen Regler von 50 bis 160 %. Er skaliert Streckenbreite und Streckenteile relativ zur Bildschirmgröße.
+13. **Keine Knicke:** Die Strecke muss überall glatt aussehen, auch an der Innenkante, an den Übergängen zu festen Teilen und wo sich die Breite ändert.
+14. **Unmöglich = rot gestrichelt:** Ist es irgendwo zu eng oder nicht machbar, wird das immer rot gestrichelt angezeigt:
+    - live bei den Teilen (Punkt 10)
+    - nach einer gescheiterten Generierung: der beste Versuch gestrichelt, die zu engen Stellen dick markiert
 
 ## Entscheidungen
 | Datum | Entscheidung | Begründung |
@@ -57,6 +66,9 @@ von oben im Comic-Stil** generiert.
 | 2026-12-10 | Feste Streckenteile werden im Generator „gepinnt“; nur die Verbindungen dazwischen werden generiert | Die Teile behalten ihre Lage und die Strecke führt garantiert durch sie hindurch |
 | 2026-12-10 | Höchstens eine Brücke mit Durchfahrt und ein Start/Ziel pro Strecke | Mit einer Brücke ergibt sich genau eine Achterschleife. Mehr Brücken bräuchten eine andere Topologie. |
 | 2026-12-10 | Teile werden in Einheiten der Standardbreite definiert (u = 0,14·min(W,H)) | Sie passen immer zur Strecke, unabhängig von der Auflösung |
+| 2026-12-10 | Glattheitsregel: Die Innenkante darf höchstens 75 % des Kurvenradius der Mittellinie erreichen (`SMOOTH`) und muss mindestens 0,45·hw Radius behalten. Die Breite ändert sich höchstens um 0,22 Punktabstand pro Punkt (`coneLimit`). | Keine sichtbaren Knicke an Innenkanten und an Breitenwechseln |
+| 2026-12-10 | An festen Teilen geht die Strecke zuerst 3 Punkte exakt geradeaus weiter, dann folgt eine krümmungsglättende Bilaplace-Glättung | Laplace-Glättung allein erzeugt an eingespannten Enden zwangsläufig Knicke |
+| 2026-12-10 | Findet der Generator bei „Schwer“ oder „Mittel“ nichts, versucht er es nach 2,5 s eine Stufe leichter und nach 4,5 s mit „Leicht“ | Besonders mit Brücke (Acht) passen sonst oft keine glatten Strecken |
 | 2026-12-10 | Testbar am Handy über ein claude.ai-Artifact: https://claude.ai/artifact/9EKjEW1z5QpnULU2NFeeoe | Das Repo ist privat, daher ist GitHub Pages nicht ohne Weiteres möglich. Das Artifact ist für den Eigentümer eingeloggt abrufbar. |
 
 ## Architektur / Technik
@@ -78,10 +90,13 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
   Ein Objekt sieht so aus: `{id, piece: true, type, x, y, rot, flip, w, h}`. `w` und `h` werden von `syncPiece()` aus u berechnet.
   `pieceGeom()` liefert die Weltkoordinaten der Fahrlinien sowie Geisterpunkte (Boxengasse und Garagen, von denen sich die Strecke fernhalten muss) und die Deko-Daten.
 - **Streckengenerator** (`generateTrack` → `prepare` → wiederholt `attempt`):
-  1. `prepare()` prüft:
+  1. `prepare()` prüft über `checkPieces()` mit direktem Polygon-Abstand (`clearanceFn`):
      - höchstens eine Brücke und ein Start/Ziel
-     - Abstand der Teile zu Hindernissen und zum Rand
+     - Asphalt und Curbs der Teile samt Verlängerung um 0,5 u (`leadPts`) frei von Hindernissen und Rand. Der Rasen zählt nicht.
+     - hinter jedem Ende passt eine 90°-Kurve mit Mindestradius nach links oder rechts (`turnArcs`, `turnOk`)
      - keine Überlappung zwischen Teilen
+
+     Dieselbe Prüfung zeichnet ohne Strecke bei jedem `draw()` die rote Live-Anzeige (`drawPieceIssues`).
 
      Danach baut `buildField()` ein vorzeichenbehaftetes Distanzfeld (nur Hindernisse) auf einem Raster (Zelle ≈ min(W,H)/110).
   2. Grobe Reihenfolge der Runde:
@@ -91,36 +106,48 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
        Schleife 2 von B zurück zu A. Die Schleifen-Mittelpunkte liegen auf der Achse (Richtung A − Richtung B) ± durch den Brückenmittelpunkt.
        Die übrigen Teile werden der Schleife auf ihrer Seite zugeordnet.
      - Wie viele Kontrollpunkte es gibt und wie weit sie nach innen gezogen werden, bestimmen Größe (`SIZE`) und Schwierigkeit (`DIFF`).
+       In den Brückenschleifen liegen die Punkte auf mindestens 65 % des Schleifenradius.
+     - Kontrollpunkte, die von einem Teil-Ende aus nur mit zu engem Wendekreis erreichbar wären (im Umkreis von 2,2 u), werden verworfen (`badTurn`).
   3. Segmente: Teile sind gepinnt, die Verbindungen dazwischen sind frei. Eine Verbindung startet als Catmull-Rom-Kurve mit Führungspunkten in Verlängerung der Teile (0,5 u).
   4. „Elastic Band“ mit 80 Iterationen. Es bewegt nur freie Punkte. Dabei wirken diese Kräfte:
      - Laplace-Glättung, an engen Kurven verstärkt mit größerem Abstand
      - Abstoßung von Hindernissen auf 1,15-fache Standardbreite
      - Selbstabstoßung, wobei Paare innerhalb der Brücke ausgenommen sind
      - Abstoßung von Geisterpunkten
-     - Tangenten-Zug: Die ersten bzw. letzten 6 Punkte einer Verbindung werden in die Verlängerung des angrenzenden Teils gezogen, damit es keine Knicke gibt.
-  5. Breite: Standardbreite, nur gekürzt durch Hindernisabstand, Kurvenradius, Nähe zu anderen Streckenteilen oder Geisterpunkte.
-     Danach Min-Filter und Mittelung (R = 4). Gepinnte Teile haben immer die Standardbreite.
-  6. Verworfen wird eine Strecke, wenn:
-     - die halbe Breite unter `minHW` fällt
+     - ab Iteration 40 Mindestradius-Kraft `curvePush`: Punkte im Bogenabstand k müssen mindestens die Sehne eines Kreises mit `Rmin` = (hw + Curb)/`SMOOTH`·1,08 auseinander liegen
+     - `tangentPull`: Die ersten bzw. letzten 3 Punkte einer Verbindung liegen exakt in der Verlängerung des angrenzenden Teils (`HARD`). Die nächsten 4 (`LEAD`) werden weich dorthin gezogen.
+  5. **Ausrunden** (bis 60 Iterationen): Bilaplace-Glättung 4. Ordnung, die die Krümmung glättet. Der Nachbarabstand ist mehrstufig: 4, dann 2, dann 1.
+     An Stellen mit Radius < `rFair` wird stärker geglättet und zusätzlich `curvePush` angewandt. Dabei wirken weiter Hindernis-Abstoßung und die harte Tangentenführung.
+  6. Breite: Standardbreite, nur gekürzt durch
+     - Hindernisabstand
+     - Kurvenradius: hw ≤ min(Radius·`SMOOTH`, Radius − 0,45·hw₀) − Curb
+     - Nähe zu anderen Streckenabschnitten oder festen Teilen
+     - Geisterpunkte (nur freie Punkte)
+
+     Danach `coneLimit` (Steigung ≤ 0,22 Punktabstand pro Punkt) sowie Min-Filter und Mittelung (R = 3).
+     Feste Teile dürfen dabei sanft auf bis zu 88 % mitverjüngt werden, damit keine Stufe entsteht.
+  7. Verworfen (ungültig) wird eine Strecke, wenn:
+     - eine freie halbe Breite unter `minHW` fällt
+     - ein fester Punkt zu eng gekrümmt ist oder unter 88 % verjüngt werden müsste
      - sie kürzer als 1,2·min(W,H) ist
-     - sie mehr als 2 echte Knicke hat (Radius < 0,6·(halbe Breite + Curb))
-  7. **Bewertung** (kleiner ist besser), aus diesen Anteilen:
+
+     Ungültige Versuche liefern `{invalid, viol, fail}`. Der Versuch mit den wenigsten Verstößen wird bei einem Fehlschlag als `state.failTrack` rot gestrichelt gezeigt (`drawFail`), die zu engen Stellen dick.
+  8. **Bewertung** (kleiner ist besser), aus diesen Anteilen:
 
      | Anteil | Gewicht |
      |---|---|
      | Anteil verengter Punkte | ×25 |
-     | zu enge Kurven | ×0,3 |
-     | Knicke | ×2 |
      | Abweichung der Kurvenzahl (`countCurves`) vom Zielbereich | ×1,2 |
      | Abweichung der Ausdehnung vom Zielbereich der Größe | ×12 |
 
-     Der Generator sucht bis zu 2 s die beste Strecke und bricht früher ab, wenn eine fast perfekte gefunden ist. Findet er nach 6 s keine gültige, erscheint die Fehlermeldung.
-  8. Zusätzlich werden berechnet:
-     - Rasen
+     Der Generator sucht bis zu 2 s die beste Strecke und bricht früher ab, wenn eine fast perfekte gefunden ist.
+     Ohne Treffer versucht er es nach 2,5 s eine Schwierigkeitsstufe leichter und nach 4,5 s mit „Leicht“. Findet er nach 6 s keine gültige, erscheint die Fehlermeldung.
+  9. Zusätzlich werden berechnet:
+     - Rasen, gekürzt an Hindernissen und Rand sowie in engen Kurven
      - Curbs
      - Start: Start/Ziel-Teil, sonst die geradeste Stelle
      - zufällige Fahrtrichtung, nur wenn kein Teil eine feste Richtung hat
-  9. Kurvenzahl-Ziele `DIFF[*].curves[size]`:
+  10. Kurvenzahl-Ziele `DIFF[*].curves[size]`:
 
      | | Klein | Mittel | Groß |
      |---|---|---|---|
@@ -133,13 +160,15 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
 
   | Parameter | Wert |
   |---|---|
-  | halbe Standardbreite `hw` | 0,07·m (u = 2·hw) |
-  | min. halbe Breite | 0,026·m |
-  | Curb | 0,014·m |
+  | halbe Standardbreite `hw` | 0,07·m·Maßstab (u = 2·hw) |
+  | min. halbe Breite | 0,37·hw |
+  | Curb | 0,2·hw |
   | Sicherheitsabstand | 0,008·m |
-  | Abstand zwischen Streckenteilen | 0,02·m |
-  | Rasen max. | 0,045·m |
-  | Punktabstand | m/90 |
+  | Abstand zwischen Streckenteilen | 0,28·hw |
+  | Rasen max. | 0,64·hw |
+  | Punktabstand | hw/6,3 |
+
+  Der Maßstab steht in `state.settings.scale` (Standard 1).
 - **Darstellung**: `drawRoad()` zeichnet offene und geschlossene Straßen. Die Bänder bestehen aus Vierecken pro Segment, damit sich kreuzende Abschnitte bei der Brücke korrekt gefüllt werden.
   Innenkanten werden in engen Kurven auf den Kurvenradius begrenzt (`clampedOffs`).
   Die Ebenen werden in dieser Reihenfolge gezeichnet:
@@ -152,20 +181,33 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
   7. Richtungspfeile
   8. Deko: Boxengasse, Kuppe, Brücke. Die Brücke kommt zuletzt mit Schatten, Geländer und Fugen.
 
-  Ganz zum Schluss kommen die Hindernisse in Schwarz. Ohne generierte Strecke werden die Teile einzeln gezeichnet (`drawPieceAlone`).
+  Ganz zum Schluss kommen die Hindernisse in Schwarz. Ohne generierte Strecke werden die Teile einzeln gezeichnet (`drawPieceAlone`), dazu die rote Live-Prüfung (`drawPieceIssues`).
+  Rot ist `#ff3b30`. Der Button „Jetzt loslegen“ (`#startBtn`) wird über `updateStartBtn()` ein- und ausgeblendet.
 - **Debug/Test:** `window.ObstacleRacer` stellt `state`, `generateTrack`, `attempt`, `params`, `prepare`, `syncPiece`, `countCurves`, `draw`, `save` und `FAIL` (Zähler der Ablehnungsgründe) bereit.
 
 ## Aktueller Stand
-- Version 2 mit Strecken-Einstellungen, Standardbreite als Regel und festen Streckenteilen inkl. Achterschleife mit Brücke.
+- Version 3:
+  - Maßstab-Regler
+  - Button „Jetzt loslegen“
+  - rote Live-Prüfung der Teile inkl. Anschlusskurven
+  - Rasen darf überlappen
+  - glatte, knickfreie Strecken: harte Tangentenführung, Bilaplace-Ausrunden, Glattheitsregel, Breiten-Kegel
+  - roter Fehlversuch bei unmöglichen Strecken
 - Mit Chromium/Playwright getestet:
-  - **Beamer-Format 1280×720 mit 2 Hindernissen:** Für alle 9 Kombinationen aus Größe und Schwierigkeit werden Strecken gefunden.
-    Bei Mittel und Groß sind fast alle Strecken auf Standardbreite.
-  - **Szenarien mit Teilen:** Start/Ziel, Boxengasse, Kuppe und Kurve 90° funktionieren zusammen. Die Brücke funktioniert allein und zusammen mit Start/Ziel.
-  - **Fehlermeldungen:** Liegt ein Teil zu nah an einem Hindernis oder am Rand, nennt die Meldung das betroffene Teil. Ist gar keine Runde möglich, erscheint die allgemeine Fehlermeldung.
-  - **iPhone-Simulation:** Die Reiter, die Einstellungen und das Platzieren eines Teils funktionieren.
+  - **Beamer-Format 1280×720 mit 2 Hindernissen**, je 30 Einzelversuche: 9–30 gültig je Kombination aus Größe und Schwierigkeit, 33–72 ms pro Versuch.
+    Damit wird in jeder Kombination innerhalb von etwa 2 s eine Strecke gefunden.
+  - **Generierung mit Teilen**, je 4 Durchläufe pro Schwierigkeit, alle erfolgreich:
+    - Start/Ziel unten oder oben
+    - Kurve 90° mit Kreis-Hindernis
+    - Brücke: Leicht ca. 1 s, Mittel ca. 3 s, Schwer ca. 5 s über die Rückfallebene
+  - Zu nah am Rand liegende Teile werden sofort mit Meldung und roter Anzeige abgelehnt, z. B. eine Kuppe 125 px unter dem oberen Rand oder eine Brücke neben einem Stern.
+  - **iPhone-Simulation:**
+    - „Jetzt loslegen“ erscheint auf leerem Schirm und öffnet das Menü.
+    - Das Platzieren eines Teils funktioniert, die rote Anzeige erscheint live beim Ziehen an den Rand.
+    - Der Maßstab-Regler greift.
 - **Bekannte Einschränkungen:**
-  - Liegt ein festes Teil direkt am Rand oder in einer Ecke, muss die Strecke direkt danach eng abbiegen. Dann können an der Innenkante kleine Kerben sichtbar sein.
   - Bei kleiner Runde mit Schwierigkeit „Schwer“ passen nur wenige Kurven auf die Fläche.
+  - Ist der beste Versuch ein Fehlschlag, kann seine rote Linie selbst verschlungen aussehen. Sie zeigt nur, wo es zu eng ist.
 - Am Handy aufrufbar unter https://claude.ai/artifact/9EKjEW1z5QpnULU2NFeeoe. Nach Änderungen an `index.html` muss das Artifact neu veröffentlicht werden (Slug `42a551e6-7b12-4ec1-9488-0230a6b8444d`).
 
 ## Offene Punkte / Nächste Schritte
