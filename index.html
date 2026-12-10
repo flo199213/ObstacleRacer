@@ -454,7 +454,7 @@ document.getElementById('gbUndo').onclick = () => { state.guide.pop(); state.fai
 document.getElementById('gbClear').onclick = () => { state.guide = []; state.failTrack = null; save(); draw(); };
 function reverseRace() {
   const t = state.track; if (!t) return;
-  const n = t.pts.length; t.pts.reverse(); t.hw.reverse(); t.gw.reverse(); t.kerbOn.reverse(); t.start = n - 1 - t.start;
+  const n = t.pts.length; t.pts.reverse(); t.hw.reverse(); [t.gw, t.gw2] = [(t.gw2 || t.gw).slice().reverse(), t.gw.slice().reverse()]; t.kerbOn.reverse(); t.start = n - 1 - t.start;
   for (const o of state.objects) if (o.piece && PIECES[o.type].fixed) { o.rot += Math.PI; if (PIECES[o.type].mirror) o.flip = !o.flip; }
   state.guide = state.guide.slice().reverse().map(st => st.slice().reverse());
   save(); draw();
@@ -1462,7 +1462,16 @@ function attempt(P, prep, S) {
   const rd = (v, [a, b]) => v < a ? a - v : v > b ? v - b : 0;
   const score = narrow / n * 25 + rd(curves, df.curves[S.size]) * 1.2 + rd(ext, sz.ext) * 12;
   // Rasen, Curbs, Start
-  const gw = minFilterSmooth(cl.map((c, i) => clamp(Math.min(c - hw[i] - P.kerb - P.margin * 0.5, rad[i] * SMOOTH - hw[i] - P.kerb), 0, P.grassMax)), 4);
+  // Rasen je Seite getrennt: nur die Seite, auf der ein Hindernis/Rand liegt, wird gekürzt; die Kurven-Innenseite zusätzlich nach Radius
+  const Ng = normals(pts, true);
+  const grassSide = sg => minFilterSmooth(pts.map((p, i) => {
+    const e = hw[i] + P.kerb, q = [p[0] + Ng[i][0] * sg * e, p[1] + Ng[i][1] * sg * e];
+    let g = F.at(q[0], q[1]) - P.margin * 0.5;
+    const a = pts[mod(i - 1, n)], b = pts[(i + 1) % n], inner = Math.sign(V.cross(V.sub(p, a), V.sub(b, p))) === sg;
+    if (inner) g = Math.min(g, rad[i] * SMOOTH - hw[i] - P.kerb);
+    return clamp(g, 0, P.grassMax);
+  }), 4);
+  let gw = grassSide(1), gw2 = grassSide(-1);
   const kerbOn = kerbFlags(rad, P.hw);
   let start = A.startIdx;
   if (start < 0) {
@@ -1470,10 +1479,10 @@ function attempt(P, prep, S) {
     const noStart = new Set(G.filter(g => ['bridge', 'hill', 'pit'].includes(g.type)).map(g => g.k));
     for (let i = 0; i < n; i++) { if (A.pin[i] && (A.zone[i] >= 0 || noStart.has(A.piece[i]))) continue; let s = 0; for (let k = -10; k <= 10; k++) s += kap[mod(i + k, n)]; if (s < bs) { bs = s; start = i; } }
   }
-  if (!anyFixed && !guide.any && Math.random() < 0.5) { pts.reverse(); hw.reverse(); gw.reverse(); kerbOn.reverse(); start = n - 1 - start; }
+  if (!anyFixed && !guide.any && Math.random() < 0.5) { pts.reverse(); hw.reverse(); [gw, gw2] = [gw2.reverse(), gw.reverse()]; kerbOn.reverse(); start = n - 1 - start; }
   const r1 = v => Math.round(v * 10) / 10;
   return { score, curves, ext, narrow,
-    track: { W, H, sp, kerbW: P.kerb, hw0: P.hw, pts: pts.map(p => [r1(p[0]), r1(p[1])]), hw: hw.map(r1), gw: gw.map(r1), kerbOn, start, decor: G.flatMap(g => g.decor) } };
+    track: { W, H, sp, kerbW: P.kerb, hw0: P.hw, pts: pts.map(p => [r1(p[0]), r1(p[1])]), hw: hw.map(r1), gw: gw.map(r1), gw2: gw2.map(r1), kerbOn, start, decor: G.flatMap(g => g.decor) } };
 }
 const FAIL = {};
 const fail = r => { FAIL[r] = (FAIL[r] || 0) + 1; return null; };
@@ -1530,15 +1539,15 @@ function clampedOffs(pts, N, closed) {
   return f => pts.map((p, i) => { let d = f(i); if (side[i] && Math.sign(d) === side[i] && rr[i] > Math.abs(d) * 0.5) d = side[i] * Math.min(Math.abs(d), rr[i] * 0.92); return [p[0] + N[i][0] * d, p[1] + N[i][1] * d]; });
 }
 function drawRoad(R, N, D) {
-  const { pts, hw, gw, kerbOn, closed } = R, n = pts.length, { lw, kerbW } = D, pat = getPatterns();
+  const { pts, hw, gw, kerbOn, closed } = R, gw2 = R.gw2 || gw, n = pts.length, { lw, kerbW } = D, pat = getPatterns();
   const offs = (_p, _N, f) => off(f), off = clampedOffs(pts, N, closed);
   const bandPath = (_p, _N, cl, fa, fb) => { const A = off(fa), B = off(fb), lastI = cl ? n : n - 1; ctx.beginPath();
     for (let i = 0; i < lastI; i++) { const j = (i + 1) % n; ctx.moveTo(...A[i]); ctx.lineTo(...A[j]); ctx.lineTo(...B[j]); ctx.lineTo(...B[i]); ctx.closePath(); } };
-  const kOut = i => hw[i] + kerbW, gOut = i => hw[i] + kerbW + gw[i], neg = f => i => -f(i);
+  const kOut = i => hw[i] + kerbW, gOut = i => hw[i] + kerbW + gw[i], gIn = i => -(hw[i] + kerbW + gw2[i]), neg = f => i => -f(i);
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  bandPath(pts, N, closed, gOut, neg(gOut)); ctx.fillStyle = '#3fae49'; ctx.fill(); ctx.fillStyle = pat.grass; ctx.fill();
+  bandPath(pts, N, closed, gOut, gIn); ctx.fillStyle = '#3fae49'; ctx.fill(); ctx.fillStyle = pat.grass; ctx.fill();
   ctx.strokeStyle = '#1f7a2e'; ctx.lineWidth = lw * 1.4;
-  for (const f of [gOut, neg(gOut)]) { linePath(offs(pts, N, f), closed); ctx.stroke(); }
+  for (const f of [gOut, gIn]) { linePath(offs(pts, N, f), closed); ctx.stroke(); }
   bandPath(pts, N, closed, kOut, neg(kOut)); ctx.fillStyle = '#f4f4f4'; ctx.fill();
   const stripe = Math.max(2, Math.round(kerbW * 2.4 / D.sp)), lastI = closed ? n : n - 1;
   ctx.fillStyle = '#e8312f';
@@ -1619,17 +1628,32 @@ function drawHill(d, D, hw0) {
   ctx.beginPath(); ctx.moveTo(c[0] + nn[0] * hw0, c[1] + nn[1] * hw0); ctx.lineTo(c[0] - nn[0] * hw0, c[1] - nn[1] * hw0); ctx.stroke(); ctx.setLineDash([]);
 }
 function drawBridge(d, D, hw0) {
+  // Außenmaße unverändert (Länge des Decks, Breite hw0 + Geländer). Fahrbahn und Randstreifen laufen durch, Geländer rundet an den Enden aus.
   const pts = d.pts, n = pts.length, N = normals(pts, false), { lw, kerbW } = D, rail = Math.max(3, kerbW * 1.4), o = hw0 + rail, pat = getPatterns();
-  ctx.save(); ctx.translate(lw * 3, lw * 4); bandPath(pts, N, false, () => o + lw, () => -o - lw); ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fill(); ctx.restore();
-  bandPath(pts, N, false, () => o, () => -o); ctx.fillStyle = '#c9ccd3'; ctx.fill();
+  const cum = [0]; for (let i = 1; i < n; i++) cum.push(cum[i - 1] + V.len(V.sub(pts[i], pts[i - 1])));
+  const L = cum[n - 1], ramp = Math.min(L * 0.18, rail * 2.2);
+  // Geländerbreite: an den Enden sanft (Viertelkreis) auf die Fahrbahnkante zurück
+  const pf = cum.map(c => { const e = Math.min(c, L - c); if (e >= ramp) return 1; const t = e / ramp; return Math.sqrt(1 - (1 - t) * (1 - t)); });
+  const kw = pf.map(f => kerbW * (1 - 0.45 * f));            // Randstreifen: an den Enden wie auf der Straße, auf dem Deck schmaler
+  const edge = sg => i => sg * (hw0 + kerbW + (rail - kerbW) * pf[i]);   // außen max. hw0 + rail (wie bisher)
+  // Schatten (folgt der Geländerkontur)
+  { const ix = pts.map((_, i) => i).filter(i => pf[i] > 0.7), sp2 = ix.map(i => pts[i]), sN = ix.map(i => N[i]);
+    if (sp2.length > 1) { ctx.save(); ctx.translate(lw * 3, lw * 4); bandPath(sp2, sN, false, k => edge(1)(ix[k]) + lw, k => edge(-1)(ix[k]) - lw); ctx.fillStyle = 'rgba(0,0,0,0.4)'; ctx.fill(); ctx.restore(); } }
+  // Geländer / Brückenkante
+  bandPath(pts, N, false, edge(1), edge(-1)); ctx.fillStyle = '#c9ccd3'; ctx.fill();
+  // Randstreifen wie auf der Straße, dann Asphalt
+  bandPath(pts, N, false, i => hw0 + kw[i], i => -hw0 - kw[i]); ctx.fillStyle = '#f4f4f4'; ctx.fill();
   bandPath(pts, N, false, () => hw0, () => -hw0); ctx.fillStyle = '#4b4f57'; ctx.fill(); ctx.fillStyle = pat.asphalt; ctx.fill();
   ctx.strokeStyle = '#111';
-  ctx.lineWidth = lw * 1.8; for (const f of [() => o, () => -o]) { linePath(offs(pts, N, f), false); ctx.stroke(); }
   ctx.lineWidth = lw; for (const f of [() => hw0, () => -hw0]) { linePath(offs(pts, N, f), false); ctx.stroke(); }
+  // Außenkontur nur entlang der Seiten (keine Querbalken über die Fahrbahn)
+  ctx.lineWidth = lw * 1.6; for (const sg of [1, -1]) { linePath(offs(pts, N, edge(sg)), false); ctx.stroke(); }
+  // Geländerpfosten im geraden Teil
   ctx.fillStyle = '#555b66';
-  for (let i = 0; i < n; i += 3) for (const sg of [1, -1]) { const q = offs([pts[i]], [N[i]], () => sg * (hw0 + rail / 2))[0]; ctx.fillRect(q[0] - rail * 0.3, q[1] - rail * 0.3, rail * 0.6, rail * 0.6); }
-  ctx.lineWidth = lw * 1.8;
-  for (const i of [0, n - 1]) { const a = offs([pts[i]], [N[i]], () => o)[0], b = offs([pts[i]], [N[i]], () => -o)[0]; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); }
+  for (let i = 0; i < n; i += 3) { if (pf[i] < 0.95) continue; for (const sg of [1, -1]) { const q = offs([pts[i]], [N[i]], () => sg * (hw0 + kw[i] + (rail - kw[i]) / 2))[0]; ctx.fillRect(q[0] - rail * 0.3, q[1] - rail * 0.3, rail * 0.6, rail * 0.6); } }
+  // feine Dehnungsfugen an den Brückenenden
+  ctx.strokeStyle = 'rgba(20,20,24,0.55)'; ctx.lineWidth = Math.max(1, lw * 0.6);
+  for (const c of [ramp * 0.5, L - ramp * 0.5]) { let k = 0; while (k < n - 1 && cum[k] < c) k++; const a = offs([pts[k]], [N[k]], () => hw0)[0], b = offs([pts[k]], [N[k]], () => -hw0)[0]; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); }
   ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = lw * 1.1; ctx.setLineDash([D.m * 0.028, D.m * 0.024]); linePath(pts, false); ctx.stroke(); ctx.setLineDash([]);
 }
 function drawDecor(list, D, hw0) {
@@ -1639,7 +1663,7 @@ function drawDecor(list, D, hw0) {
 }
 function drawTrack(t) {
   const m = Math.min(t.W, t.H), D = { lw: Math.max(2, m / 260), m, kerbW: t.kerbW, sp: t.sp };
-  const R = { pts: t.pts, hw: t.hw, gw: t.gw, kerbOn: t.kerbOn, closed: true }, N = normals(R.pts, true);
+  const R = { pts: t.pts, hw: t.hw, gw: t.gw, gw2: t.gw2 || t.gw, kerbOn: t.kerbOn, closed: true }, N = normals(R.pts, true);
   drawRoad(R, N, D);
   drawStart(R, N, t.start, D);
   drawArrows(R, N, t.start, D);

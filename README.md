@@ -49,6 +49,7 @@ von oben im Comic-Stil** generiert.
     Geradeaus weiterfahren ist immer eine gültige Möglichkeit.
     So lassen sich Fehler direkt beim Einrichten finden.
 11. **Rasen darf überlappen:** Der Rasen fester Teile darf über den Bildschirmrand oder über Hindernisse ragen. Frei liegen müssen nur Asphalt und Curbs. Beim Generieren wird der Rasen dort gekürzt.
+    Das geschieht **je Seite getrennt**: Liegt nur auf einer Seite ein Hindernis, bleibt der Rasen auf der anderen Seite voll.
 12. **Maßstab:** In den Strecken-Einstellungen gibt es einen Regler von 50 bis 160 %. Er skaliert Streckenbreite und Streckenteile relativ zur Bildschirmgröße.
 13. **Keine Knicke:** Die Strecke muss überall glatt aussehen, auch an der Innenkante, an den Übergängen zu festen Teilen und wo sich die Breite ändert.
 14. **Unmöglich = rot gestrichelt:** Ist es irgendwo zu eng oder nicht machbar, wird das immer rot gestrichelt angezeigt:
@@ -182,7 +183,8 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
      Der Generator sucht bis zu 2 s die beste Strecke und bricht früher ab, wenn eine fast perfekte gefunden ist.
      Ohne Treffer versucht er es nach 2,5 s eine Schwierigkeitsstufe leichter und nach 4,5 s mit „Leicht“. Findet er nach 6 s keine gültige, erscheint die Fehlermeldung.
   9. Zusätzlich werden berechnet:
-     - Rasen, gekürzt an Hindernissen und Rand sowie in engen Kurven
+     - Rasen je Seite getrennt (`gw` auf der +Normalen-Seite, `gw2` auf der −Normalen-Seite): gemessen per Distanzfeld an der Außenkante des Curbs, die Kurven-Innenseite zusätzlich nach Radius begrenzt.
+       Beim Umkehren der Richtung werden beide Seiten getauscht. Alte gespeicherte Strecken ohne `gw2` nutzen `gw` für beide Seiten.
      - Curbs
      - Start: Start/Ziel-Teil, sonst die geradeste Stelle, aber nicht auf Brücke, Kuppe oder Boxengasse
      - zufällige Fahrtrichtung, nur wenn kein Teil eine feste Richtung hat und keine Handzeichnung existiert
@@ -218,7 +220,11 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
   5. Mittellinie
   6. Startaufstellung und karierte Linie
   7. Richtungspfeile
-  8. Deko: Boxengasse, Kuppe, Brücke. Die Brücke kommt zuletzt mit Schatten, Geländer und Fugen.
+  8. Deko: Boxengasse, Kuppe, Brücke. Die Brücke kommt zuletzt.
+     - Außenmaße bleiben gleich: Decklänge ±0,85 u, Breite hw + Geländer.
+     - Fahrbahn und weiße Randstreifen laufen durch, ohne schwarze Querbalken.
+     - Das Geländer rundet an den Enden auf die Curb-Kante der Straße aus.
+     - Dazu kommen feine Dehnungsfugen und ein Schatten nur im Deckbereich.
 
   Ganz zum Schluss kommen die Hindernisse in Schwarz. Ohne generierte Strecke werden die Teile einzeln gezeichnet (`drawPieceAlone`), dazu die rote Live-Prüfung (`drawPieceIssues`).
   Rot ist `#ff3b30`. Der Button „Jetzt loslegen“ (`#startBtn`) wird über `updateStartBtn()` ein- und ausgeblendet.
