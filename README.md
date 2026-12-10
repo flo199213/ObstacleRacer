@@ -54,6 +54,15 @@ von oben im Comic-Stil** generiert.
 14. **Unmöglich = rot gestrichelt:** Ist es irgendwo zu eng oder nicht machbar, wird das immer rot gestrichelt angezeigt:
     - live bei den Teilen (Punkt 10)
     - nach einer gescheiterten Generierung: der beste Versuch gestrichelt, die zu engen Stellen dick markiert
+15. **Dichte Layouts mit vielen Teilen** müssen funktionieren, z. B. etwa 11 Teile und 3 Hindernisse auf dem Handy-Hochformat. Teile dürfen direkt aneinanderstoßen.
+16. **Einrasten:** Ein Teil, dessen Ende nahe am Ende eines anderen Teils liegt (Abstand < 0,8 u, Winkel < 40°), rastet beim Loslassen ein: Es wird passend gedreht und verschoben.
+    Verbundene Enden gelten als fester Übergang. Dort gibt es keine Anschlussprüfung und keine Zufahrt. Fast, aber nicht sauber verbundene Teile werden gemeldet („Tippe eines der beiden Teile kurz an“).
+17. **„Strecke von Hand zeichnen“** (Menüpunkt): Im Zeichenmodus zieht man mit dem Finger Linien. Leiste mit Zurück, Löschen und Fertig. Die Linien sind cyan und zeigen Start und Richtung.
+    - **Geschlossene Linie** (Ende nahe am Anfang): Sie gibt Verlauf und Umlaufrichtung der Strecke vor.
+    - **Offene Linien:** Sie sind Wegstücke, durch die die Strecke führen soll.
+    - Die Zeichnung wird gespeichert. „Handzeichnung löschen“ entfernt sie. Im Bearbeitungsmodus ist sie sichtbar, solange keine Strecke generiert ist.
+18. **„Richtung umkehren“** (Menüpunkt, wenn eine Strecke existiert): Die Fahrtrichtung der Strecke dreht sich, und Teile mit fester Fahrtrichtung drehen mit. Auch die Handzeichnung wird umgedreht.
+19. Die Startaufstellung liegt nie auf Brücke, Kuppe oder Boxengasse.
 
 ## Entscheidungen
 | Datum | Entscheidung | Begründung |
@@ -71,6 +80,8 @@ von oben im Comic-Stil** generiert.
 | 2026-12-10 | An festen Teilen geht die Strecke zuerst 3 Punkte exakt geradeaus weiter. Danach folgt eine Tri-Laplace-Glättung, die die Krümmungsänderung minimiert. | Laplace- und Bilaplace-Glättung legen die stärkste Krümmung an das eingespannte Ende (wie bei einem eingespannten Balken). Tri-Laplace ergibt klothoidenartige Übergänge mit Krümmung 0 am Teil. |
 | 2026-12-10 | Teil-Enden: Geradeaus weiter (bis 4 u), danach eine 90°-Kurve nach links oder rechts. Ist die Gerade 4 u lang frei, gilt das Ende als in Ordnung. | Nach einer Geraden kann die Strecke auch einfach gerade weitergehen |
 | 2026-12-10 | Findet der Generator bei „Schwer“ oder „Mittel“ nichts, versucht er es nach 2,5 s eine Stufe leichter und nach 4,5 s mit „Leicht“ | Besonders mit Brücke (Acht) passen sonst oft keine glatten Strecken |
+| 2026-12-10 | Reihenfolge der Runde als Tour-Problem (Knoten = Teile bzw. Ketten verbundener Teile, mit Richtung), gelöst mit Greedy + 2-opt + Or-opt | Die polare Sortierung scheitert bei vielen Teilen. Die Tour berücksichtigt Abstand, Wendewinkel und Kreuzungen. |
+| 2026-12-10 | Handzeichnung: geschlossen = Reihenfolge nach Linienparameter, offen = zusätzliche Kettenknoten der Tour | Einfache, robuste Nutzung der Vorgabe, ohne die Glättung zu verlieren |
 | 2026-12-10 | Testbar am Handy über ein claude.ai-Artifact: https://claude.ai/artifact/9EKjEW1z5QpnULU2NFeeoe | Das Repo ist privat, daher ist GitHub Pages nicht ohne Weiteres möglich. Das Artifact ist für den Eigentümer eingeloggt abrufbar. |
 
 ## Architektur / Technik
@@ -96,12 +107,24 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
      - höchstens eine Brücke und ein Start/Ziel
      - Asphalt und Curbs der Teile samt Verlängerung um 0,5 u (`leadPts`) frei von Hindernissen und Rand. Der Rasen zählt nicht.
      - hinter jedem Ende geht es weiter (`endExits`, `turnOk`): erst in Schritten von 0,25 u geradeaus, solange frei, bis 4 u. Von einem dieser Punkte aus muss eine 90°-Kurve mit Mindestradius nach links oder rechts passen, oder die ganzen 4 u sind frei.
-     - keine Überlappung zwischen Teilen
+     - keine Überlappung zwischen Teilen. Ausgenommen sind Punkte nahe verbundener oder sich gegenüberliegender Enden.
+     - Verbindungen: `passEnds` liefert alle Enden mit Richtung nach außen. `findJoins` findet exakte Verbindungen (Abstand < 0,12 u, Winkel < 0,06), fast verbundene Paare (`near`, wird gemeldet) und gegenüberliegende Enden (`facing`).
+       Verbundene Enden werden bei Zufahrt und Kurvenprüfung übersprungen. `snapPiece` lässt beim Loslassen einer Geste ein Teil einrasten.
+     - Handzeichnung: `prepGuide` fügt Striche mit Lücke < 2 u zusammen. Eine Linie ist geschlossen, wenn Ende und Anfang < max(2,5 u, 20 % der Länge) auseinanderliegen. Die Linien werden mit 1,1 u Punktabstand neu abgetastet.
 
      Dieselbe Prüfung zeichnet ohne Strecke bei jedem `draw()` die rote Live-Anzeige (`drawPieceIssues`).
 
      Danach baut `buildField()` ein vorzeichenbehaftetes Distanzfeld (nur Hindernisse) auf einem Raster (Zelle ≈ min(W,H)/110).
-  2. Grobe Reihenfolge der Runde:
+  2. Grobe Reihenfolge der Runde. Es gibt drei Verfahren:
+     - **`guideItems`** bei geschlossener Handzeichnung: Teile und Kontrollpunkte werden nach ihrem Parameter entlang der Zeichnung sortiert.
+       Die Laufrichtung der Zeichnung wird an Teilen mit fester Richtung ausgerichtet.
+     - **`tourItems`** bei Verbindungen, offenen Zeichnungslinien oder ab 4 Teilen, sonst zufällig in 50 % der Fälle:
+       - Knoten sind Ketten verbundener Teile (`chainNodes`), Zeichnungslinien und Füllpunkte (`fillers`).
+       - Kantenkosten (`edgeCost`, richtungsabhängig): Abstand, Wendewinkel × Radius × 1,5, Strafe für sehr kurze Verbindungen, Hindernisse auf der Strecke, Kreuzung von Teilen.
+       - `solveTour`: Greedy, dann 2-opt mit Umdrehen der Knoten, dann Or-opt. Gegen eine feste Fahrtrichtung gibt es 40 u Strafe.
+       - 4 Neustarts, bewertet nach Kreuzungen der Verbindungen.
+       - Eine einzelne geschlossene Kette wird direkt als komplette gepinnte Runde übernommen.
+     - **`legacyItems`** (polare Sortierung) sonst:
      - **Ohne Brücke:** Kontrollpunkte polar um eine zufällige Mitte, zusammen mit den Teilen nach Winkel sortiert.
        Der Umlaufsinn folgt den Teilen mit fester Fahrtrichtung. Andere Teile werden in Umlaufrichtung ausgerichtet.
      - **Mit Brücke:** eine Achterschleife aus zwei Schleifen. Schleife 1 führt vom Ausgang der oberen Fahrlinie A zum Eingang der unteren Fahrlinie B,
@@ -110,7 +133,7 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
      - Wie viele Kontrollpunkte es gibt und wie weit sie nach innen gezogen werden, bestimmen Größe (`SIZE`) und Schwierigkeit (`DIFF`).
        In den Brückenschleifen liegen die Punkte auf mindestens 65 % des Schleifenradius.
      - Kontrollpunkte, die von einem Teil-Ende aus nur mit zu engem Wendekreis erreichbar wären (im Umkreis von 2,2 u), werden verworfen (`badTurn`).
-  3. Segmente: Teile sind gepinnt, die Verbindungen dazwischen sind frei. Eine Verbindung startet als Catmull-Rom-Kurve mit Führungspunkten in Verlängerung der Teile (0,5 u).
+  3. Segmente: Verbundene Teile werden direkt aneinandergehängt, ohne freie Verbindung. Teile sind gepinnt, die Verbindungen dazwischen sind frei. Eine Verbindung startet als Catmull-Rom-Kurve mit Führungspunkten in Verlängerung der Teile (0,5 u).
   4. „Elastic Band“ mit 80 Iterationen. Es bewegt nur freie Punkte. Dabei wirken diese Kräfte:
      - Laplace-Glättung, an engen Kurven verstärkt mit größerem Abstand
      - Abstoßung von Hindernissen auf 1,15-fache Standardbreite
@@ -148,8 +171,8 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
   9. Zusätzlich werden berechnet:
      - Rasen, gekürzt an Hindernissen und Rand sowie in engen Kurven
      - Curbs
-     - Start: Start/Ziel-Teil, sonst die geradeste Stelle
-     - zufällige Fahrtrichtung, nur wenn kein Teil eine feste Richtung hat
+     - Start: Start/Ziel-Teil, sonst die geradeste Stelle, aber nicht auf Brücke, Kuppe oder Boxengasse
+     - zufällige Fahrtrichtung, nur wenn kein Teil eine feste Richtung hat und keine Handzeichnung existiert
   10. Kurvenzahl-Ziele `DIFF[*].curves[size]`:
 
      | | Klein | Mittel | Groß |
@@ -186,9 +209,28 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
 
   Ganz zum Schluss kommen die Hindernisse in Schwarz. Ohne generierte Strecke werden die Teile einzeln gezeichnet (`drawPieceAlone`), dazu die rote Live-Prüfung (`drawPieceIssues`).
   Rot ist `#ff3b30`. Der Button „Jetzt loslegen“ (`#startBtn`) wird über `updateStartBtn()` ein- und ausgeblendet.
-- **Debug/Test:** `window.ObstacleRacer` stellt `state`, `generateTrack`, `attempt`, `params`, `prepare`, `syncPiece`, `countCurves`, `draw`, `save` und `FAIL` (Zähler der Ablehnungsgründe) bereit.
+- **Handzeichnung und Umkehren:**
+  - Gespeichert wird in `state.guide` als Liste von Strichen. `state.drawGuide` ist der Zeichenmodus mit der Leiste `#guidebar`.
+  - Funktionen: `startGuide`, `endGuide`, `drawGuideLines`.
+  - `reverseRace()` dreht die Streckenarrays um und setzt start = n−1−start. Teile mit fester Richtung bekommen rot += π (bei spiegelbaren wird flip umgeschaltet). Die Zeichnung wird ebenfalls umgedreht.
+- **Debug/Test:** `window.ObstacleRacer` stellt `state`, `generateTrack`, `attempt`, `params`, `prepare`, `syncPiece`, `countCurves`, `draw`, `save`, `FAIL` (Zähler der Ablehnungsgründe), `pieceGeom`, `passEnds`, `snapPiece`, `reverseRace` und `findJoins` bereit.
 
 ## Aktueller Stand
+- Version 4:
+  - Tour-Reihenfolge für viele Teile
+  - Einrasten und Verbindungen von Teilen
+  - „Strecke von Hand zeichnen“ (geschlossen und offen)
+  - „Richtung umkehren“
+  - Start nicht auf Brücke, Kuppe oder Boxengasse
+  - Tests:
+    - freie Strecken unverändert gut, 16–30 von 30 gültig
+    - geschlossene Handzeichnung wird nachgefahren
+    - offene Linie führt durch die Lücke
+    - Einrasten von Start, 90°-Kurve und Gerade ergibt 2 Verbindungen und eine Strecke
+    - Umkehren funktioniert
+  - Nachgestelltes Nutzer-Layout (Handy, ca. 11 Teile, 3 Hindernisse): Die Reihenfolge stimmt.
+    Die Spitze der langen Ellipse blockiert aber die Verbindung von der Kuppe zur Brücken-Unterführung (0 von 30 gültig).
+    Mit etwas kürzerer Ellipse sind 16 von 30 Versuchen gültig und die komplette Strecke wird erzeugt.
 - Version 3:
   - Maßstab-Regler
   - Button „Jetzt loslegen“
@@ -221,4 +263,5 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
 - [ ] Optional: Undo/Redo für Objektänderungen
 - [ ] Optional: Länge von Geraden bzw. Radius von Kurven einstellbar machen
 - [ ] Boxengasse im Spiel nutzbar machen (Boxenstopp-Logik)
+- [ ] Prüfen, ob das Nutzer-Layout mit den echten Koordinaten jetzt geht. Falls nicht: engere Verbindungen nahe Hindernissen erlauben (lokal schmalere Strecke an der Ellipsenspitze).
 - [ ] Optional: Hosting außerhalb von claude.ai (z. B. GitHub Pages, falls das Repo öffentlich wird)

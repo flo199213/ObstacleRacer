@@ -69,6 +69,12 @@ body.proj #cv{cursor:none}
 <body>
 <canvas id="cv"></canvas>
 <button id="startBtn" class="start hidden">Jetzt loslegen</button>
+<div id="guidebar" class="bar hidden">
+  <span>Gewünschte Strecke mit dem Finger nachzeichnen</span>
+  <button id="gbUndo">Zurück</button>
+  <button id="gbClear">Löschen</button>
+  <button id="gbDone" class="ok">Fertig</button>
+</div>
 <div id="freebar" class="bar hidden">
   <span>Punkte tippen oder mit dem Finger zeichnen</span>
   <button id="fbUndo">Zurück</button>
@@ -82,7 +88,7 @@ const cv = document.getElementById('cv');
 const ctx = cv.getContext('2d');
 const STORE = 'obstacleracer.v1';
 let W = 0, H = 0, DPR = 1;
-const state = { objects: [], track: null, mode: 'edit', selected: null, drawFree: null, settings: { size: 'medium', diff: 'medium', scale: 1 }, failTrack: null };
+const state = { objects: [], track: null, mode: 'edit', selected: null, drawFree: null, guide: [], drawGuide: false, settings: { size: 'medium', diff: 'medium', scale: 1 }, failTrack: null };
 let nextId = 1;
 const TAU = Math.PI * 2;
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -267,7 +273,7 @@ function minFilterSmooth(a, R) {
 
 /* ---------- Speichern ---------- */
 function save() {
-  try { localStorage.setItem(STORE, JSON.stringify({ objects: state.objects, track: state.track, mode: state.mode, settings: state.settings })); } catch (e) {}
+  try { localStorage.setItem(STORE, JSON.stringify({ objects: state.objects, track: state.track, mode: state.mode, settings: state.settings, guide: state.guide })); } catch (e) {}
 }
 function load() {
   try {
@@ -275,6 +281,7 @@ function load() {
     if (d && Array.isArray(d.objects)) {
       state.objects = d.objects.filter(o => o && (o.piece ? PIECES[o.type] : SHAPES[o.type]) && isFinite(o.x));
       state.track = d.track || null;
+      state.guide = Array.isArray(d.guide) ? d.guide.filter(st => Array.isArray(st) && st.length > 1) : [];
       state.mode = d.mode === 'proj' ? 'proj' : 'edit';
       if (d.settings && SIZE[d.settings.size] && DIFF[d.settings.diff]) state.settings = { scale: 1, ...d.settings };
       nextId = state.objects.reduce((m, o) => Math.max(m, o.id || 0), 0) + 1;
@@ -328,6 +335,7 @@ function draw() {
   if (!state.track) drawPieceIssues(P);
   if (state.failTrack) drawFail(state.failTrack);
   if (edit && state.selected) drawHandles(state.selected);
+  if (state.guide.length && edit && (state.drawGuide || !state.track)) drawGuideLines();
   if (state.drawFree) drawFreePreview();
   updateStartBtn();
 }
@@ -344,10 +352,10 @@ function drawPieceIssues(P) {
   for (const [k] of bad) {
     const g = G[k];
     for (const ps of g.passes) {
-      const [s0, s1] = leadPts(ps, P), ext = s0.slice().reverse().concat(ps.pts, s1);
+      const pi = g.passes.indexOf(ps), [s0, s1] = leadPts(ps, P), ext = (bad.joined.has(k + ':' + pi + ':0') ? [] : s0.slice().reverse()).concat(ps.pts, bad.joined.has(k + ':' + pi + ':1') ? [] : s1);
       dashedEdges(ext, false, P.hw + P.kerb, 3, [10, 7]);
       ctx.setLineDash([6, 8]); ctx.lineWidth = 2; ctx.strokeStyle = RED; linePath(ext, false); ctx.stroke(); ctx.setLineDash([]);
-      endExits(ps, P, clr).forEach(e => { if (e.ok) return; for (const arc of e.arcs) { dashedEdges(arc, false, P.hw + P.kerb, 2, [6, 8]); ctx.setLineDash([4, 8]); ctx.lineWidth = 1.5; ctx.strokeStyle = RED; linePath(arc, false); ctx.stroke(); ctx.setLineDash([]); } });
+      endExits(ps, P, clr, [bad.joined.has(k + ':' + g.passes.indexOf(ps) + ':0'), bad.joined.has(k + ':' + g.passes.indexOf(ps) + ':1')]).forEach(e => { if (e.ok) return; for (const arc of e.arcs) { dashedEdges(arc, false, P.hw + P.kerb, 2, [6, 8]); ctx.setLineDash([4, 8]); ctx.lineWidth = 1.5; ctx.strokeStyle = RED; linePath(arc, false); ctx.stroke(); ctx.setLineDash([]); } });
     }
     for (const d of g.decor) if (d.type === 'pit') dashedEdges(d.lane, false, d.laneHW, 2.5, [8, 6]);
   }
@@ -368,7 +376,7 @@ function drawFail(f) {
 }
 const startBtn = document.getElementById('startBtn');
 function updateStartBtn() {
-  const show = !state.objects.length && !state.track && !state.failTrack && !menuEl && !boxEl && !state.drawFree;
+  const show = !state.objects.length && !state.track && !state.failTrack && !menuEl && !boxEl && !state.drawFree && !state.drawGuide && !state.guide.length;
   startBtn.classList.toggle('hidden', !show);
 }
 startBtn.addEventListener('click', e => { e.stopPropagation(); openMainMenu({ x: W / 2 - 130, y: H / 2 - 170 }); });
@@ -416,6 +424,36 @@ function hitObject(x, y) {
     if (inPoly(p, x, y) || edgeDist(p, x, y) < 10) return o;
   }
   return null;
+}
+
+/* ---------- Handzeichnung der Strecke ---------- */
+function drawGuideLines() {
+  const m = Math.min(W, H), lw = state.drawGuide ? Math.max(3, m / 160) : Math.max(2, m / 260);
+  ctx.save(); ctx.lineCap = ctx.lineJoin = 'round'; ctx.strokeStyle = ctx.fillStyle = '#38c8ff'; ctx.lineWidth = lw;
+  if (!state.drawGuide) ctx.setLineDash([lw * 4, lw * 3]);
+  for (const st of state.guide) {
+    if (st.length < 2) continue;
+    ctx.beginPath(); st.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke();
+    ctx.beginPath(); ctx.arc(st[0][0], st[0][1], lw * 1.6, 0, TAU); ctx.fill();
+    let k = st.length - 2; while (k > 0 && V.len(V.sub(last(st), st[k])) < lw * 4) k--;
+    const e = last(st), t = V.norm(V.sub(e, st[k])), n = [-t[1], t[0]], a = lw * 4;
+    ctx.beginPath(); ctx.moveTo(e[0] + t[0] * a * 0.6, e[1] + t[1] * a * 0.6); ctx.lineTo(e[0] - t[0] * a + n[0] * a * 0.7, e[1] - t[1] * a + n[1] * a * 0.7);
+    ctx.lineTo(e[0] - t[0] * a - n[0] * a * 0.7, e[1] - t[1] * a - n[1] * a * 0.7); ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+}
+const guidebar = document.getElementById('guidebar');
+function startGuide() { closeMenu(); setMode('edit'); state.selected = null; state.drawGuide = true; guidebar.classList.remove('hidden'); draw(); }
+function endGuide() { state.drawGuide = false; guidebar.classList.add('hidden'); save(); draw(); }
+document.getElementById('gbDone').onclick = endGuide;
+document.getElementById('gbUndo').onclick = () => { state.guide.pop(); state.failTrack = null; save(); draw(); };
+document.getElementById('gbClear').onclick = () => { state.guide = []; state.failTrack = null; save(); draw(); };
+function reverseRace() {
+  const t = state.track; if (!t) return;
+  const n = t.pts.length; t.pts.reverse(); t.hw.reverse(); t.gw.reverse(); t.kerbOn.reverse(); t.start = n - 1 - t.start;
+  for (const o of state.objects) if (o.piece && PIECES[o.type].fixed) { o.rot += Math.PI; if (PIECES[o.type].mirror) o.flip = !o.flip; }
+  state.guide = state.guide.slice().reverse().map(st => st.slice().reverse());
+  save(); draw();
 }
 
 /* ---------- Freiform ---------- */
@@ -468,6 +506,7 @@ cv.addEventListener('pointerdown', e => {
   const p = pos(e);
   pointers.set(e.pointerId, p);
   if (state.drawFree) { state.drawFree.pts.push([p.x, p.y]); gesture = { kind: 'free' }; updateFreebar(); draw(); return; }
+  if (state.drawGuide) { if (pointers.size === 1) { state.guide.push([[p.x, p.y]]); gesture = { kind: 'guide' }; state.failTrack = null; draw(); } return; }
   if (pointers.size === 2) {
     cancelLP();
     const o = state.selected;
@@ -504,6 +543,11 @@ cv.addEventListener('pointermove', e => {
     if (!l || Math.hypot(l[0] - p.x, l[1] - p.y) > Math.min(W, H) * 0.03) { pts.push([p.x, p.y]); updateFreebar(); draw(); }
     return;
   }
+  if (g.kind === 'guide') {
+    const st = last(state.guide), l = last(st);
+    if (Math.hypot(l[0] - p.x, l[1] - p.y) > Math.min(W, H) * 0.012) { st.push([p.x, p.y]); draw(); }
+    return;
+  }
   if (g.kind === 'pinch') {
     if (pointers.size < 2) return;
     const [a, b] = [...pointers.values()], o = g.obj;
@@ -533,6 +577,11 @@ function endPointer(e) {
   const g = gesture;
   if (g && g.kind === 'press' && !g.moved && !lpFired && e.type === 'pointerup') { state.selected = null; draw(); }
   if (g && g.kind === 'vertex') normalizeFree(g.obj);
+  if (g && g.kind === 'guide') { if (last(state.guide).length < 2) state.guide.pop(); dirty = true; }
+  // Streckenteile rasten beim Loslassen an benachbarten Teil-Enden ein
+  if (g && g.obj && g.obj.piece && ['move', 'rotate', 'pinch'].includes(g.kind) && !lpFired && snapPiece(g.obj)) {
+    touched(g.obj); try { navigator.vibrate && navigator.vibrate(10); } catch (_) {}
+  }
   if (pointers.size === 0 || (g && g.kind === 'pinch')) gesture = null;
   if (dirty) { dirty = false; save(); }
   draw();
@@ -540,12 +589,12 @@ function endPointer(e) {
 cv.addEventListener('pointerup', endPointer);
 cv.addEventListener('pointercancel', endPointer);
 cv.addEventListener('contextmenu', e => {
-  e.preventDefault(); if (state.drawFree) return;
+  e.preventDefault(); if (state.drawFree || state.drawGuide) return;
   const p = pos(e), o = state.mode === 'edit' ? hitObject(p.x, p.y) : null;
   if (o) { state.selected = o; draw(); openObjectMenu(o, p); } else openMainMenu(p);
 });
 window.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { if (menuEl) closeMenu(); else if (state.drawFree) endFree(false); else { state.selected = null; draw(); } }
+  if (e.key === 'Escape') { if (menuEl) closeMenu(); else if (state.drawGuide) endGuide(); else if (state.drawFree) endFree(false); else { state.selected = null; draw(); } }
   if ((e.key === 'Delete' || e.key === 'Backspace') && state.selected && !menuEl) removeObj(state.selected);
 });
 function startHandle(o, h, p) {
@@ -630,15 +679,18 @@ function openMainMenu(p) {
     title(m, 'ObstacleRacer');
     item(m, '＋  Hinzufügen', () => openAddMenu(p), '', 'Hindernisse und Streckenteile');
     item(m, '🏁  Rennstrecke generieren', () => { closeMenu(); generateTrack(); }, '', `Runde ${SIZE_LBL[state.settings.size]} · ${DIFF_LBL[state.settings.diff]}`);
+    item(m, '✏️  Strecke von Hand zeichnen', startGuide, '', state.guide.length ? 'Linie ergänzen oder ändern' : 'Linie vorgeben, an der sich die Generierung orientiert');
+    if (state.guide.length) item(m, 'Handzeichnung löschen', () => { closeMenu(); state.guide = []; state.failTrack = null; save(); draw(); });
+    if (state.track) item(m, '⇄  Richtung umkehren', () => { closeMenu(); reverseRace(); }, '', 'Fahrtrichtung des Rennens drehen');
     item(m, 'Strecken-Einstellungen', () => openSettings(p));
     if (state.track || state.failTrack) item(m, 'Strecke entfernen', () => { closeMenu(); state.track = null; state.failTrack = null; save(); draw(); });
     sep(m);
     item(m, state.mode === 'edit' ? 'Projektionsmodus' : 'Bearbeitungsmodus', () => { closeMenu(); setMode(state.mode === 'edit' ? 'proj' : 'edit'); });
     const fsOK = document.fullscreenEnabled || document.webkitFullscreenEnabled;
     if (fsOK) item(m, (document.fullscreenElement || document.webkitFullscreenElement) ? 'Vollbild beenden' : 'Vollbild', () => { closeMenu(); toggleFS(); });
-    if (state.objects.length) {
+    if (state.objects.length || state.guide.length) {
       const b = item(m, 'Alles löschen', () => {
-        if (b.dataset.armed) { closeMenu(); state.objects = []; state.selected = null; state.track = null; save(); draw(); }
+        if (b.dataset.armed) { closeMenu(); state.objects = []; state.guide = []; state.selected = null; state.track = null; state.failTrack = null; save(); draw(); }
         else { b.dataset.armed = '1'; b.textContent = 'Wirklich alles löschen?'; }
       }, 'danger');
     }
@@ -766,6 +818,9 @@ function showHelp() {
   <li><b>Hinzufügen › Streckenteile</b>: feste Teile (Kurven, Geraden, Brücke, Kuppe, Start/Ziel, Boxengasse), durch die die Strecke führen muss.</li>
   <li><b>Antippen</b> wählt aus, <b>Ziehen</b> verschiebt. Weiße Griffe ändern die Größe, der gelbe Griff dreht. Zwei Finger skalieren und drehen.</li>
   <li><b>Lange tippen</b> auf ein Objekt: duplizieren, drehen, spiegeln, löschen.</li>
+  <li>Streckenteile <b>rasten ein</b>, wenn man sie mit einem Ende an ein anderes Teil heranzieht und loslässt.</li>
+  <li><b>Strecke von Hand zeichnen</b>: eine Linie vorgeben. Eine geschlossene Runde legt Verlauf und Fahrtrichtung fest, einzelne Striche sind Wegstücke, durch die die Strecke führen soll.</li>
+  <li><b>Richtung umkehren</b> dreht die Fahrtrichtung einer fertigen Strecke.</li>
   <li><b>Strecken-Einstellungen</b>: Größe der Runde und Schwierigkeit (Anzahl der Kurven).</li>
   <li><b>Projektionsmodus</b> blendet alle Hilfslinien aus.</li></ul><div class="row"><button>Los geht's</button></div>`);
 }
@@ -883,10 +938,11 @@ function turnArc(E, t, sd, R, sp) {
   for (let i = 0; i <= m; i++) { const th = i / m * Math.PI / 2; arc.push(V.add(C, V.add(V.mul(nrm, -sd * R * Math.cos(th)), V.mul(t, R * Math.sin(th))))); }
   return arc;
 }
-function endExits(ps, P, clr) {
+function endExits(ps, P, clr, skip) {
   const R = (P.hw + P.kerb) / SMOOTH * 1.08, need = P.hw + P.kerb, [s0, s1] = leadPts(ps, P), a = ps.pts, out = [];
   const free = q => clr(q[0], q[1]) >= need, maxS = P.u * 4, step = P.u * 0.25;
-  for (const [E, t] of [[last(s0), V.norm(V.sub(a[0], a[1]))], [last(s1), V.norm(V.sub(last(a), a[a.length - 2]))]]) {
+  for (const [E, t, e] of [[last(s0), V.norm(V.sub(a[0], a[1])), 0], [last(s1), V.norm(V.sub(last(a), a[a.length - 2])), 1]]) {
+    if (skip && skip[e]) { out.push({ ok: true, straight: [], arcs: [] }); continue; }
     let res = null;
     for (let d = 0; d <= maxS + 1e-6 && !res; d += step) {
       const Q = V.add(E, V.mul(t, d));
@@ -898,20 +954,72 @@ function endExits(ps, P, clr) {
   }
   return out;
 }
-function turnOk(ps, P, clr) { return endExits(ps, P, clr).map(e => e.ok); }
+function turnOk(ps, P, clr, skip) { return endExits(ps, P, clr, skip).map(e => e.ok); }
+// Enden aller Fahrlinien (Punkt und Richtung nach außen)
+function passEnds(G) {
+  const ends = [];
+  G.forEach((g, gi) => g.passes.forEach((ps, pi) => {
+    const a = ps.pts;
+    ends.push({ gi, pi, e: 0, p: a[0], t: V.norm(V.sub(a[0], a[1])) }, { gi, pi, e: 1, p: last(a), t: V.norm(V.sub(last(a), a[a.length - 2])) });
+  }));
+  return ends;
+}
+const endKey = x => x.gi + ':' + x.pi + ':' + x.e;
+// Verbundene Teile: Enden liegen aufeinander und zeigen genau gegeneinander (nach dem Einrasten).
+// „Fast verbunden“: knapp daneben – das gäbe einen Knick, also Hinweis zum Einrasten.
+function findJoins(G, P) {
+  const ends = passEnds(G), cand = [], facing = [];
+  for (let i = 0; i < ends.length; i++) for (let j = i + 1; j < ends.length; j++) {
+    const a = ends[i], b = ends[j]; if (a.gi === b.gi) continue;
+    const gap = V.len(V.sub(a.p, b.p)), al = -V.dot(a.t, b.t);
+    if (gap < P.u * 0.8 && al > Math.cos(0.7)) cand.push({ a, b, gap, al, exact: gap < P.u * 0.12 && al > Math.cos(0.06) });
+    else if (gap < P.u * 2.6 && al > Math.cos(0.8) && V.dot(a.t, V.sub(b.p, a.p)) > 0) facing.push([a, b]);
+  }
+  cand.sort((x, y) => (x.exact ? 0 : 1) - (y.exact ? 0 : 1) || x.gap - y.gap);
+  const used = new Set(), joins = [], near = [];
+  for (const c of cand) {
+    const ka = endKey(c.a), kb = endKey(c.b); if (used.has(ka) || used.has(kb)) continue;
+    used.add(ka); used.add(kb); (c.exact ? joins : near).push([c.a, c.b]);
+  }
+  return { joins, near, facing, joined: new Set(joins.flatMap(([a, b]) => [endKey(a), endKey(b)])) };
+}
+// Teil an ein benachbartes Teil-Ende einrasten (Lage und Drehung)
+function snapPiece(o) {
+  const P = params(), pieces = state.objects.filter(x => x.piece), k = pieces.indexOf(o); if (k < 0) return false;
+  const G = pieces.map((x, i) => pieceGeom(x, P, i)), ends = passEnds(G);
+  let best = null;
+  for (const a of ends) if (a.gi === k) for (const b of ends) if (b.gi !== k) {
+    const gap = V.len(V.sub(a.p, b.p)), al = -V.dot(a.t, b.t);
+    if (gap < P.u * 0.8 && al > Math.cos(0.7)) { const sc = gap / P.u + (1 - al) * 3; if (!best || sc < best.sc) best = { a, b, sc }; }
+  }
+  if (!best || (V.len(V.sub(best.a.p, best.b.p)) < 0.01 && best.sc < 1e-4)) return false;
+  let da = ang(V.mul(best.b.t, -1)) - ang(best.a.t); da = mod(da + Math.PI, TAU) - Math.PI;
+  o.rot += da;
+  const ps = pieceGeom(o, P, k).passes[best.a.pi], pa = best.a.e ? last(ps.pts) : ps.pts[0];
+  o.x += best.b.p[0] - pa[0]; o.y += best.b.p[1] - pa[1];
+  return true;
+}
 // Nur Asphalt und Curbs müssen frei liegen; die Wiese darf über Rand und Hindernisse ragen (sie wird beim Generieren gekürzt).
 function checkPieces(P, G, clr) {
-  const bad = new Map(), need = P.hw + P.kerb;
+  const bad = new Map(), need = P.hw + P.kerb, J = findJoins(G, P), jn = (gi, pi, e) => J.joined.has(gi + ':' + pi + ':' + e);
+  bad.joined = J.joined; bad.joins = J.joins;
   for (const g of G) {
-    const pts = g.passes.flatMap(ps => ps.pts.concat(...leadPts(ps, P)));
+    const pts = g.passes.flatMap((ps, pi) => { const [s0, s1] = leadPts(ps, P); return ps.pts.concat(jn(g.k, pi, 0) ? [] : s0, jn(g.k, pi, 1) ? [] : s1); });
     if (pts.some(p => clr(p[0], p[1]) < need) || g.ghosts.some(p => clr(p[0], p[1]) < P.u * 0.3))
       bad.set(g.k, `„${PIECES[g.type].name}“ liegt zu nah an einem Hindernis oder am Bildschirmrand. Die rot gestrichelte Linie zeigt, wo die Strecke verlaufen würde.`);
-    else if (g.passes.some(ps => turnOk(ps, P, clr).includes(false)))
+    else if (g.passes.some((ps, pi) => turnOk(ps, P, clr, [jn(g.k, pi, 0), jn(g.k, pi, 1)]).includes(false)))
       bad.set(g.k, `Hinter „${PIECES[g.type].name}“ ist kein Platz für eine glatte Kurve – zu nah an einem Hindernis oder am Bildschirmrand. Rot gestrichelt siehst du die engsten möglichen Kurven. Geradeaus weiter geht es dort auch nicht.`);
+  }
+  for (const [x, y] of J.near) {
+    const msg = `„${PIECES[G[x.gi].type].name}“ und „${PIECES[G[y.gi].type].name}“ stoßen fast aneinander, sind aber nicht sauber verbunden. Tippe eines der beiden Teile kurz an – dann rastet es ein.`;
+    for (const gi of [x.gi, y.gi]) if (!bad.has(gi)) bad.set(gi, msg);
   }
   const minD = 2 * (P.hw + P.kerb);
   for (let a = 0; a < G.length; a++) for (let b = a + 1; b < G.length; b++) {
-    const pa = G[a].passes.flatMap(ps => ps.pts), pb = G[b].passes.flatMap(ps => ps.pts);
+    // Punkte direkt an einer Verbindungsstelle der beiden Teile zählen nicht
+    const jp = J.joins.concat(J.near, J.facing).filter(([x, y]) => (x.gi === a && y.gi === b) || (x.gi === b && y.gi === a)).flatMap(([x, y]) => [x.p, y.p]);
+    const away = p => jp.every(q => V.len(V.sub(p, q)) > minD * 1.1);
+    const pa = G[a].passes.flatMap(ps => ps.pts).filter(away), pb = G[b].passes.flatMap(ps => ps.pts).filter(away);
     const hit = pa.some(p => pb.some(q => V.len(V.sub(p, q)) < minD)) || G[a].ghosts.some(p => pb.some(q => V.len(V.sub(p, q)) < P.hw + P.u * 0.4)) || G[b].ghosts.some(p => pa.some(q => V.len(V.sub(p, q)) < P.hw + P.u * 0.4));
     if (hit) { const msg = `„${PIECES[G[a].type].name}“ und „${PIECES[G[b].type].name}“ überlappen sich oder liegen zu dicht beieinander.`; if (!bad.has(a)) bad.set(a, msg); if (!bad.has(b)) bad.set(b, msg); }
   }
@@ -923,7 +1031,25 @@ function prepare(P) {
   if (pieces.filter(o => o.type === 'start').length > 1) return { err: 'Es ist nur ein Start/Ziel pro Strecke möglich.' };
   const G = pieces.map((o, k) => pieceGeom(o, P, k)), bad = checkPieces(P, G, clearanceFn());
   if (bad.size) return { err: bad.values().next().value };
-  return { F: buildField(), G, ghosts: G.flatMap(g => g.ghosts) };
+  const freeEnds = passEnds(G).filter(x => !bad.joined.has(endKey(x))).map(x => [x.p, x.t]);
+  return { F: buildField(), G, ghosts: G.flatMap(g => g.ghosts), joins: bad.joins, freeEnds, guide: prepGuide(P) };
+}
+// Handzeichnung: Striche, die nahe aneinander anschließen, werden zu Pfaden verbunden.
+// Ein einzelner Pfad, dessen Ende nahe am Anfang liegt, gibt die ganze Runde vor; sonst sind es Wegstücke.
+function prepGuide(P) {
+  const strokes = (state.guide || []).filter(st => st.length > 1), paths = [];
+  for (const st of strokes) {
+    const pl = paths.length ? last(paths) : null;
+    if (pl && V.len(V.sub(last(pl), st[0])) < P.u * 2) pl.push(...st); else paths.push(st.slice());
+  }
+  const len = a => a.reduce((L, p, i) => i ? L + V.len(V.sub(p, a[i - 1])) : 0, 0);
+  const res = { closed: null, chains: [], any: paths.length > 0 };
+  if (paths.length === 1) {
+    const a = paths[0], L = len(a);
+    if (L > P.u * 4 && V.len(V.sub(last(a), a[0])) < Math.max(P.u * 2.5, L * 0.2)) { res.closed = resample(a, P.u * 1.1); return res; }
+  }
+  for (const a of paths) if (len(a) > P.u) res.chains.push(resampleOpen(a, P.u * 1.1));
+  return res;
 }
 function rayEdge(X, c) {
   let t = Infinity;
@@ -946,15 +1072,13 @@ function attempt(P, prep, S) {
   const passes = []; let bridge = null;
   for (const g of G) { if (g.type === 'bridge') bridge = g; else for (const ps of g.passes) passes.push(copyPass(ps)); }
   const anyFixed = G.some(g => g.fixed);
-  const rTurn = (P.hw + P.kerb) / SMOOTH * 1.5, ends = [];
-  for (const ps of passes.concat(bridge ? bridge.passes : [])) {
-    const E = last(ps.pts), S0 = ps.pts[0];
-    ends.push([E, V.norm(V.sub(E, ps.pts[ps.pts.length - 2]))], [S0, V.norm(V.sub(S0, ps.pts[1]))]);
-  }
+  const rTurn = (P.hw + P.kerb) / SMOOTH * 1.5, ends = prep.freeEnds, guide = prep.guide;
+  const allPasses = G.flatMap(g => g.passes);
   // Punkt nur, wenn er von jedem Teil-Ende aus mit ausreichendem Wendekreis erreichbar ist
   const badTurn = q => ends.some(([E, t]) => { const d = V.sub(q, E), L = V.len(d); if (L > u * 2.2) return false;
     const fw = V.dot(t, d); if (fw <= 0) return true; return L * L / (2 * Math.abs(V.cross(t, d)) + 1e-6) < rTurn; });
   const tooClose = q => passes.some(ps => V.len(V.sub(q, pmid(ps))) < plen(ps) * 0.5 + u * 1.2) || (bridge && V.len(V.sub(q, bridge.center)) < u * 3) || badTurn(q);
+  const legacyItems = () => {
   let items;
   if (!bridge) {
     const cx = W / 2 + rnd(-sz.jit, sz.jit) * W, cy = H / 2 + rnd(-sz.jit, sz.jit) * H, C = [cx, cy];
@@ -1000,6 +1124,172 @@ function attempt(P, prep, S) {
       if (from === A) items.push({ pass: B });
     }
   }
+    return items;
+  };
+
+  // ---- Reihenfolge über eine Rundreise durch alle Knoten (Teile-Ketten, Wegstücke der Handzeichnung, Füllpunkte) ----
+  const Rt = (P.hw + P.kerb) / SMOOTH * 1.08;
+  const chainNodes = () => {
+    const link = new Map(); for (const [x, y] of prep.joins) { link.set(endKey(x), y); link.set(endKey(y), x); }
+    const all = []; G.forEach(g => g.passes.forEach((ps, pi) => all.push({ key: g.k + ':' + pi, ps })));
+    const byKey = new Map(all.map(x => [x.key, x])), used = new Set(), out = [];
+    for (const x of all) {
+      if (used.has(x.key)) continue;
+      let cur = x.key, ce = 0;
+      for (let guard = 0; guard < all.length; guard++) { const p = link.get(cur + ':' + ce); if (!p) break; const pk = p.gi + ':' + p.pi; if (pk === x.key) break; cur = pk; ce = 1 - p.e; }
+      const chain = []; let k = cur, entry = ce, closed = false;
+      for (;;) {
+        if (used.has(k)) { closed = true; break; }
+        used.add(k); const ps = copyPass(byKey.get(k).ps), rev = entry === 1; if (rev) revPass(ps); chain.push({ ps, rev });
+        const p = link.get(k + ':' + (1 - entry)); if (!p) break;
+        k = p.gi + ':' + p.pi; entry = p.e;
+      }
+      out.push({ kind: 'chain', chain, closed });
+    }
+    return out;
+  };
+  const nodeEnds = nd => {   // [eintritt, richtung, austritt, richtung] für Orientierung 0
+    if (nd.kind === 'pt') return [nd.p, null, nd.p, null];
+    const a = nd.kind === 'chain' ? nd.chain[0].ps.pts : nd.pts, z = nd.kind === 'chain' ? last(nd.chain).ps.pts : nd.pts;
+    return [a[0], V.norm(V.sub(a[1], a[0])), last(z), V.norm(V.sub(last(z), z[z.length - 2]))];
+  };
+  const fixPen = (nd, o) => nd.kind === 'chain' ? nd.chain.reduce((c, x) => c + (x.ps.fixed && (x.rev !== (o === 1)) ? 1 : 0), 0) * u * 40
+                         : nd.kind === 'guide' && o === 1 ? u * 0.5 : 0;
+  const coarse = allPasses.map(ps => ps.pts.filter((_, i) => i % 3 === 0).concat([last(ps.pts)]));
+  const segX = (a, b, c, d) => { const r = V.sub(b, a), q = V.sub(d, c), den = V.cross(r, q); if (Math.abs(den) < 1e-9) return false;
+    const t = V.cross(V.sub(c, a), q) / den, w = V.cross(V.sub(c, a), r) / den; return t > 0.02 && t < 0.98 && w > 0 && w < 1; };
+  const edgeCost = (X, tX, Y, tY) => {
+    const d = V.sub(Y, X), L = V.len(d);
+    if (L < 1e-6) return tX && tY ? Rt * Math.acos(clamp(V.dot(tX, tY), -1, 1)) * 2 : 0;
+    const v = V.mul(d, 1 / L), a1 = tX ? Math.acos(clamp(V.dot(tX, v), -1, 1)) : 0, a2 = tY ? Math.acos(clamp(V.dot(v, tY), -1, 1)) : 0;
+    let c = L + Rt * (a1 + a2) * 1.5;
+    const need = 2 * Rt * (Math.sin(a1 / 2) + Math.sin(a2 / 2)); if (L < need) c += (need - L) * 4;
+    const steps = Math.ceil(L / P.hw); let hit = 0;
+    for (let k = 1; k < steps; k++) { const q = V.add(X, V.mul(d, k / steps)); if (F.at(q[0], q[1]) < P.hw) hit++; }
+    c += hit * P.hw * 6;
+    for (const cp of coarse) for (let i = 1; i < cp.length; i++) if (segX(X, Y, cp[i - 1], cp[i])) { c += u * 8; break; }
+    return c;
+  };
+  const solveTour = nodes => {
+    const n = nodes.length, E = nodes.map(nodeEnds);
+    const end = (i, o) => o ? [E[i][2], E[i][3] && V.mul(E[i][3], -1), E[i][0], E[i][1] && V.mul(E[i][1], -1)] : E[i];
+    const M = new Float64Array(4 * n * n), pen = new Float64Array(2 * n);
+    for (let i = 0; i < n; i++) for (let o = 0; o < 2; o++) pen[2 * i + o] = fixPen(nodes[i], o);
+    for (let i = 0; i < n; i++) for (let oi = 0; oi < 2; oi++) for (let j = 0; j < n; j++) for (let oj = 0; oj < 2; oj++) {
+      if (i === j) continue; const A = end(i, oi), B = end(j, oj);
+      M[(2 * i + oi) * 2 * n + 2 * j + oj] = edgeCost(A[2], A[3], B[0], B[1]);
+    }
+    const m = (x, y) => M[(2 * x.i + x.o) * 2 * n + 2 * y.i + y.o], pn = x => pen[2 * x.i + x.o], fl = x => ({ i: x.i, o: 1 - x.o });
+    // gierig mit etwas Zufall
+    const left = new Set(nodes.map((_, i) => i)); let cur = { i: Math.floor(Math.random() * n), o: Math.random() < .5 ? 0 : 1 };
+    if (pn(fl(cur)) < pn(cur)) cur = fl(cur);
+    const seq = [cur]; left.delete(cur.i);
+    while (left.size) {
+      let best = null, bc = Infinity;
+      for (const j of left) for (let o = 0; o < 2; o++) { const y = { i: j, o }, c = (m(cur, y) + pn(y)) * rnd(1, 1.3); if (c < bc) { bc = c; best = y; } }
+      seq.push(best); left.delete(best.i); cur = best;
+    }
+    // Verbessern: 2-opt (mit Umkehr der Teilstrecke), Verschieben einzelner Knoten, Wenden
+    for (let round = 0; round < 40; round++) {
+      let imp = false;
+      for (let a = 0; a < n; a++) for (let b = a + 1; b < n; b++) {
+        if (a === 0 && b === n - 1) continue;
+        const pv = seq[mod(a - 1, n)], nx = seq[(b + 1) % n];
+        let d = m(pv, fl(seq[b])) + m(fl(seq[a]), nx) - m(pv, seq[a]) - m(seq[b], nx);
+        for (let k = a; k <= b; k++) d += pn(fl(seq[k])) - pn(seq[k]);
+        if (d < -1e-6) { const part = seq.slice(a, b + 1).reverse().map(fl); seq.splice(a, b - a + 1, ...part); imp = true; }
+      }
+      for (let k = 0; k < n && n > 3; k++) {
+        const x = seq[k], pv = seq[mod(k - 1, n)], nx = seq[(k + 1) % n], gain = m(pv, x) + m(x, nx) - m(pv, nx) + pn(x);
+        let best = null, bc = gain - 1e-6;
+        for (let j = 0; j < n; j++) {
+          if (j === k || j === mod(k - 1, n)) continue;
+          const A = seq[j], B = seq[(j + 1) % n]; if (B === x) continue;
+          for (const y of [x, fl(x)]) { const c = m(A, y) + m(y, B) - m(A, B) + pn(y); if (c < bc) { bc = c; best = { j, y }; } }
+        }
+        if (best) { const A = seq[best.j]; seq.splice(k, 1); const at = seq.indexOf(A); seq.splice(at + 1, 0, best.y); imp = true; }
+      }
+      if (!imp) break;
+    }
+    // ganze Runde wenden, wenn dann weniger feste Teile falsch herum liegen
+    const tot = q => q.reduce((c, x) => c + pn(x), 0), r = seq.slice().reverse().map(fl);
+    return tot(r) < tot(seq) ? r : seq;
+  };
+  const fillers = (count, avoid) => {
+    const cx = W / 2 + rnd(-sz.jit, sz.jit) * W, cy = H / 2 + rnd(-sz.jit, sz.jit) * H;
+    const rx = Math.max(u, (Math.min(cx, W - cx) - edge * 0.6) * sz.f), ry = Math.max(u, (Math.min(cy, H - cy) - edge * 0.6) * sz.f), ph = Math.random() * TAU, out = [];
+    for (let i = 0; i < count; i++) {
+      const a = ph + (i + rnd(-.3, .3)) * TAU / count, f = radial(), q = [cx + Math.cos(a) * rx * f, cy + Math.sin(a) * ry * f];
+      if (!avoid(q) && F.at(q[0], q[1]) > P.hw + P.kerb) out.push({ kind: 'pt', p: q });
+    }
+    return out;
+  };
+  const nearPass = (q, d) => allPasses.some(ps => ps.pts.some((p, i) => i % 2 === 0 && V.len(V.sub(p, q)) < d));
+  const jit = (pts, a) => pts.map((p, i) => { const pr = pts[Math.max(0, i - 1)], nx = pts[Math.min(pts.length - 1, i + 1)], t = V.norm(V.sub(nx, pr)), r = rnd(-a, a); return [p[0] - t[1] * r, p[1] + t[0] * r]; });
+  const toItems = (seq, nodes) => {
+    const out = [];
+    for (const x of seq) {
+      const nd = nodes[x.i];
+      if (nd.kind === 'pt') out.push({ p: nd.p });
+      else if (nd.kind === 'guide') (x.o ? nd.pts.slice().reverse() : nd.pts).forEach(p => out.push({ p }));
+      else {
+        const ch = x.o ? nd.chain.slice().reverse().map(c => { const ps = copyPass(c.ps); revPass(ps); return { ps }; }) : nd.chain;
+        ch.forEach((c, k) => out.push(k ? { pass: c.ps, joined: true } : { pass: c.ps }));
+      }
+    }
+    return out;
+  };
+  const tourItems = () => {
+    const nodes = chainNodes();
+    const closedCh = nodes.filter(nd => nd.closed);
+    if (closedCh.length) {
+      if (nodes.length > 1 || guide.chains.length) return null;
+      const it = toItems([{ i: 0, o: 0 }], nodes); it[0].joined = true; return it;
+    }
+    for (const ch of guide.chains) { const pts = jit(ch, u * 0.12).filter(q => !nearPass(q, u * 0.9)); if (pts.length) nodes.push({ kind: 'guide', pts }); }
+    const nf = Math.round(N * clamp(1 - nodes.length / 7, 0.15, 1));
+    nodes.push(...fillers(nf, q => tooClose(q) || nearPass(q, u * 1.2)));
+    if (nodes.length < 2) return null;
+    // mehrere Läufe, gewertet nach Kosten und sich kreuzenden Verbindungen
+    const E = nodes.map(nodeEnds), ex = x => x.o ? E[x.i][0] : E[x.i][2], en = x => x.o ? E[x.i][2] : E[x.i][0];
+    let best = null;
+    for (let r = 0; r < 4; r++) {
+      const sq = solveTour(nodes), n = sq.length, L = sq.map((x, k) => [ex(x), en(sq[(k + 1) % n])]);
+      let c = 0;
+      for (let k = 0; k < n; k++) { const [X, Y] = L[k]; c += V.len(V.sub(Y, X)) + fixPen(nodes[sq[k].i], sq[k].o);
+        for (let j = k + 2; j < n; j++) if (!(k === 0 && j === n - 1) && segX(X, Y, L[j][0], L[j][1])) c += u * 20; }
+      if (!best || c < best.c) best = { c, sq };
+    }
+    return toItems(best.sq, nodes);
+  };
+  // geschlossene Handzeichnung: Reihenfolge und Richtung folgen der Linie
+  const guideItems = () => {
+    const nodes = chainNodes();
+    if (nodes.some(nd => nd.closed)) return null;
+    let gp = guide.closed.slice();
+    const tang = (a, k) => V.norm(V.sub(a[(k + 1) % a.length], a[mod(k - 1, a.length)]));
+    const place = a => nodes.map(nd => {
+      const c = nd.chain[Math.floor(nd.chain.length / 2)].ps, m = pmid(c), d = pdir(c); let bk = 0, bc = Infinity;
+      a.forEach((q, k) => { const cc = V.len(V.sub(q, m)) + u * 1.5 * Math.abs(V.cross(tang(a, k), d)); if (cc < bc) { bc = cc; bk = k; } });
+      return { k: bk, o: V.dot(tang(a, bk), d) < 0 ? 1 : 0 };
+    });
+    let pl = place(gp);
+    const wrong = q => q.reduce((c, x, i) => c + fixPen(nodes[i], x.o), 0);
+    const gr = gp.slice().reverse(), plr = place(gr);
+    if (wrong(plr) < wrong(pl)) { gp = gr; pl = plr; }
+    const its = pl.map((x, i) => ({ key: x.k + 0.5, seq: [{ i, o: x.o }] }));
+    jit(gp, u * 0.12).forEach((q, k) => { if (!nearPass(q, u * 1.0)) its.push({ key: k, pt: q }); });
+    its.sort((x, y) => x.key - y.key);
+    const out = [];
+    for (const it of its) if (it.pt) out.push({ p: it.pt }); else out.push(...toItems(it.seq, nodes));
+    return out;
+  };
+  const nPass = allPasses.length;
+  let items;
+  if (guide.closed) items = guideItems();
+  else if (prep.joins.length || guide.chains.length || nPass >= 4 || (nPass >= 1 && Math.random() < 0.5)) items = tourItems();
+  else items = legacyItems();
+  if (!items) return fail('order');
   // Segmente: feste Teile (gepinnt) und freie Verbindungen
   let segs;
   const pIdx = items.findIndex(it => it.pass);
@@ -1009,11 +1299,13 @@ function attempt(P, prep, S) {
   } else {
     const seq = items.slice(pIdx).concat(items.slice(0, pIdx)); segs = [];
     for (let i = 0; i < seq.length;) {
-      const ps = seq[i].pass; segs.push({ pin: true, pts: ps.pts, piece: ps.piece, zone: ps.zone, start: ps.start });
+      const ps = seq[i].pass, joinPrev = seq[i].joined && i > 0;
+      segs.push({ pin: true, pts: joinPrev ? ps.pts.slice(1) : ps.pts, piece: ps.piece, zone: ps.zone, start: ps.start });
       const cps = []; i++; while (i < seq.length && !seq[i].pass) { cps.push(seq[i].p); i++; }
-      const nx = i < seq.length ? seq[i].pass : seq[0].pass;
+      const nxIt = i < seq.length ? seq[i] : seq[0], nx = nxIt.pass;
+      if (!cps.length && nxIt.joined) { if (i >= seq.length) segs[0].pts = segs[0].pts.slice(1); continue; }   // direkt verbundene Teile
       const E = last(ps.pts), tE = V.norm(V.sub(E, ps.pts[ps.pts.length - 2])), S0 = nx.pts[0], tS = V.norm(V.sub(nx.pts[1], S0));
-      const lead = u * 0.5, curve = catmullOpen([V.sub(E, V.mul(tE, u)), E, V.add(E, V.mul(tE, lead)), ...cps, V.sub(S0, V.mul(tS, lead)), S0, V.add(S0, V.mul(tS, u))], 12);
+      const lead = cps.length ? u * 0.5 : Math.min(u * 0.5, V.len(V.sub(S0, E)) * 0.3), curve = catmullOpen([V.sub(E, V.mul(tE, u)), E, V.add(E, V.mul(tE, lead)), ...cps, V.sub(S0, V.mul(tS, lead)), S0, V.add(S0, V.mul(tS, u))], 12);
       segs.push({ pin: false, pts: resampleOpen(curve, sp).slice(1, -1) });
     }
   }
@@ -1143,9 +1435,10 @@ function attempt(P, prep, S) {
   let start = A.startIdx;
   if (start < 0) {
     const kap = rad.map(r => Math.min(1, P.hw * 2.6 / r)); let bs = Infinity; start = 0;
-    for (let i = 0; i < n; i++) { if (A.pin[i] && A.zone[i] >= 0) continue; let s = 0; for (let k = -10; k <= 10; k++) s += kap[mod(i + k, n)]; if (s < bs) { bs = s; start = i; } }
+    const noStart = new Set(G.filter(g => ['bridge', 'hill', 'pit'].includes(g.type)).map(g => g.k));
+    for (let i = 0; i < n; i++) { if (A.pin[i] && (A.zone[i] >= 0 || noStart.has(A.piece[i]))) continue; let s = 0; for (let k = -10; k <= 10; k++) s += kap[mod(i + k, n)]; if (s < bs) { bs = s; start = i; } }
   }
-  if (!anyFixed && Math.random() < 0.5) { pts.reverse(); hw.reverse(); gw.reverse(); kerbOn.reverse(); start = n - 1 - start; }
+  if (!anyFixed && !guide.any && Math.random() < 0.5) { pts.reverse(); hw.reverse(); gw.reverse(); kerbOn.reverse(); start = n - 1 - start; }
   const r1 = v => Math.round(v * 10) / 10;
   return { score, curves, ext, narrow,
     track: { W, H, sp, kerbW: P.kerb, hw0: P.hw, pts: pts.map(p => [r1(p[0]), r1(p[1])]), hw: hw.map(r1), gw: gw.map(r1), kerbOn, start, decor: G.flatMap(g => g.decor) } };
@@ -1337,7 +1630,7 @@ window.addEventListener('resize', resize);
 load();
 document.body.classList.toggle('proj', state.mode === 'proj');
 resize();
-window.ObstacleRacer = { FAIL, state, generateTrack, draw, save, attempt, params, prepare, syncPiece, countCurves };
+window.ObstacleRacer = { pieceGeom, passEnds, snapPiece, reverseRace, findJoins, FAIL, state, generateTrack, draw, save, attempt, params, prepare, syncPiece, countCurves };
 }
 </script>
 </body>
