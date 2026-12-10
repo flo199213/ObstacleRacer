@@ -65,6 +65,25 @@ von oben im Comic-Stil** generiert.
     - Die Zeichnung wird gespeichert. „Handzeichnung löschen“ entfernt sie. Im Bearbeitungsmodus ist sie sichtbar, solange keine Strecke generiert ist.
 18. **„Richtung umkehren“** (Menüpunkt, wenn eine Strecke existiert): Die Fahrtrichtung der Strecke dreht sich, und Teile mit fester Fahrtrichtung drehen mit. Auch die Handzeichnung wird umgedreht.
 19. Die Startaufstellung liegt nie auf Brücke, Kuppe oder Boxengasse.
+20. **Rennen** (Button „🏁 Rennen“ oben links, sobald eine Strecke existiert; auch im Menü „🏎 Rennen“):
+    - Vor dem Rennen gibt es eine Lobby mit drei Bereichen:
+      - **Fahrer:** Spielerliste (hinzufügen bis 6, löschen). Jeder Fahrer hat:
+        - eine Farbe (antippen schaltet durch, nur freie „nice colors“)
+        - einen Namen
+        - eine Steuerung als Icon zum Durchschalten: Tastatur 1 (WASD), Tastatur 2 (Pfeiltasten), jedes verbundene Gamepad. Belegte Steuerungen werden übersprungen.
+      - **Rennen:** Runden (1–20), Bots (0–8)
+      - **Regeln:** Schaden an/aus, Reifen an/aus, Boxenstopp-Dauer (1–20 s), Totalschaden-Dauer (1–30 s)
+    - Beim Start erscheint die Anzeige (Zeit, Gesamtrunden, Platzierung mit Fahrer und Runde x/N) auf einer Fläche ohne Hindernis und ohne Strecke. Danach kommt ein Countdown mit Startampel.
+    - Autos fahren nur auf Straße und Rasen. Sonst prallen sie an der Bande ab, ebenso an der Mauer der Boxengasse.
+    - Auf dem Rasen sind die Autos langsamer, haben weniger Haftung, und die Reifen nutzen sich schneller ab.
+    - Zustand am Auto selbst:
+      - Die Räder zeigen die Reifen: grün, gelb, rot, blinkend kurz vor dem Ende.
+      - Das Dach ist eine Schadensanzeige (gelb, orange, rot), dazu Risse und eine dunklere Karosserie.
+    - **Totalschaden:** Das Auto bleibt stehen und raucht für die eingestellte Zeit. Danach fährt es mit 60 % Schaden weiter.
+    - **Boxenstopp:** Anhalten in der Boxengasse setzt Schaden und Reifen zurück und dauert die eingestellte Zeit. Ein Fortschrittsring wird angezeigt.
+    - **Bots** fahren selbstständig, auch an die Box, wenn Schaden oder Reifen schlecht sind.
+    - **Rennende:** wenn alle menschlichen Fahrer im Ziel sind (ohne Menschen: alle Autos), spätestens 25 s nach dem Sieger. Der Sieger wird mit einer Comic-Animation gezeigt: Strahlen, Starburst, „SIEG!“, Zeit, Plätze 2/3, Konfetti. Danach folgen die Buttons „Nochmal!“ und „Fertig“.
+    - Während des Rennens wird aus dem Button oben links „✕ Beenden“; Escape beendet das Rennen ebenfalls.
 
 ## Entscheidungen
 | Datum | Entscheidung | Begründung |
@@ -86,6 +105,9 @@ von oben im Comic-Stil** generiert.
 | 2026-12-10 | Die Strecke darf schmaler werden, wenn es sonst nicht geht: Freie Stücke bis 45 % der Standardbreite (mind. 5 px halbe Breite, früher fest 9 px), feste Teile am Übergang bis 62 % (`PIN_MIN`) | Dichte Layouts auf dem Handy mit kleinem Maßstab scheiterten an der festen Pixelgrenze |
 | 2026-12-10 | Direkte Verbindungen zwischen zwei Teilen werden anders behandelt als lange freie Stücke (kurz: nur ausrunden; S-förmig: im „engen Modus“ engere Radien) | Das elastische Band blähte kurze Verbindungen zwischen dicht liegenden Teilen zu Spiralen auf |
 | 2026-12-10 | Handzeichnung: geschlossen = Reihenfolge nach Linienparameter, offen = zusätzliche Kettenknoten der Tour | Einfache, robuste Nutzung der Vorgabe, ohne die Glättung zu verlieren |
+| 2026-12-10 | Rennen: Befahrbarkeit über eine Oberflächenmaske aus einem Offscreen-Render statt über Geometrie | Bande, Rasen, Boxengasse und Mauer stimmen dadurch pixelgenau mit dem Bild überein, auch bei Brücke und Teilen |
+| 2026-12-10 | Arcade-Fahrphysik (Längs- und Quergeschwindigkeit getrennt, Haftung dämpft das Rutschen) mit festen 1/120-s-Teilschritten | Gut steuerbar mit Tastatur und Gamepad, unabhängig von der Bildrate |
+| 2026-12-10 | Rundenzählung über den Fortschritt entlang der Streckenpunkte (lokale Suche um den letzten Index) | Robust bei Abkürzungen über Rasen und an der Brücke (Kreuzung) |
 | 2026-12-10 | Testbar am Handy über ein claude.ai-Artifact: https://claude.ai/artifact/9EKjEW1z5QpnULU2NFeeoe | Das Repo ist privat, daher ist GitHub Pages nicht ohne Weiteres möglich. Das Artifact ist für den Eigentümer eingeloggt abrufbar. |
 
 ## Architektur / Technik
@@ -232,9 +254,33 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
   - Gespeichert wird in `state.guide` als Liste von Strichen. `state.drawGuide` ist der Zeichenmodus mit der Leiste `#guidebar`.
   - Funktionen: `startGuide`, `endGuide`, `drawGuideLines`.
   - `reverseRace()` dreht die Streckenarrays um und setzt start = n−1−start. Teile mit fester Richtung bekommen rot += π (bei spiegelbaren wird flip umgeschaltet). Die Zeichnung wird ebenfalls umgedreht.
-- **Debug/Test:** `window.ObstacleRacer` stellt `state`, `generateTrack`, `attempt`, `params`, `prepare`, `syncPiece`, `countCurves`, `draw`, `save`, `FAIL` (Zähler der Ablehnungsgründe), `pieceGeom`, `passEnds`, `snapPiece`, `reverseRace` und `findJoins` bereit.
+- **Rennen** (Abschnitt `/* ---------- Rennen ---------- */`):
+  - Einstellungen in `state.race` (Standard `RACE_DEF`: laps, bots, damage, tires, pitTime, smokeTime, players[{name,color,ctrl}]). Sie werden mitgespeichert. Laufzustand in `race` (nicht gespeichert).
+  - `openLobby()` baut die Lobby als Menü-Panel (`.lobby`, Bereiche `.sec`). `ctrlIcon()` zeichnet die Steuerungs-Icons als SVG.
+  - Ebenen: `buildLayers()` rendert die Strecke offscreen in zwei Bilder, `bg` ohne Brückendeck und `br` nur das Deck. Dafür wird das globale `ctx` kurz umgehängt (`raceBuilding`). Autos unter der Brücke (`under[idx]`) werden zwischen beiden Ebenen gezeichnet. Autos auf verschiedenen Ebenen stoßen nicht zusammen.
+  - Maske `buildMask()`: Rotkanal 0 = Bande, 1 = Rasen, 2 = Asphalt, 3 = Boxengasse; die Boxenmauer ist ein schwarzer Strich. Der Grünkanal markiert Hindernisse. `surfAt(x,y)` liest sie aus.
+  - Anzeige: `findFree()` sucht über ein 6-px-Belegungsraster (Strecke, Hindernisse, Button-Ecke) eine freie Fläche, bevorzugt am Rand. `hudLayout()` verkleinert notfalls die Schrift (bis 50 %). Als Notlösung steht die Anzeige halbtransparent oben rechts.
+  - Physik `stepCar()`:
+    - Höchsttempo `vmax = 6,5·hw0` pro Sekunde, auf Rasen 55 %, mit Schaden bis −35 %, mit Reifen 80–100 %
+    - Haftung: Rasen 0,6, Reifen 0,4–1
+    - Bandenstoß: Normale aus 16 Proben, Rückprall 1,35, Schaden 0,3·Aufprall (ab 12 % vmax)
+    - An der Bande kann man mit Gas/Bremse auch im Stand lenken.
+    - Reifenverschleiß ∝ Strecke (Rasen ×3,2, Lenken bis ×1,5), etwa 4 Runden bis leer
+  - `botInput()`: Zielpunkt voraus auf der Mittellinie mit seitlichem Versatz, Zieltempo aus den kommenden Kurvenradien, Box bei Schaden > 0,7 oder Reifen < 0,25, rückwärts bei Festfahren.
+  - Steuerung `readCtrl()`:
+    - k1: WASD; k2: Pfeiltasten
+    - Gamepad: Stick/D-Pad lenken, R2/A/D-Pad-hoch Gas, L2/B/X/D-Pad-runter Bremse/rückwärts
+  - Ablauf: `startRace()` (Startaufstellung versetzt hinter der Startlinie), `raceLoop()`/`raceStep(dt)`, `raceUpdate()`, `finishRace()`, `endRace()`. Zeichnen in `renderRace()` mit `drawCar`, `drawHud`, `drawCountdown`, `drawWinner`.
+- **Debug/Test:** `window.ObstacleRacer` stellt `state`, `generateTrack`, `attempt`, `params`, `prepare`, `syncPiece`, `countCurves`, `draw`, `save`, `FAIL` (Zähler der Ablehnungsgründe), `pieceGeom`, `passEnds`, `snapPiece`, `reverseRace` und `findJoins` bereit. Für das Rennen kommen `race`, `startRace`, `endRace`, `raceStep(dt)` (Simulation ohne Echtzeit) und `renderRace` dazu.
 
 ## Aktueller Stand
+- Version 5: **Rennmodus**
+  - Lobby, Spieler, Bots, Schaden, Reifen, Box, Totalschaden, Anzeige, Countdown, Siegeranimation (siehe Anforderung 20)
+  - Getestet mit Playwright:
+    - Beamer 1280×720: 3 Bots fahren 2 Runden in etwa 21 s, Boxenstopps finden statt, keine Fehler
+    - Spielerauto mit Tastatur: fährt, prallt an der Bande ab, nimmt Schaden und lässt sich von der Bande wegdrehen
+    - Handy 449×830 mit Brücke und 4 Bots: Anzeige liegt im freien Bereich, Autos fahren über und unter der Brücke
+  - Nicht getestet: echte Gamepads (die Belegung folgt dem Standard-Mapping); Handys haben keine Tastatur, dort ist also nur ein Bot-Rennen oder ein Gamepad sinnvoll
 - Version 4:
   - Tour-Reihenfolge für viele Teile
   - Einrasten und Verbindungen von Teilen
@@ -278,11 +324,11 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
 
 ## Offene Punkte / Nächste Schritte
 - [ ] Test am echten Handy und mit dem Beamer, Feedback zu Bedienung und Optik einholen
-- [ ] Eigentliches Spielprinzip festlegen: Wer fährt wie auf der Strecke? Steuerung, Runden, Zeit, Mehrspieler?
+- [ ] Rennen am Beamer mit echten Spielern und Gamepads testen, Fahrgefühl (Tempo, Haftung, Schaden) feinjustieren
+- [ ] Optional: Touch-Steuerung für das Handy
 - [ ] Verhalten bei geänderter Bildschirmgröße bzw. Auflösung (Objekte und Strecke skalieren?)
 - [ ] Optional: Undo/Redo für Objektänderungen
 - [ ] Optional: Länge von Geraden bzw. Radius von Kurven einstellbar machen
-- [ ] Boxengasse im Spiel nutzbar machen (Boxenstopp-Logik)
 - [ ] Prüfen, ob die dichten Nutzer-Layouts mit den echten Koordinaten auf dem Handy jetzt gehen
 - [ ] Optional: Layout als Text exportieren/importieren, damit Problemfälle exakt nachgestellt werden können
 - [ ] Optional: Hosting außerhalb von claude.ai (z. B. GitHub Pages, falls das Repo öffentlich wird)
