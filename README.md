@@ -60,6 +60,7 @@ von oben im Comic-Stil** generiert.
 17. **„Strecke von Hand zeichnen“** (Menüpunkt): Im Zeichenmodus zieht man mit dem Finger Linien. Leiste mit Zurück, Löschen und Fertig. Die Linien sind cyan und zeigen Start und Richtung.
     - **Geschlossene Linie** (Ende nahe am Anfang): Sie gibt Verlauf und Umlaufrichtung der Strecke vor.
     - **Offene Linien:** Sie sind Wegstücke, durch die die Strecke führen soll.
+    - Sobald ein Strich beginnt, wird die Leiste fast durchsichtig und lässt Berührungen durch. Nach dem Loslassen erscheint sie wieder. Das gilt auch für die Freiform-Leiste. Außerhalb der Knöpfe ist die Leiste immer durchlässig, man kann also auch auf ihr einen Strich beginnen.
     - Die Zeichnung wird gespeichert. „Handzeichnung löschen“ entfernt sie. Im Bearbeitungsmodus ist sie sichtbar, solange keine Strecke generiert ist.
 18. **„Richtung umkehren“** (Menüpunkt, wenn eine Strecke existiert): Die Fahrtrichtung der Strecke dreht sich, und Teile mit fester Fahrtrichtung drehen mit. Auch die Handzeichnung wird umgedreht.
 19. Die Startaufstellung liegt nie auf Brücke, Kuppe oder Boxengasse.

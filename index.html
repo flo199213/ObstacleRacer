@@ -57,6 +57,10 @@ body.proj #cv{cursor:none}
   background:#16161a;border:3px solid #fff;border-radius:14px;box-shadow:5px 5px 0 #ffd23f;padding:8px 10px;width:max-content;max-width:calc(100vw - 16px)}
 .bar span{font-size:14px;color:#ccc;padding:0 4px}
 .bar button{min-height:44px;padding:8px 14px;font:700 15px inherit;font-family:inherit;border:2px solid #fff;border-radius:9px;background:#2a2a31;color:#fff;cursor:pointer}
+.bar{pointer-events:none;transition:opacity .15s}
+.bar button{pointer-events:auto}
+.bar.ghost{opacity:.1}
+.bar.ghost button{pointer-events:none}
 .bar button.ok{background:#ffd23f;color:#111;border-color:#ffd23f}
 .bar button:disabled{opacity:.4}
 .start{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:5;font:400 36px/1 Bangers,Impact,sans-serif;letter-spacing:1px;
@@ -505,8 +509,8 @@ cv.addEventListener('pointerdown', e => {
   try { cv.setPointerCapture(e.pointerId); } catch (_) {}
   const p = pos(e);
   pointers.set(e.pointerId, p);
-  if (state.drawFree) { state.drawFree.pts.push([p.x, p.y]); gesture = { kind: 'free' }; updateFreebar(); draw(); return; }
-  if (state.drawGuide) { if (pointers.size === 1) { state.guide.push([[p.x, p.y]]); gesture = { kind: 'guide' }; state.failTrack = null; draw(); } return; }
+  if (state.drawFree) { state.drawFree.pts.push([p.x, p.y]); gesture = { kind: 'free' }; document.getElementById('freebar').classList.add('ghost'); updateFreebar(); draw(); return; }
+  if (state.drawGuide) { if (pointers.size === 1) { state.guide.push([[p.x, p.y]]); gesture = { kind: 'guide' }; guidebar.classList.add('ghost'); state.failTrack = null; draw(); } return; }
   if (pointers.size === 2) {
     cancelLP();
     const o = state.selected;
@@ -575,6 +579,7 @@ function endPointer(e) {
   pointers.delete(e.pointerId);
   cancelLP();
   const g = gesture;
+  if (!pointers.size) document.querySelectorAll('.bar.ghost').forEach(b => b.classList.remove('ghost'));   // Leiste nach dem Zeichnen wieder einblenden
   if (g && g.kind === 'press' && !g.moved && !lpFired && e.type === 'pointerup') { state.selected = null; draw(); }
   if (g && g.kind === 'vertex') normalizeFree(g.obj);
   if (g && g.kind === 'guide') { if (last(state.guide).length < 2) state.guide.pop(); dirty = true; }
