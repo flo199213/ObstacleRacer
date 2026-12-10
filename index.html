@@ -93,6 +93,7 @@ body.proj #cv{cursor:none}
 .opt button.tg{width:auto;padding:0 10px;font-size:14px}
 .opt button.tg[aria-pressed=true]{background:#3fae49;border-color:#3fae49}
 .opt.off span{color:#666}
+.opt.off .tg,.opt.off button{opacity:.4}
 .gobtn{display:block;margin:12px 8px 6px;width:calc(100% - 16px);min-height:54px;font:400 28px/1 Bangers,Impact,sans-serif;letter-spacing:1px;background:#ffd23f;color:#111;
   border:3px solid #fff;border-radius:12px;box-shadow:4px 4px 0 #e8312f;cursor:pointer}
 .hint{font-size:12px;color:#888;padding:2px 10px 4px}
@@ -1733,7 +1734,8 @@ function updateRaceBtn() {
   const show = !!race || (!!state.track && !state.drawGuide && !state.drawFree);
   raceBtn.classList.toggle('hidden', !show);
   raceBtn.classList.toggle('stop', !!race);
-  raceBtn.textContent = race ? '✕ Beenden' : '🏁 Rennen';
+  raceBtn.textContent = race ? '✕' : '🏁 Rennen'; raceBtn.setAttribute('aria-label', race ? 'Rennen beenden' : 'Rennen');
+  if (!race) raceBtn.style.cssText = '';
 }
 raceBtn.addEventListener('click', e => { e.stopPropagation(); if (race) endRace(); else openLobby(); });
 
@@ -1826,19 +1828,23 @@ function openLobby() {
         const w = document.createElement('div'); w.style.display = 'flex'; w.style.alignItems = 'center'; w.style.gap = '2px'; w.append(mi, v, pl);
         o.append(l, w); g.append(o);
       };
-      const toggle = (g, label, key) => {
-        const o = document.createElement('div'); o.className = 'opt';
+      const toggle = (g, label, key, off) => {
+        const o = document.createElement('div'); o.className = 'opt' + (off ? ' off' : '');
         const l = document.createElement('span'); l.textContent = label;
-        const b = document.createElement('button'); b.className = 'tg'; b.setAttribute('aria-pressed', !!R[key]); b.textContent = R[key] ? 'An' : 'Aus';
-        b.onclick = e => { e.stopPropagation(); R[key] = !R[key]; save(); render(); };
+        const on = !off && !!R[key];
+        const b = document.createElement('button'); b.className = 'tg'; b.setAttribute('aria-pressed', on); b.textContent = on ? 'An' : 'Aus'; b.disabled = !!off;
+        b.onclick = e => { e.stopPropagation(); if (off) return; R[key] = !R[key]; save(); render(); };
         o.append(l, b); g.append(o);
       };
       sec('Rennen');
       const g1 = grid2(); stepper(g1, 'Runden', 'laps', 1, 20); stepper(g1, 'Bots', 'bots', 0, 8);
       sec('Regeln');
-      const g2 = grid2(); toggle(g2, 'Schaden', 'damage'); toggle(g2, 'Reifen', 'tires');
-      stepper(g2, 'Boxenstopp', 'pitTime', 1, 20, ' s', !R.damage && !R.tires); stepper(g2, 'Total­schaden', 'smokeTime', 1, 30, ' s', !R.damage);
-      const h2 = document.createElement('div'); h2.className = 'hint'; h2.textContent = 'Boxenstopp: so lange dauert das Reparieren in der Boxengasse. Totalschaden: so lange steht ein kaputtes Auto rauchend still.'; body.append(h2);
+      const hasPit = (state.track.decor || []).some(d => d.type === 'pit');
+      const g2 = grid2(); toggle(g2, 'Schaden', 'damage', !hasPit); toggle(g2, 'Reifen', 'tires', !hasPit);
+      stepper(g2, 'Boxenstopp', 'pitTime', 1, 20, ' s', !hasPit || (!R.damage && !R.tires)); stepper(g2, 'Total­schaden', 'smokeTime', 1, 30, ' s', !hasPit || !R.damage);
+      const h2 = document.createElement('div'); h2.className = 'hint';
+      h2.textContent = hasPit ? 'Boxenstopp: so lange dauert das Reparieren in der Boxengasse. Totalschaden: so lange steht ein kaputtes Auto rauchend still.'
+        : 'Die Strecke hat keine Boxengasse. Darum sind Schaden und Reifen ausgeschaltet.'; body.append(h2);
       const go = document.createElement('button'); go.className = 'gobtn'; go.textContent = 'Rennen starten!';
       go.disabled = !R.players.length && !R.bots; if (go.disabled) go.style.opacity = '.4';
       go.onclick = e => { e.stopPropagation(); startRace(); };
@@ -1880,42 +1886,67 @@ function buildMask(t) {
   } finally { ctx = old; }
 }
 const surfAt = (x, y) => { const M = race.mask; if (x < 0 || y < 0 || x >= M.w || y >= M.h) return 0; return M.surf[(y | 0) * M.w + (x | 0)]; };
-// freie Stelle für die Anzeige: kein Hindernis, keine Strecke (inkl. Rasen), nicht unter dem Knopf oben links
-function findFree(w, h) {
+// freie Stelle für die Anzeige (mit Beenden-Knopf): kein Hindernis, keine Strecke inkl. Rasen
+function occGrid() {
   const M = race.mask, cs = 6, gw = Math.ceil(M.w / cs), gh = Math.ceil(M.h / cs), occ = new Uint8Array(gw * gh);
   for (let y = 0; y < M.h; y++) for (let x = 0; x < M.w; x++) { const i = y * M.w + x; if (M.surf[i] || M.obst[i]) occ[Math.floor(y / cs) * gw + Math.floor(x / cs)] = 1; }
-  for (let y = 0; y < Math.ceil(70 / cs); y++) for (let x = 0; x < Math.ceil(170 / cs); x++) if (y < gh && x < gw) occ[y * gw + x] = 1;
+  // alles Sichtbare des Streckenbildes (Garagen, Schilder, Brücke …) zählt ebenfalls als belegt
+  for (const L of [race.bg, race.br]) {
+    const d = L.getContext('2d').getImageData(0, 0, L.width, L.height).data, k = L.width / Math.max(1, W);
+    for (let y = 0; y < L.height; y += 2) for (let x = 0; x < L.width; x += 2) { const o = (y * L.width + x) * 4;
+      if (d[o + 3] > 40 && d[o] + d[o + 1] + d[o + 2] > 30) { const gx = Math.floor(x / k / cs), gy = Math.floor(y / k / cs); if (gx < gw && gy < gh) occ[gy * gw + gx] = 1; } }
+  }
   const S = new Int32Array((gw + 1) * (gh + 1));
   for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) S[(y + 1) * (gw + 1) + x + 1] = occ[y * gw + x] + S[y * (gw + 1) + x + 1] + S[(y + 1) * (gw + 1) + x] - S[y * (gw + 1) + x];
+  return { cs, gw, gh, S };
+}
+function findFree(w, h, soft) {
+  const { cs, gw, gh, S } = race.occ || (race.occ = occGrid());
   const sum = (x0, y0, x1, y1) => S[y1 * (gw + 1) + x1] - S[y0 * (gw + 1) + x1] - S[y1 * (gw + 1) + x0] + S[y0 * (gw + 1) + x0];
-  for (const mg of [30, 18, 8, 0]) {
+  const ed = 6;
+  for (const mg of soft ? [0] : [24, 14, 6, 0]) {
     let best = null;
-    for (let y = 8; y + h + 8 <= H; y += 6) for (let x = 8; x + w + 8 <= W; x += 6) {
+    for (let y = ed; y + h + ed <= H; y += 4) for (let x = ed; x + w + ed <= W; x += 4) {
       const x0 = Math.max(0, Math.floor((x - mg) / cs)), y0 = Math.max(0, Math.floor((y - mg) / cs)), x1 = Math.min(gw, Math.ceil((x + w + mg) / cs)), y1 = Math.min(gh, Math.ceil((y + h + mg) / cs));
-      if (sum(x0, y0, x1, y1)) continue;
-      const sc = Math.min(x, W - x - w) + Math.min(y, H - y - h);   // lieber nah am Rand
+      const ov = sum(x0, y0, x1, y1); if (ov && !soft) continue;
+      const sc = ov * 1e4 + Math.min(x, W - x - w) + Math.min(y, H - y - h);   // lieber nah am Rand
       if (!best || sc < best.sc) best = { x, y, sc };
     }
     if (best) return [best.x, best.y];
   }
   return null;
 }
+// Anzeige schrittweise reduzieren, bis sie frei liegt: voll → ohne Namen → nur Zeit + Runde → nur Knopf
 function hudLayout(nCars) {
-  const m = Math.min(W, H);
-  for (const k of [1, 0.85, 0.72, 0.6, 0.5]) {
-    const fs = clamp(m * 0.028, 11, 26) * k, rowH = fs * 1.6, w = fs * 14, h = fs * 2.6 + rowH * nCars + fs * 0.5, p = findFree(w, h);
-    if (p) return { fs, rowH, w, h, x: p[0], y: p[1], free: true };
-  }
-  const fs = clamp(m * 0.022, 10, 20), rowH = fs * 1.6, w = fs * 14, h = fs * 2.6 + rowH * nCars + fs * 0.5;
-  return { fs, rowH, w, h, x: W - w - 8, y: 8, free: false };
+  const m = Math.min(W, H), base = clamp(m * 0.028, 11, 26), pad = f => f * 0.5;
+  const mk = (mode, k) => {
+    const fs = Math.max(8, base * k), bs = clamp(fs * 2, 30, 44), hh = Math.max(fs * 2.6, bs + pad(fs) * 2), rowH = fs * 1.6;
+    let w, h, cols = 1;
+    if (mode === 'full') { w = Math.max(fs * 14, fs * 10.5 + bs); h = hh + rowH * nCars + fs * 0.5; }
+    else if (mode === 'compact') { cols = Math.min(nCars, 3); const rows = Math.ceil(nCars / cols); w = Math.max(cols * fs * 5.4 + fs * 0.8, fs * 7.6 + bs); h = hh + rowH * rows + fs * 0.4; }
+    else if (mode === 'mini') { w = fs * 11 + bs; h = hh; }
+    else { w = bs + 4; h = bs + 4; }
+    return { mode, fs, bs, hh, rowH, w, h, cols };
+  };
+  const tries = [];
+  for (const mode of ['full', 'compact', 'mini']) for (const k of [1, 0.85, 0.72, 0.6]) tries.push(mk(mode, k));
+  tries.push(mk('btn', 1));
+  for (const L of tries) { const p = findFree(L.w, L.h); if (p) return { ...L, x: p[0], y: p[1], free: true }; }
+  const L = mk('mini', 0.6), p = findFree(L.w, L.h, true) || [W - L.w - 6, 6];
+  return { ...L, x: p[0], y: p[1], free: false };
+}
+function placeRaceBtn() {
+  const h = race && race.hud; if (!h) { raceBtn.style.cssText = ''; return; }
+  const x = h.mode === 'btn' ? h.x + 2 : h.x + h.w - h.bs - h.fs * 0.5, y = h.mode === 'btn' ? h.y + 2 : h.y + (h.hh - h.bs) / 2;
+  raceBtn.style.cssText = `left:${x}px;top:${y}px;width:${h.bs}px;height:${h.bs}px;min-height:0;padding:0;font-size:${Math.round(h.bs * 0.5)}px;box-shadow:2px 2px 0 #ffd23f`;
 }
 function buildLayers() {
   const t = state.track, hw0 = t.hw0 || Math.max(...t.hw), m = Math.min(t.W, t.H);
   race.bg = makeLayer(() => { state.mode = 'proj'; state.selected = null; draw(); }, 'bg');
   race.br = makeLayer(() => { ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, W, H); const D = { lw: Math.max(2, m / 260), m, kerbW: t.kerbW, sp: t.sp };
     for (const d of t.decor || []) if (d.type === 'bridge') drawBridge(d, D, hw0); }, 'br');
-  race.mask = buildMask(t);
-  race.hud = hudLayout(race.cars.length);
+  race.mask = buildMask(t); race.occ = null;
+  race.hud = hudLayout(race.cars.length); placeRaceBtn();
 }
 function startRace() {
   closeMenu(); lobbyRender = null; const t = state.track; if (!t) return;
@@ -1946,6 +1977,7 @@ function startRace() {
   });
   const vmax = hw0 * 6.5, carL = hw0 * 0.95, carW = hw0 * 0.5;
   race = { t, n, hw0, m, N, tan, rad, lapLen, under, pits: pitsL, vmax, carL, carW, lw: Math.max(1.5, m / 320),
+    dmgOn: R.damage && pitsL.length > 0, tireOn: R.tires && pitsL.length > 0,   // ohne Boxengasse keine Reparatur möglich → aus
     clock: 0, phase: 'count', cars: [], parts: [], conf: [], last: null, finishOrder: [], endT: 0 };
   // Startaufstellung hinter der Ziellinie, abwechselnd links/rechts
   const slot = Math.max(1, Math.round(Math.max(m * 0.05, carL * 0.75) / t.sp));
@@ -1997,11 +2029,11 @@ function raceUpdate(dt) {
     if (!c.done && running && c.prog >= R.laps * RC.n) { c.done = true; c.finishT = rt; RC.finishOrder.push(c); if (RC.finishOrder.length === 1) RC.firstT = rt; }
     // Totalschaden
     if (c.broken > 0) { c.broken -= dt; if (c.broken <= 0) { c.broken = 0; c.dmg = 0.6; } }
-    else if (R.damage && c.dmg >= 1) { c.broken = R.smokeTime; c.vx = c.vy = 0; }
+    else if (race.dmgOn && c.dmg >= 1) { c.broken = R.smokeTime; c.vx = c.vy = 0; }
     // Boxenstopp: in der Boxengasse anhalten
     const pit = RC.pits.find(p => V.len(V.sub([c.x, c.y], p.c)) < p.r && surfAt(c.x, c.y) === 3);
     if (c.pit > 0) { c.pit -= dt; c.vx = c.vy = 0; if (c.pit <= 0) { c.pit = 0; c.dmg = 0; c.tire = 1; c.pitDone = true; } }
-    else if (pit && !c.pitDone && (R.damage || R.tires) && running && Math.hypot(c.vx, c.vy) < RC.vmax * 0.06) { c.still += dt; if (c.still > 0.35) { c.pit = R.pitTime; c.pitT = R.pitTime; c.still = 0; } }
+    else if (pit && !c.pitDone && (race.dmgOn || race.tireOn) && running && Math.hypot(c.vx, c.vy) < RC.vmax * 0.06) { c.still += dt; if (c.still > 0.35) { c.pit = R.pitTime; c.pitT = R.pitTime; c.still = 0; } }
     else c.still = 0;
     if (!pit && surfAt(c.x, c.y) !== 3) c.pitDone = false;
     // Partikel: Rauch und Rasen
@@ -2009,7 +2041,7 @@ function raceUpdate(dt) {
     if (c.puff <= 0) {
       const sp = Math.hypot(c.vx, c.vy);
       if (c.broken) { RC.parts.push({ x: c.x + rnd(-3, 3), y: c.y + rnd(-3, 3), vx: rnd(-8, 8), vy: rnd(-22, -10), r: RC.carW * rnd(0.35, 0.6), life: 2.2, t: 0, col: [60, 60, 66] }); c.puff = 0.06; }
-      else if (R.damage && c.dmg > 0.6) { RC.parts.push({ x: c.x, y: c.y, vx: rnd(-5, 5), vy: rnd(-14, -6), r: RC.carW * 0.3, life: 1.2, t: 0, col: [150, 150, 158] }); c.puff = 0.22 - c.dmg * 0.12; }
+      else if (race.dmgOn && c.dmg > 0.6) { RC.parts.push({ x: c.x, y: c.y, vx: rnd(-5, 5), vy: rnd(-14, -6), r: RC.carW * 0.3, life: 1.2, t: 0, col: [150, 150, 158] }); c.puff = 0.22 - c.dmg * 0.12; }
       else if (surfAt(c.x, c.y) === 1 && sp > RC.vmax * 0.25) { RC.parts.push({ x: c.x - Math.cos(c.a) * RC.carL * 0.4, y: c.y - Math.sin(c.a) * RC.carL * 0.4, vx: rnd(-10, 10), vy: rnd(-10, 10), r: RC.carW * 0.22, life: 0.5, t: 0, col: [120, 160, 60] }); c.puff = 0.05; }
       else c.puff = 0.05;
     }
@@ -2041,7 +2073,7 @@ function finishRace() {
 function botInput(c, dt) {
   const RC = race, R = state.race, t = RC.t, n = RC.n, sp = Math.hypot(c.vx, c.vy), hw0 = RC.hw0;
   // Boxenstopp nötig?
-  const wants = !c.pitDone && ((R.damage && c.dmg > 0.7) || (R.tires && c.tire < 0.25));
+  const wants = !c.pitDone && ((race.dmgOn && c.dmg > 0.7) || (race.tireOn && c.tire < 0.25));
   if (!c.lane && wants) for (const p of RC.pits) { const ahead = mod(p.entry - c.idx, n); if (ahead * t.sp < hw0 * 4 && ahead * t.sp > hw0 * 0.5) { c.lane = p; c.li = 0; } }
   let tgt, vt;
   if (c.lane) {
@@ -2069,15 +2101,17 @@ function botInput(c, dt) {
 function stepCar(c, inp, dt) {
   const RC = race, R = state.race, vmax = RC.vmax;
   const surf = surfAt(c.x, c.y), grass = surf === 1;
-  const dmgF = R.damage ? 1 - 0.35 * Math.min(1, c.dmg) : 1, tireF = R.tires ? c.tire : 1;
-  const top = vmax * (grass ? 0.55 : 1) * dmgF * (0.8 + 0.2 * tireF) * (c.bot ? c.skill : 1), grip = (grass ? 0.6 : 1) * (0.4 + 0.6 * tireF);
+  const dmgF = race.dmgOn ? 1 - 0.35 * Math.min(1, c.dmg) : 1, tireF = race.tireOn ? c.tire : 1;
+  // Reifen bremsen nicht, sie nehmen nur Haftung: bis ~35 % Restprofil volle Haftung, darunter rutschen die Autos in Kurven
+  const tg = clamp(tireF / 0.35, 0, 1), top = vmax * (grass ? 0.55 : 1) * dmgF * (c.bot ? c.skill : 1), grip = (grass ? 0.7 : 1) * (0.18 + 0.82 * tg * tg);
   let f = [Math.cos(c.a), Math.sin(c.a)];
   let vf = c.vx * f[0] + c.vy * f[1];
   // Lenken (abhängig von Tempo und Haftung)
   // an der Bande (Tempo ~0) mit Gas/Bremse trotzdem etwas drehen können
   const sf = Math.max(clamp(Math.abs(vf) / (vmax * 0.3), 0, 1) * (1 - 0.3 * clamp(Math.abs(vf) / vmax, 0, 1)), inp.thr || inp.brk ? 0.4 : 0);
   const sdir = Math.abs(vf) > vmax * 0.05 ? Math.sign(vf) : inp.brk && !inp.thr ? -1 : 1;
-  c.a += inp.steer * 2.9 * sf * sdir * (0.6 + 0.4 * grip) * dt;
+  c.st = (c.st || 0) + (inp.steer - (c.st || 0)) * Math.min(1, 14 * dt);   // Lenkung leicht geglättet (Tastatur)
+  c.a += c.st * 3.1 * sf * sdir * dt;
   f = [Math.cos(c.a), Math.sin(c.a)]; const r = [-f[1], f[0]];
   vf = c.vx * f[0] + c.vy * f[1]; let vl = c.vx * r[0] + c.vy * r[1];
   const acc = vmax * 0.9 * (grass ? 0.7 : 1);
@@ -2085,11 +2119,12 @@ function stepCar(c, inp, dt) {
   if (inp.brk) { if (vf > 2) vf = Math.max(0, vf - vmax * 2.2 * inp.brk * dt); else vf = Math.max(-vmax * 0.35, vf - acc * 0.6 * inp.brk * dt); }
   if (!inp.thr && !inp.brk) vf *= 1 - Math.min(1, (c.done ? 1.4 : grass ? 1.6 : 0.6) * dt);
   if (vf > top) vf -= (vf - top) * Math.min(1, 2.5 * dt);
-  vl *= Math.exp(-9 * grip * dt);
+  // Seitenführung: begrenzte Querkraft. Volle Haftung hält das Auto in der Spur, abgefahrene Reifen/Rasen lassen es rutschen.
+  const latMax = vmax * 10 * grip * grip * dt; vl -= Math.sign(vl) * Math.min(Math.abs(vl), latMax); vl *= Math.exp(-2 * grip * dt);
   c.vx = f[0] * vf + r[0] * vl; c.vy = f[1] * vf + r[1] * vl;
   // Reifenverschleiß
   const dist = Math.hypot(c.vx, c.vy) * dt;
-  if (R.tires && dist > 0) c.tire = Math.max(0, c.tire - dist * (grass ? 3.2 : 1) * (1 + 0.5 * Math.abs(inp.steer) * clamp(Math.abs(vf) / vmax, 0, 1)) / (RC.lapLen * 4));
+  if (race.tireOn && dist > 0) c.tire = Math.max(0, c.tire - dist * (grass ? 3.2 : 1) * (1 + 0.5 * Math.abs(c.st) * clamp(Math.abs(vf) / vmax, 0, 1)) / (RC.lapLen * 4));
   // Bewegen mit Bande
   const nx = c.x + c.vx * dt, ny = c.y + c.vy * dt;
   if (carFree(nx, ny, c.a)) { c.x = nx; c.y = ny; return; }
@@ -2100,7 +2135,7 @@ function stepCar(c, inp, dt) {
   const vn = c.vx * nrm[0] + c.vy * nrm[1];
   if (vn < 0) {
     c.vx -= nrm[0] * vn * 1.35; c.vy -= nrm[1] * vn * 1.35; c.vx *= 0.8; c.vy *= 0.8;
-    const imp = -vn / vmax; if (R.damage && imp > 0.12) c.dmg = Math.min(1, c.dmg + imp * 0.3);
+    const imp = -vn / vmax; if (race.dmgOn && imp > 0.12) c.dmg = Math.min(1, c.dmg + imp * 0.3);
     if (imp > 0.25) for (let k = 0; k < 4; k++) RC.parts.push({ x: nx, y: ny, vx: rnd(-30, 30), vy: rnd(-30, 30), r: RC.carW * 0.18, life: 0.35, t: 0, col: [255, 210, 63] });
   }
   if (!carFree(c.x, c.y, c.a)) { c.x += nrm[0] * 1.2; c.y += nrm[1] * 1.2; }
@@ -2120,22 +2155,21 @@ function collideCars() {
     if (carFree(b.x + nx * ov, b.y + ny * ov, b.a)) { b.x += nx * ov; b.y += ny * ov; }
     const rel = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
     if (rel < 0) { const k = -rel * 0.6; a.vx -= nx * k; a.vy -= ny * k; b.vx += nx * k; b.vy += ny * k;
-      if (R.damage && -rel > RC.vmax * 0.2) { const dd = -rel / RC.vmax * 0.18; a.dmg = Math.min(1, a.dmg + dd); b.dmg = Math.min(1, b.dmg + dd); } }
+      if (race.dmgOn && -rel > RC.vmax * 0.2) { const dd = -rel / RC.vmax * 0.18; a.dmg = Math.min(1, a.dmg + dd); b.dmg = Math.min(1, b.dmg + dd); } }
   }
 }
 
 // --- Zeichnen ---
 function rrect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r); ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
   ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r); ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath(); }
-const tireCol = t => t > 0.6 ? '#51cf66' : t > 0.3 ? '#ffd43b' : '#ff4d4d';
 function drawCar(c, L, Wd, lw, time) {
   const R = state.race;
   ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.a);
   ctx.fillStyle = 'rgba(0,0,0,0.38)'; rrect(-L / 2 + lw, -Wd / 2 + lw * 1.4, L, Wd, Wd * 0.3); ctx.fill();
-  // Räder = Reifenzustand (grün/gelb/rot, blinkt kurz vor Ende)
-  const wl = L * 0.24, ww = Wd * 0.26, blink = R.tires && c.tire < 0.15 && Math.sin(time * 14) > 0;
+  const wl = L * 0.24, ww = Wd * 0.26, worn = race.tireOn && c.tire < 0.25;
+  if (worn) ctx.globalAlpha = Math.sin(time * (c.tire < 0.1 ? 18 : 11)) > 0 ? 1 : 0.22;   // abgefahrene Reifen: ganzes Auto blinkt
   for (const [ux, uy] of [[L * 0.3, -1], [L * 0.3, 1], [-L * 0.3, -1], [-L * 0.3, 1]]) {
-    rrect(ux - wl / 2, uy * Wd * 0.5 - ww / 2, wl, ww, ww * 0.3); ctx.fillStyle = R.tires ? (blink ? '#111' : tireCol(c.tire)) : '#2b2b30'; ctx.fill();
+    rrect(ux - wl / 2, uy * Wd * 0.5 - ww / 2, wl, ww, ww * 0.3); ctx.fillStyle = '#2b2b30'; ctx.fill();
     ctx.strokeStyle = '#111'; ctx.lineWidth = lw * 0.9; ctx.stroke();
   }
   // Karosserie
@@ -2144,7 +2178,7 @@ function drawCar(c, L, Wd, lw, time) {
   ctx.quadraticCurveTo(L * 0.5, -Wd * 0.36, L * 0.52, 0); ctx.quadraticCurveTo(L * 0.5, Wd * 0.36, L * 0.22, Wd * 0.44); ctx.lineTo(-L * 0.38, Wd * 0.46);
   ctx.quadraticCurveTo(-L * 0.5, Wd * 0.46, -L * 0.5, Wd * 0.36); ctx.closePath();
   ctx.fillStyle = c.color; ctx.fill();
-  if (R.damage && c.dmg > 0) { ctx.fillStyle = `rgba(30,20,10,${Math.min(0.55, c.dmg * 0.5) + (c.broken ? 0.25 : 0)})`; ctx.fill(); }
+  if (race.dmgOn && c.dmg > 0) { ctx.fillStyle = `rgba(30,20,10,${Math.min(0.55, c.dmg * 0.5) + (c.broken ? 0.25 : 0)})`; ctx.fill(); }
   ctx.strokeStyle = '#111'; ctx.lineWidth = lw * 1.2; ctx.stroke();
   // Spoiler, Scheibe
   ctx.fillStyle = '#111'; ctx.fillRect(-L * 0.52, -Wd * 0.42, L * 0.07, Wd * 0.84);
@@ -2153,10 +2187,10 @@ function drawCar(c, L, Wd, lw, time) {
   // Dach = Schadensanzeige: füllt sich von hinten rot
   const rx = -L * 0.3, rw = L * 0.36, ry = -Wd * 0.26, rh = Wd * 0.52;
   rrect(rx, ry, rw, rh, rh * 0.25); ctx.fillStyle = '#f4f4f4'; ctx.fill();
-  if (R.damage && c.dmg > 0.01) { ctx.save(); rrect(rx, ry, rw, rh, rh * 0.25); ctx.clip(); ctx.fillStyle = c.dmg > 0.7 ? '#e8312f' : c.dmg > 0.35 ? '#ff922b' : '#ffd43b'; ctx.fillRect(rx, ry, rw * Math.min(1, c.dmg), rh); ctx.restore(); }
+  if (race.dmgOn && c.dmg > 0.01) { ctx.save(); rrect(rx, ry, rw, rh, rh * 0.25); ctx.clip(); ctx.fillStyle = c.dmg > 0.7 ? '#e8312f' : c.dmg > 0.35 ? '#ff922b' : '#ffd43b'; ctx.fillRect(rx, ry, rw * Math.min(1, c.dmg), rh); ctx.restore(); }
   rrect(rx, ry, rw, rh, rh * 0.25); ctx.strokeStyle = '#111'; ctx.lineWidth = lw * 0.9; ctx.stroke();
   // Risse bei Schaden
-  if (R.damage && c.dmg > 0.3) {
+  if (race.dmgOn && c.dmg > 0.3) {
     ctx.strokeStyle = '#111'; ctx.lineWidth = lw * 0.8; ctx.beginPath();
     ctx.moveTo(L * 0.42, -Wd * 0.2); ctx.lineTo(L * 0.34, -Wd * 0.08); ctx.lineTo(L * 0.4, 0); ctx.lineTo(L * 0.33, Wd * 0.1);
     if (c.dmg > 0.6) { ctx.moveTo(-L * 0.44, Wd * 0.3); ctx.lineTo(-L * 0.36, Wd * 0.18); ctx.lineTo(-L * 0.42, Wd * 0.08); }
@@ -2175,29 +2209,43 @@ function drawPitRing(c, frac, lw) {
 const fmtT = s => { s = Math.max(0, s); const mm = Math.floor(s / 60), ss = s - mm * 60; return `${String(mm).padStart(2, '0')}:${ss.toFixed(1).padStart(4, '0')}`; };
 function drawHud() {
   const RC = race, R = state.race, h = RC.hud, fs = h.fs, rt = RC.phase === 'count' ? 0 : (RC.phase === 'done' ? RC.endT : RC.clock) - COUNT;
+  if (h.mode === 'btn') return;   // nur der Knopf passt hin
   ctx.save();
-  ctx.fillStyle = h.free ? '#16161a' : 'rgba(22,22,26,0.85)'; rrect(h.x + fs * 0.25, h.y + fs * 0.25, h.w, h.h, fs * 0.6); ctx.fillStyle = '#ffd23f'; ctx.fill();
-  rrect(h.x, h.y, h.w, h.h, fs * 0.6); ctx.fillStyle = h.free ? '#16161a' : 'rgba(22,22,26,0.88)'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(2, fs * 0.13); ctx.stroke();
+  const bg = h.free ? '#16161a' : 'rgba(22,22,26,0.85)';
+  rrect(h.x + fs * 0.25, h.y + fs * 0.25, h.w, h.h, fs * 0.6); ctx.fillStyle = '#ffd23f'; ctx.fill();
+  rrect(h.x, h.y, h.w, h.h, fs * 0.6); ctx.fillStyle = bg; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(2, fs * 0.13); ctx.stroke();
   ctx.textBaseline = 'middle';
+  const hy = h.y + h.hh / 2, xr0 = h.x + h.w - h.bs - fs * 1.1;   // rechts im Kopf sitzt der ✕-Knopf
   ctx.font = `${Math.round(fs * 1.5)}px Bangers, Impact, sans-serif`; ctx.fillStyle = '#ffd23f'; ctx.textAlign = 'left';
-  ctx.fillText('⏱ ' + fmtT(rt), h.x + fs * 0.6, h.y + fs * 1.25);
-  ctx.font = `${Math.round(fs * 0.85)}px system-ui, sans-serif`; ctx.fillStyle = '#aaa'; ctx.textAlign = 'right';
-  ctx.fillText(R.laps + (R.laps === 1 ? ' Runde' : ' Runden'), h.x + h.w - fs * 0.6, h.y + fs * 1.3);
+  ctx.fillText('⏱ ' + fmtT(rt), h.x + fs * 0.6, hy);
   const ord = RC.cars.slice().sort((a, b) => (b.done - a.done) || (a.done ? a.finishT - b.finishT : b.prog - a.prog));
+  const lapOf = c => clamp(Math.floor(Math.max(0, c.prog) / RC.n) + 1, 1, R.laps);
+  const big = f => `${Math.round(fs * f)}px Bangers, Impact, sans-serif`;
+  if (h.mode === 'mini') {   // nur Zeit und Runde des Führenden
+    ctx.textAlign = 'right'; ctx.font = big(1.2); ctx.fillStyle = '#fff';
+    const c = ord[0]; ctx.fillText(c.done ? '🏁' : 'R ' + lapOf(c) + '/' + R.laps, xr0, hy);
+    ctx.restore(); return;
+  }
+  if (h.mode === 'full') { ctx.font = `${Math.round(fs * 0.85)}px system-ui, sans-serif`; ctx.fillStyle = '#aaa'; ctx.textAlign = 'right';
+    ctx.fillText(R.laps + (R.laps === 1 ? ' Runde' : ' Runden'), xr0, hy); }
+  const status = c => c.done ? '🏁' : c.broken ? '💥' : c.pit ? '🔧' : '';
   ord.forEach((c, k) => {
-    const y = h.y + fs * 2.6 + k * h.rowH + h.rowH / 2, x = h.x + fs * 0.6;
-    ctx.textAlign = 'left'; ctx.font = `${Math.round(fs * 1.05)}px Bangers, Impact, sans-serif`; ctx.fillStyle = '#fff'; ctx.fillText((k + 1) + '.', x, y);
+    if (h.mode === 'compact') {
+      const col = k % h.cols, row = Math.floor(k / h.cols), cw = (h.w - fs * 0.8) / h.cols, x = h.x + fs * 0.4 + col * cw, y = h.y + h.hh + row * h.rowH + h.rowH / 2;
+      ctx.textAlign = 'left'; ctx.font = big(1); ctx.fillStyle = '#fff'; ctx.fillText((k + 1) + '.', x + fs * 0.15, y);
+      rrect(x + fs * 1.25, y - fs * 0.4, fs * 1.2, fs * 0.8, fs * 0.22); ctx.fillStyle = c.color; ctx.fill(); ctx.strokeStyle = '#111'; ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.fillStyle = c.done ? '#ffd23f' : '#fff'; ctx.fillText(status(c) || lapOf(c) + '/' + R.laps, x + fs * 2.7, y);
+      return;
+    }
+    const y = h.y + h.hh + k * h.rowH + h.rowH / 2, x = h.x + fs * 0.6;
+    ctx.textAlign = 'left'; ctx.font = big(1.05); ctx.fillStyle = '#fff'; ctx.fillText((k + 1) + '.', x, y);
     rrect(x + fs * 1.4, y - fs * 0.42, fs * 1.5, fs * 0.84, fs * 0.25); ctx.fillStyle = c.color; ctx.fill(); ctx.strokeStyle = '#111'; ctx.lineWidth = 1.5; ctx.stroke();
     ctx.font = `600 ${Math.round(fs * 0.95)}px system-ui, sans-serif`; ctx.fillStyle = c.bot ? '#bbb' : '#fff';
-    let nm = c.name; const maxW = fs * 6.2; while (ctx.measureText(nm).width > maxW && nm.length > 2) nm = nm.slice(0, -2) + '…';
+    let nm = c.name; const maxW = h.w - fs * 9.6; while (ctx.measureText(nm).width > maxW && nm.length > 2) nm = nm.slice(0, -2) + '…';
     ctx.fillText(nm, x + fs * 3.2, y);
-    ctx.textAlign = 'right'; const xr = h.x + h.w - fs * 0.6;
-    if (c.done) { ctx.fillStyle = '#ffd23f'; ctx.font = `${Math.round(fs * 1.05)}px Bangers, Impact, sans-serif`; ctx.fillText('🏁 ' + fmtT(c.finishT), xr, y); }
-    else {
-      const lap = clamp(Math.floor(Math.max(0, c.prog) / RC.n) + 1, 1, R.laps);
-      ctx.fillStyle = '#fff'; ctx.font = `${Math.round(fs * 1.05)}px Bangers, Impact, sans-serif`;
-      ctx.fillText(c.broken ? '💥 ' + lap + '/' + R.laps : c.pit ? '🔧 ' + lap + '/' + R.laps : 'R ' + lap + '/' + R.laps, xr, y);
-    }
+    ctx.textAlign = 'right'; const xr = h.x + h.w - fs * 0.6; ctx.font = big(1.05);
+    if (c.done) { ctx.fillStyle = '#ffd23f'; ctx.fillText('🏁 ' + fmtT(c.finishT), xr, y); }
+    else { ctx.fillStyle = '#fff'; ctx.fillText((status(c) ? status(c) + ' ' : 'R ') + lapOf(c) + '/' + R.laps, xr, y); }
   });
   ctx.restore();
 }

@@ -72,18 +72,19 @@ von oben im Comic-Stil** generiert.
         - einen Namen
         - eine Steuerung als Icon zum Durchschalten: Tastatur 1 (WASD), Tastatur 2 (Pfeiltasten), jedes verbundene Gamepad. Belegte Steuerungen werden übersprungen.
       - **Rennen:** Runden (1–20), Bots (0–8)
-      - **Regeln:** Schaden an/aus, Reifen an/aus, Boxenstopp-Dauer (1–20 s), Totalschaden-Dauer (1–30 s)
-    - Beim Start erscheint die Anzeige (Zeit, Gesamtrunden, Platzierung mit Fahrer und Runde x/N) auf einer Fläche ohne Hindernis und ohne Strecke. Danach kommt ein Countdown mit Startampel.
+      - **Regeln:** Schaden an/aus, Reifen an/aus, Boxenstopp-Dauer (1–20 s), Totalschaden-Dauer (1–30 s). **Ohne Boxengasse auf der Strecke sind Schaden und Reifen immer aus** (die Lobby zeigt das an).
+    - Beim Start erscheint die Anzeige (Zeit, Gesamtrunden, Platzierung mit Fahrer und Runde x/N) mit dem ✕-Knopf zum Beenden. Sie liegt auf einer Fläche ohne Hindernis und ohne Strecke; Anzeige und Knopf dürfen nichts von der Strecke überdecken. Passt sie nicht, wird sie schrittweise reduziert: kleinere Schrift → ohne Namen (Farbe + Runde, in Spalten) → nur Zeit und Runde des Führenden → nur der ✕-Knopf. Danach kommt ein Countdown mit Startampel.
     - Autos fahren nur auf Straße und Rasen. Sonst prallen sie an der Bande ab, ebenso an der Mauer der Boxengasse.
     - Auf dem Rasen sind die Autos langsamer, haben weniger Haftung, und die Reifen nutzen sich schneller ab.
+    - Mit guten Reifen liegen die Autos satt auf der Straße und rutschen nicht. Abgefahrene Reifen machen nicht langsamer, sondern lassen das Auto in Kurven rutschen.
     - Zustand am Auto selbst:
-      - Die Räder zeigen die Reifen: grün, gelb, rot, blinkend kurz vor dem Ende.
-      - Das Dach ist eine Schadensanzeige (gelb, orange, rot), dazu Risse und eine dunklere Karosserie.
+      - Abgefahrene Reifen (< 25 %): das ganze Auto blinkt (schneller unter 10 %).
+      - Schaden: Das Dach ist eine Schadensanzeige (gelb, orange, rot), dazu Risse und eine dunklere Karosserie. Rauch gibt es nur bei Schaden (leicht ab 60 %, dicht bei Totalschaden).
     - **Totalschaden:** Das Auto bleibt stehen und raucht für die eingestellte Zeit. Danach fährt es mit 60 % Schaden weiter.
     - **Boxenstopp:** Anhalten in der Boxengasse setzt Schaden und Reifen zurück und dauert die eingestellte Zeit. Ein Fortschrittsring wird angezeigt.
     - **Bots** fahren selbstständig, auch an die Box, wenn Schaden oder Reifen schlecht sind.
     - **Rennende:** wenn alle menschlichen Fahrer im Ziel sind (ohne Menschen: alle Autos), spätestens 25 s nach dem Sieger. Der Sieger wird mit einer Comic-Animation gezeigt: Strahlen, Starburst, „SIEG!“, Zeit, Plätze 2/3, Konfetti. Danach folgen die Buttons „Nochmal!“ und „Fertig“.
-    - Während des Rennens wird aus dem Button oben links „✕ Beenden“; Escape beendet das Rennen ebenfalls.
+    - Während des Rennens sitzt der Button als „✕“ in der Anzeige; Escape beendet das Rennen ebenfalls.
 
 ## Entscheidungen
 | Datum | Entscheidung | Begründung |
@@ -259,10 +260,12 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
   - `openLobby()` baut die Lobby als Menü-Panel (`.lobby`, Bereiche `.sec`). `ctrlIcon()` zeichnet die Steuerungs-Icons als SVG.
   - Ebenen: `buildLayers()` rendert die Strecke offscreen in zwei Bilder, `bg` ohne Brückendeck und `br` nur das Deck. Dafür wird das globale `ctx` kurz umgehängt (`raceBuilding`). Autos unter der Brücke (`under[idx]`) werden zwischen beiden Ebenen gezeichnet. Autos auf verschiedenen Ebenen stoßen nicht zusammen.
   - Maske `buildMask()`: Rotkanal 0 = Bande, 1 = Rasen, 2 = Asphalt, 3 = Boxengasse; die Boxenmauer ist ein schwarzer Strich. Der Grünkanal markiert Hindernisse. `surfAt(x,y)` liest sie aus.
-  - Anzeige: `findFree()` sucht über ein 6-px-Belegungsraster (Strecke, Hindernisse, Button-Ecke) eine freie Fläche, bevorzugt am Rand. `hudLayout()` verkleinert notfalls die Schrift (bis 50 %). Als Notlösung steht die Anzeige halbtransparent oben rechts.
+  - Anzeige: `occGrid()` baut ein 6-px-Belegungsraster aus Maske (Strecke, Rasen, Hindernisse) und allen sichtbaren Pixeln der Streckenebenen (Garagen, Schilder, Brücke). `findFree()` sucht darüber eine freie Fläche, bevorzugt am Rand. `hudLayout()` probiert die Stufen `full` → `compact` → `mini` (je Schrift 100–60 %) → `btn`. Nur wenn selbst der Knopf nicht passt, wird `mini` an die Stelle mit der geringsten Überdeckung gelegt (halbtransparent). `placeRaceBtn()` legt den DOM-Knopf `#raceBtn` rechts in den Kopf der Anzeige.
   - Physik `stepCar()`:
-    - Höchsttempo `vmax = 6,5·hw0` pro Sekunde, auf Rasen 55 %, mit Schaden bis −35 %, mit Reifen 80–100 %
-    - Haftung: Rasen 0,6, Reifen 0,4–1
+    - Höchsttempo `vmax = 6,5·hw0` pro Sekunde, auf Rasen 55 %, mit Schaden bis −35 % (Reifen beeinflussen das Tempo nicht)
+    - Haftung: Rasen 0,7; Reifen volle Haftung bis 35 % Restprofil, darunter quadratisch fallend bis 0,18
+    - Seitenführung als begrenzte Querkraft `10·vmax·grip²` pro Sekunde: Mit voller Haftung kein Rutschen, mit leeren Reifen deutliches Rutschen in Kurven
+    - Lenkeingabe geglättet (`c.st`), Lenkrate 3,1
     - Bandenstoß: Normale aus 16 Proben, Rückprall 1,35, Schaden 0,3·Aufprall (ab 12 % vmax)
     - An der Bande kann man mit Gas/Bremse auch im Stand lenken.
     - Reifenverschleiß ∝ Strecke (Rasen ×3,2, Lenken bis ×1,5), etwa 4 Runden bis leer
@@ -270,6 +273,7 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
   - Steuerung `readCtrl()`:
     - k1: WASD; k2: Pfeiltasten
     - Gamepad: Stick/D-Pad lenken, R2/A/D-Pad-hoch Gas, L2/B/X/D-Pad-runter Bremse/rückwärts
+  - `race.dmgOn` / `race.tireOn` = Einstellung UND Boxengasse vorhanden; der Rennablauf nutzt nur diese.
   - Ablauf: `startRace()` (Startaufstellung versetzt hinter der Startlinie), `raceLoop()`/`raceStep(dt)`, `raceUpdate()`, `finishRace()`, `endRace()`. Zeichnen in `renderRace()` mit `drawCar`, `drawHud`, `drawCountdown`, `drawWinner`.
 - **Debug/Test:** `window.ObstacleRacer` stellt `state`, `generateTrack`, `attempt`, `params`, `prepare`, `syncPiece`, `countCurves`, `draw`, `save`, `FAIL` (Zähler der Ablehnungsgründe), `pieceGeom`, `passEnds`, `snapPiece`, `reverseRace` und `findJoins` bereit. Für das Rennen kommen `race`, `startRace`, `endRace`, `raceStep(dt)` (Simulation ohne Echtzeit) und `renderRace` dazu.
 
@@ -279,7 +283,8 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
   - Getestet mit Playwright:
     - Beamer 1280×720: 3 Bots fahren 2 Runden in etwa 21 s, Boxenstopps finden statt, keine Fehler
     - Spielerauto mit Tastatur: fährt, prallt an der Bande ab, nimmt Schaden und lässt sich von der Bande wegdrehen
-    - Handy 449×830 mit Brücke und 4 Bots: Anzeige liegt im freien Bereich, Autos fahren über und unter der Brücke
+    - Handy 449×830 mit Brücke und 4 Bots: Anzeige liegt im freien Bereich (Stufe `mini`), Autos fahren über und unter der Brücke
+    - Version 5.1: Anzeige auf dem Beamer liegt frei (nicht mehr über den Boxengaragen); ohne Boxengasse sind Schaden und Reifen aus; Querschlupf mit vollen Reifen 0, mit leeren Reifen ca. 0,66·vmax
   - Nicht getestet: echte Gamepads (die Belegung folgt dem Standard-Mapping); Handys haben keine Tastatur, dort ist also nur ein Bot-Rennen oder ein Gamepad sinnvoll
 - Version 4:
   - Tour-Reihenfolge für viele Teile
