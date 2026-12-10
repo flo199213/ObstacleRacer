@@ -45,7 +45,8 @@ von oben im Comic-Stil** generiert.
    - Teile mit Fahrtrichtung (Start/Ziel, Boxengasse) haben im Objektmenü „Fahrtrichtung umkehren“.
    - Wird ein Teil verändert, wird die bisherige Strecke verworfen und muss neu generiert werden.
 10. **Live-Prüfung der Teile:** Liegt ein festes Teil zu nah am Rand oder an einem Hindernis, wird schon beim Verschieben rot gestrichelt eingezeichnet, wo die Strecke verlaufen würde.
-    Dazu gehören die Fahrbahnkanten samt Verlängerung und, falls hinter einem Ende keine glatte Kurve passt, die engstmöglichen 90°-Anschlusskurven nach links und rechts.
+    Dazu gehören die Fahrbahnkanten samt Verlängerung. Passt hinter einem Ende weder eine glatte Kurve noch ein Stück geradeaus mit anschließender Kurve, werden zusätzlich die engstmöglichen 90°-Anschlusskurven nach links und rechts gezeigt.
+    Geradeaus weiterfahren ist immer eine gültige Möglichkeit.
     So lassen sich Fehler direkt beim Einrichten finden.
 11. **Rasen darf überlappen:** Der Rasen fester Teile darf über den Bildschirmrand oder über Hindernisse ragen. Frei liegen müssen nur Asphalt und Curbs. Beim Generieren wird der Rasen dort gekürzt.
 12. **Maßstab:** In den Strecken-Einstellungen gibt es einen Regler von 50 bis 160 %. Er skaliert Streckenbreite und Streckenteile relativ zur Bildschirmgröße.
@@ -67,7 +68,8 @@ von oben im Comic-Stil** generiert.
 | 2026-12-10 | Höchstens eine Brücke mit Durchfahrt und ein Start/Ziel pro Strecke | Mit einer Brücke ergibt sich genau eine Achterschleife. Mehr Brücken bräuchten eine andere Topologie. |
 | 2026-12-10 | Teile werden in Einheiten der Standardbreite definiert (u = 0,14·min(W,H)) | Sie passen immer zur Strecke, unabhängig von der Auflösung |
 | 2026-12-10 | Glattheitsregel: Die Innenkante darf höchstens 75 % des Kurvenradius der Mittellinie erreichen (`SMOOTH`) und muss mindestens 0,45·hw Radius behalten. Die Breite ändert sich höchstens um 0,22 Punktabstand pro Punkt (`coneLimit`). | Keine sichtbaren Knicke an Innenkanten und an Breitenwechseln |
-| 2026-12-10 | An festen Teilen geht die Strecke zuerst 3 Punkte exakt geradeaus weiter, dann folgt eine krümmungsglättende Bilaplace-Glättung | Laplace-Glättung allein erzeugt an eingespannten Enden zwangsläufig Knicke |
+| 2026-12-10 | An festen Teilen geht die Strecke zuerst 3 Punkte exakt geradeaus weiter. Danach folgt eine Tri-Laplace-Glättung, die die Krümmungsänderung minimiert. | Laplace- und Bilaplace-Glättung legen die stärkste Krümmung an das eingespannte Ende (wie bei einem eingespannten Balken). Tri-Laplace ergibt klothoidenartige Übergänge mit Krümmung 0 am Teil. |
+| 2026-12-10 | Teil-Enden: Geradeaus weiter (bis 4 u), danach eine 90°-Kurve nach links oder rechts. Ist die Gerade 4 u lang frei, gilt das Ende als in Ordnung. | Nach einer Geraden kann die Strecke auch einfach gerade weitergehen |
 | 2026-12-10 | Findet der Generator bei „Schwer“ oder „Mittel“ nichts, versucht er es nach 2,5 s eine Stufe leichter und nach 4,5 s mit „Leicht“ | Besonders mit Brücke (Acht) passen sonst oft keine glatten Strecken |
 | 2026-12-10 | Testbar am Handy über ein claude.ai-Artifact: https://claude.ai/artifact/9EKjEW1z5QpnULU2NFeeoe | Das Repo ist privat, daher ist GitHub Pages nicht ohne Weiteres möglich. Das Artifact ist für den Eigentümer eingeloggt abrufbar. |
 
@@ -93,7 +95,7 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
   1. `prepare()` prüft über `checkPieces()` mit direktem Polygon-Abstand (`clearanceFn`):
      - höchstens eine Brücke und ein Start/Ziel
      - Asphalt und Curbs der Teile samt Verlängerung um 0,5 u (`leadPts`) frei von Hindernissen und Rand. Der Rasen zählt nicht.
-     - hinter jedem Ende passt eine 90°-Kurve mit Mindestradius nach links oder rechts (`turnArcs`, `turnOk`)
+     - hinter jedem Ende geht es weiter (`endExits`, `turnOk`): erst in Schritten von 0,25 u geradeaus, solange frei, bis 4 u. Von einem dieser Punkte aus muss eine 90°-Kurve mit Mindestradius nach links oder rechts passen, oder die ganzen 4 u sind frei.
      - keine Überlappung zwischen Teilen
 
      Dieselbe Prüfung zeichnet ohne Strecke bei jedem `draw()` die rote Live-Anzeige (`drawPieceIssues`).
@@ -115,8 +117,9 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
      - Selbstabstoßung, wobei Paare innerhalb der Brücke ausgenommen sind
      - Abstoßung von Geisterpunkten
      - ab Iteration 40 Mindestradius-Kraft `curvePush`: Punkte im Bogenabstand k müssen mindestens die Sehne eines Kreises mit `Rmin` = (hw + Curb)/`SMOOTH`·1,08 auseinander liegen
-     - `tangentPull`: Die ersten bzw. letzten 3 Punkte einer Verbindung liegen exakt in der Verlängerung des angrenzenden Teils (`HARD`). Die nächsten 4 (`LEAD`) werden weich dorthin gezogen.
-  5. **Ausrunden** (bis 60 Iterationen): Bilaplace-Glättung 4. Ordnung, die die Krümmung glättet. Der Nachbarabstand ist mehrstufig: 4, dann 2, dann 1.
+     - `tangentPull`: Die ersten bzw. letzten 3 Punkte einer Verbindung liegen exakt in der Verlängerung des angrenzenden Teils (`HARD`). Die nächsten 8 (`LEAD`) werden weich dorthin gezogen, damit die Zufahrt früh auf die Teilachse einschwenkt.
+  5. **Ausrunden** (bis 90 Iterationen): Tri-Laplace-Glättung 6. Ordnung mit Stencil [1, −6, 15, −20, 15, −6, 1] und Gewicht ≤ 0,028 (Stabilitätsgrenze 1/32).
+     Sie minimiert die Krümmungsänderung. Der Nachbarabstand ist mehrstufig: 4, dann 2, dann 1.
      An Stellen mit Radius < `rFair` wird stärker geglättet und zusätzlich `curvePush` angewandt. Dabei wirken weiter Hindernis-Abstoßung und die harte Tangentenführung.
   6. Breite: Standardbreite, nur gekürzt durch
      - Hindernisabstand
@@ -194,12 +197,13 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
   - glatte, knickfreie Strecken: harte Tangentenführung, Bilaplace-Ausrunden, Glattheitsregel, Breiten-Kegel
   - roter Fehlversuch bei unmöglichen Strecken
 - Mit Chromium/Playwright getestet:
-  - **Beamer-Format 1280×720 mit 2 Hindernissen**, je 30 Einzelversuche: 9–30 gültig je Kombination aus Größe und Schwierigkeit, 33–72 ms pro Versuch.
+  - **Beamer-Format 1280×720 mit 2 Hindernissen**, je 30 Einzelversuche: 12–30 gültig je Kombination aus Größe und Schwierigkeit, 51–146 ms pro Versuch.
     Damit wird in jeder Kombination innerhalb von etwa 2 s eine Strecke gefunden.
   - **Generierung mit Teilen**, je 4 Durchläufe pro Schwierigkeit, alle erfolgreich:
     - Start/Ziel unten oder oben
     - Kurve 90° mit Kreis-Hindernis
-    - Brücke: Leicht ca. 1 s, Mittel ca. 3 s, Schwer ca. 5 s über die Rückfallebene
+    - Brücke: alle Stufen in ca. 1,5–2 s
+  - **Hochformat (Handy)** mit Gerade am rechten Rand und Boxengasse: Die Gerade wird akzeptiert, weil es geradeaus weitergehen kann. Bei großer Runde wird eine Strecke gefunden.
   - Zu nah am Rand liegende Teile werden sofort mit Meldung und roter Anzeige abgelehnt, z. B. eine Kuppe 125 px unter dem oberen Rand oder eine Brücke neben einem Stern.
   - **iPhone-Simulation:**
     - „Jetzt loslegen“ erscheint auf leerem Schirm und öffnet das Menü.

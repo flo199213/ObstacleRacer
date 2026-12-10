@@ -347,8 +347,7 @@ function drawPieceIssues(P) {
       const [s0, s1] = leadPts(ps, P), ext = s0.slice().reverse().concat(ps.pts, s1);
       dashedEdges(ext, false, P.hw + P.kerb, 3, [10, 7]);
       ctx.setLineDash([6, 8]); ctx.lineWidth = 2; ctx.strokeStyle = RED; linePath(ext, false); ctx.stroke(); ctx.setLineDash([]);
-      const ok = turnOk(ps, P, clr);
-      turnArcs(ps, P).forEach((sides, e) => { if (ok[e]) return; for (const arc of sides) { dashedEdges(arc, false, P.hw + P.kerb, 2, [6, 8]); ctx.setLineDash([4, 8]); ctx.lineWidth = 1.5; ctx.strokeStyle = RED; linePath(arc, false); ctx.stroke(); ctx.setLineDash([]); } });
+      endExits(ps, P, clr).forEach(e => { if (e.ok) return; for (const arc of e.arcs) { dashedEdges(arc, false, P.hw + P.kerb, 2, [6, 8]); ctx.setLineDash([4, 8]); ctx.lineWidth = 1.5; ctx.strokeStyle = RED; linePath(arc, false); ctx.stroke(); ctx.setLineDash([]); } });
     }
     for (const d of g.decor) if (d.type === 'pit') dashedEdges(d.lane, false, d.laneHW, 2.5, [8, 6]);
   }
@@ -877,21 +876,29 @@ function leadPts(ps, P) {
   const s0 = [], s1 = []; for (let i = 1; i <= n; i++) { s0.push(V.add(a[0], V.mul(t0, L * i / n))); s1.push(V.add(last(a), V.mul(t1, L * i / n))); }
   return [s0, s1];
 }
-// Mögliche Anschlusskurven (90°, Mindestradius) an jedem Ende eines Durchgangs: [Ende][links/rechts] -> Punkte
-function turnArcs(ps, P) {
-  const R = (P.hw + P.kerb) / SMOOTH * 1.08, [s0, s1] = leadPts(ps, P), a = ps.pts, out = [];
+// Anschluss an jedem Ende eines Durchgangs: erst beliebig weit geradeaus (bis 4 u), dann eine 90°-Kurve mit Mindestradius nach links oder rechts.
+// Liefert je Ende { ok, straight: [Punkte geradeaus], arcs: [[links], [rechts]] } – bei ok die passende Variante, sonst die engste (ohne Gerade).
+function turnArc(E, t, sd, R, sp) {
+  const nrm = [-t[1], t[0]], C = V.add(E, V.mul(nrm, sd * R)), arc = [], m = Math.max(4, Math.round(R * Math.PI / 2 / sp));
+  for (let i = 0; i <= m; i++) { const th = i / m * Math.PI / 2; arc.push(V.add(C, V.add(V.mul(nrm, -sd * R * Math.cos(th)), V.mul(t, R * Math.sin(th))))); }
+  return arc;
+}
+function endExits(ps, P, clr) {
+  const R = (P.hw + P.kerb) / SMOOTH * 1.08, need = P.hw + P.kerb, [s0, s1] = leadPts(ps, P), a = ps.pts, out = [];
+  const free = q => clr(q[0], q[1]) >= need, maxS = P.u * 4, step = P.u * 0.25;
   for (const [E, t] of [[last(s0), V.norm(V.sub(a[0], a[1]))], [last(s1), V.norm(V.sub(last(a), a[a.length - 2]))]]) {
-    const nrm = [-t[1], t[0]], sides = [];
-    for (const sd of [1, -1]) {
-      const C = V.add(E, V.mul(nrm, sd * R)), arc = [], m = Math.max(4, Math.round(R * Math.PI / 2 / P.sp));
-      for (let i = 0; i <= m; i++) { const th = i / m * Math.PI / 2; arc.push(V.add(C, V.add(V.mul(nrm, -sd * R * Math.cos(th)), V.mul(t, R * Math.sin(th))))); }
-      sides.push(arc);
+    let res = null;
+    for (let d = 0; d <= maxS + 1e-6 && !res; d += step) {
+      const Q = V.add(E, V.mul(t, d));
+      if (!free(Q)) break;
+      for (const sd of [1, -1]) { const arc = turnArc(Q, t, sd, R, P.sp); if (arc.every(free)) { res = { ok: true, straight: [E, Q], arcs: [arc] }; break; } }
+      if (!res && d + step > maxS) res = { ok: true, straight: [E, Q], arcs: [] };   // lange freie Gerade: Abbiegen später möglich
     }
-    out.push(sides);
+    out.push(res || { ok: false, straight: [], arcs: [1, -1].map(sd => turnArc(E, t, sd, R, P.sp)) });
   }
   return out;
 }
-function turnOk(ps, P, clr) { const need = P.hw + P.kerb; return turnArcs(ps, P).map(sides => sides.some(arc => arc.every(p => clr(p[0], p[1]) >= need))); }
+function turnOk(ps, P, clr) { return endExits(ps, P, clr).map(e => e.ok); }
 // Nur Asphalt und Curbs müssen frei liegen; die Wiese darf über Rand und Hindernisse ragen (sie wird beim Generieren gekürzt).
 function checkPieces(P, G, clr) {
   const bad = new Map(), need = P.hw + P.kerb;
@@ -900,7 +907,7 @@ function checkPieces(P, G, clr) {
     if (pts.some(p => clr(p[0], p[1]) < need) || g.ghosts.some(p => clr(p[0], p[1]) < P.u * 0.3))
       bad.set(g.k, `„${PIECES[g.type].name}“ liegt zu nah an einem Hindernis oder am Bildschirmrand. Die rot gestrichelte Linie zeigt, wo die Strecke verlaufen würde.`);
     else if (g.passes.some(ps => turnOk(ps, P, clr).includes(false)))
-      bad.set(g.k, `Hinter „${PIECES[g.type].name}“ ist kein Platz für eine glatte Kurve – zu nah an einem Hindernis oder am Bildschirmrand. Rot gestrichelt siehst du die engste mögliche Kurve.`);
+      bad.set(g.k, `Hinter „${PIECES[g.type].name}“ ist kein Platz für eine glatte Kurve – zu nah an einem Hindernis oder am Bildschirmrand. Rot gestrichelt siehst du die engsten möglichen Kurven. Geradeaus weiter geht es dort auch nicht.`);
   }
   const minD = 2 * (P.hw + P.kerb);
   for (let a = 0; a < G.length; a++) for (let b = a + 1; b < G.length; b++) {
@@ -1015,7 +1022,7 @@ function attempt(P, prep, S) {
     segs.forEach((sg, si) => { if (sg.pin) return; const pv = segs[si - 1], nx = segs[(si + 1) % segs.length];
       sg.pts = resampleOpen([last(pv.pts), ...sg.pts, nx.pts[0]], sp).slice(1, -1); });
   };
-  const LEAD = 4, Rmin = (P.hw + P.kerb) / SMOOTH * 1.08, Kc = Math.max(2, Math.floor(Math.PI * Rmin / sp));
+  const LEAD = 8, Rmin = (P.hw + P.kerb) / SMOOTH * 1.08, Kc = Math.max(2, Math.floor(Math.PI * Rmin / sp));
   // Mindestradius: Punkte mit Bogenabstand a müssen mindestens die Sehne eines Kreises mit Radius Rmin auseinander liegen
   const curvePush = (A, rep) => {
     const n = A.pts.length;
@@ -1081,9 +1088,9 @@ function attempt(P, prep, S) {
     }
     resampleSegs();
   }
-  // Ausrunden: Krümmung glätten (Bilaplace), enge Stellen zusätzlich aufweiten (keine Knicke)
+  // Ausrunden: Krümmungsverlauf glätten (Tri-Laplace), enge Stellen zusätzlich aufweiten (keine Knicke)
   const rFair = (P.hw + P.kerb) / SMOOTH * 1.12;
-  for (let it = 0; it < 60; it++) {
+  for (let it = 0; it < 90; it++) {
     const A = assemble(segs), n = A.pts.length, r2 = radii(A.pts, true, 2), r4 = radii(A.pts, true, 4), mark = new Uint8Array(n);
     let any = false;
     for (let i = 0; i < n; i++) if (Math.min(r2[i], r4[i]) < rFair) { any = true; for (let k = -4; k <= 4; k++) mark[mod(i + k, n)] = 1; }
@@ -1093,10 +1100,12 @@ function attempt(P, prep, S) {
       if (A.pin[i]) continue;
       const si = A.ref[2 * i], k = A.ref[2 * i + 1];
       const st = it < 20 ? 4 : it < 40 ? 2 : 1;
-      const p = A.pts[i], a2 = A.pts[mod(i - 2 * st, n)], a1 = A.pts[mod(i - st, n)], b1 = A.pts[(i + st) % n], b2 = A.pts[(i + 2 * st) % n], w = mark[i] ? 0.1 : 0.05;
+      const len = segs[si].pts.length, nearP = segs.length > 1 && Math.min(k, len - 1 - k) < HARD + 10, w = mark[i] ? (nearP ? 0.028 : 0.025) : 0.012;
+      // Tri-Laplace (6. Ordnung): minimiert die Krümmungsänderung -> klothoidenartige Übergänge, Krümmung 0 an festen Teilen
+      const q = j => A.pts[mod(i + j * st, n)], p = A.pts[i], c3 = [1, -6, 15, -20, 15, -6, 1];
+      let dx = 0, dy = 0; for (let j = -3; j <= 3; j++) { const r = q(j); dx += c3[j + 3] * r[0]; dy += c3[j + 3] * r[1]; }
       const rl = Math.hypot(rp[i][0], rp[i][1]), rm = Math.min(rl, sp) / (rl || 1);
-      let x = p[0] - (a2[0] - 4 * a1[0] + 6 * p[0] - 4 * b1[0] + b2[0]) * w + rp[i][0] * rm;
-      let y = p[1] - (a2[1] - 4 * a1[1] + 6 * p[1] - 4 * b1[1] + b2[1]) * w + rp[i][1] * rm;
+      let x = p[0] + dx * w + rp[i][0] * rm, y = p[1] + dy * w + rp[i][1] * rm;
       const c = F.at(x, y);
       if (c < want) { const g = F.grad(x, y), gl = Math.hypot(g[0], g[1]) || 1, push = Math.min(want - c, sp) * 0.8; x += g[0] / gl * push; y += g[1] / gl * push; }
       segs[si].pts[k] = tangentPull(si, k, x, y, true);
@@ -1149,7 +1158,7 @@ async function generateTrack() {
   if (generating) return; generating = true;
   showBox('<h2>Strecke wird gebaut …</h2>', 'busy'); await frame();
   const P = params(), prep = prepare(P);
-  if (prep.err) { closeBox(); generating = false; state.failTrack = null; draw(); showError('Streckenteile prüfen!', prep.err); return; }
+  if (prep.err) { closeBox(); generating = false; state.failTrack = null; state.track = null; draw(); showError('Streckenteile prüfen!', prep.err); return; }
   const t0 = performance.now(); let best = null, worst = null, tries = 0;
   while (performance.now() - t0 < 6000) {
     tries++;
