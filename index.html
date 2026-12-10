@@ -832,7 +832,7 @@ const DIFF = { easy: { n: [4, 6], rmin: .8, inP: 0, curves: { small: [1, 2], med
                hard: { n: [12, 17], rmin: .35, inP: .5, curves: { small: [4, 99], medium: [6, 99], large: [8, 99] } } };
 function params() {
   const m = Math.min(W, H) || 1, sc = (state.settings && state.settings.scale) || 1, hw = m * 0.07 * sc;
-  return { m, sc, hw, u: 2 * hw, minHW: Math.max(9, hw * 0.37), kerb: Math.max(3, hw * 0.2), margin: Math.max(2, m * 0.008),
+  return { m, sc, hw, u: 2 * hw, minHW: Math.max(5, hw * 0.45), kerb: Math.max(3, hw * 0.2), margin: Math.max(2, m * 0.008),
            gap: Math.max(4, hw * 0.28), sp: Math.max(4, hw / 6.3), grassMax: hw * 0.64 };
 }
 function buildField() {
@@ -1247,17 +1247,22 @@ function attempt(P, prep, S) {
       const it = toItems([{ i: 0, o: 0 }], nodes); it[0].joined = true; return it;
     }
     for (const ch of guide.chains) { const pts = jit(ch, u * 0.12).filter(q => !nearPass(q, u * 0.9)); if (pts.length) nodes.push({ kind: 'guide', pts }); }
-    const nf = Math.round(N * clamp(1 - nodes.length / 7, 0.15, 1));
+    const nf = nodes.length >= 8 ? (Math.random() < 0.3 ? 1 : 0) : Math.round(N * clamp(1 - nodes.length / 7, 0.15, 1));   // viele Teile: kaum Füllpunkte, die stören dort nur
     nodes.push(...fillers(nf, q => tooClose(q) || nearPass(q, u * 1.2)));
     if (nodes.length < 2) return null;
     // mehrere Läufe, gewertet nach Kosten und sich kreuzenden Verbindungen
     const E = nodes.map(nodeEnds), ex = x => x.o ? E[x.i][0] : E[x.i][2], en = x => x.o ? E[x.i][2] : E[x.i][0];
+    const exD = x => x.o ? E[x.i][1] && V.mul(E[x.i][1], -1) : E[x.i][3], enD = x => x.o ? E[x.i][3] && V.mul(E[x.i][3], -1) : E[x.i][1];
+    // Verbindung als Linienzug mit Aus-/Einfahrt in Teilrichtung (erkennt Kreuzungen, die gerade Linien übersehen)
+    const link = (x, y) => { const X = ex(x), Y = en(y), tX = exD(x), tY = enD(y), d = Math.min(Rt, V.len(V.sub(Y, X)) * 0.45), out = [X];
+      if (tX) out.push(V.add(X, V.mul(tX, d))); if (tY) out.push(V.sub(Y, V.mul(tY, d))); out.push(Y); return out; };
+    const polyX = (a, b) => { for (let i = 1; i < a.length; i++) for (let j = 1; j < b.length; j++) if (segX(a[i - 1], a[i], b[j - 1], b[j])) return true; return false; };
     let best = null;
-    for (let r = 0; r < 4; r++) {
-      const sq = solveTour(nodes), n = sq.length, L = sq.map((x, k) => [ex(x), en(sq[(k + 1) % n])]);
+    for (let r = 0; r < 6; r++) {
+      const sq = solveTour(nodes), n = sq.length, L = sq.map((x, k) => link(x, sq[(k + 1) % n]));
       let c = 0;
-      for (let k = 0; k < n; k++) { const [X, Y] = L[k]; c += V.len(V.sub(Y, X)) + fixPen(nodes[sq[k].i], sq[k].o);
-        for (let j = k + 2; j < n; j++) if (!(k === 0 && j === n - 1) && segX(X, Y, L[j][0], L[j][1])) c += u * 20; }
+      for (let k = 0; k < n; k++) { c += V.len(V.sub(last(L[k]), L[k][0])) + fixPen(nodes[sq[k].i], sq[k].o);
+        for (let j = k + 2; j < n; j++) if (!(k === 0 && j === n - 1) && polyX(L[k], L[j])) c += u * 20; }
       if (!best || c < best.c) best = { c, sq };
     }
     return toItems(best.sq, nodes);
@@ -1306,22 +1311,38 @@ function attempt(P, prep, S) {
       if (!cps.length && nxIt.joined) { if (i >= seq.length) segs[0].pts = segs[0].pts.slice(1); continue; }   // direkt verbundene Teile
       const E = last(ps.pts), tE = V.norm(V.sub(E, ps.pts[ps.pts.length - 2])), S0 = nx.pts[0], tS = V.norm(V.sub(nx.pts[1], S0));
       const lead = cps.length ? u * 0.5 : Math.min(u * 0.5, V.len(V.sub(S0, E)) * 0.3), curve = catmullOpen([V.sub(E, V.mul(tE, u)), E, V.add(E, V.mul(tE, lead)), ...cps, V.sub(S0, V.mul(tS, lead)), S0, V.add(S0, V.mul(tS, u))], 12);
-      segs.push({ pin: false, pts: resampleOpen(curve, sp).slice(1, -1) });
+      // kurze Verbindung zwischen dicht liegenden Teilen: nicht von der Umgebung wegdrücken lassen (sonst bläht sie sich zu Schleifen auf)
+      segs.push({ pin: false, pts: resampleOpen(curve, sp).slice(1, -1), short: isShort(E, tE, S0, tS, cps), direct: !cps.length && isS(E, tE, S0, tS) });
     }
   }
-  const resampleSegs = () => {
+  // S-artige direkte Verbindung (keine Kehre): darf im engen Modus enger kurven
+  function isS(E, tE, S0, tS) { const v = V.norm(V.sub(S0, E)); return V.dot(tE, tS) > -0.2 && V.dot(v, tE) > -0.3 && V.dot(v, tS) > -0.3; }
+  function isShort(E, tE, S0, tS, cps) {
+    const d = V.sub(S0, E), L = V.len(d); if (cps.length || L > u * 3.5) return false; if (L < 1e-6) return true;
+    const v = V.mul(d, 1 / L); return V.dot(tE, tS) > -0.2 && V.dot(v, tE) > 0.3 && V.dot(v, tS) > 0.3;
+  }
+  segs.forEach(sg => { if (!sg.pin) sg.n0 = sg.pts.length; });
+  const resampleSegs = limit => {
     if (segs.length === 1) { segs[0].pts = resample(segs[0].pts, sp); return; }
     segs.forEach((sg, si) => { if (sg.pin) return; const pv = segs[si - 1], nx = segs[(si + 1) % segs.length];
-      sg.pts = resampleOpen([last(pv.pts), ...sg.pts, nx.pts[0]], sp).slice(1, -1); });
+      let a = [last(pv.pts), ...sg.pts, nx.pts[0]];
+      // Verbindungen dürfen nicht unbegrenzt wachsen (sonst rollen sie sich durch Selbstabstoßung zu Spiralen auf): zusammenziehen
+      if (limit && sg.pts.length > Math.max(sg.n0 * 2.2, sg.n0 + 3 * u / sp))
+        for (let r = 0; r < 6; r++) a = a.map((p, i) => i === 0 || i === a.length - 1 ? p : [p[0] + ((a[i - 1][0] + a[i + 1][0]) / 2 - p[0]) * 0.5, p[1] + ((a[i - 1][1] + a[i + 1][1]) / 2 - p[1]) * 0.5]);
+      sg.pts = resampleOpen(a, sp).slice(1, -1); });
   };
+  // in manchen Versuchen dürfen direkte Verbindungen zwischen Teilen enger kurven (die Strecke wird dort entsprechend schmaler)
+  const TIGHT = 0.68, tight = segs.length > 1 && Math.random() < 0.5, dirPt = i => { const sg = segs[curA.ref[2 * i]], k = curA.ref[2 * i + 1]; return !sg.pin && sg.direct && Math.min(k, sg.pts.length - 1 - k) >= 9; };
+  let curA = null;
   const LEAD = 8, Rmin = (P.hw + P.kerb) / SMOOTH * 1.08, Kc = Math.max(2, Math.floor(Math.PI * Rmin / sp));
   // Mindestradius: Punkte mit Bogenabstand a müssen mindestens die Sehne eines Kreises mit Radius Rmin auseinander liegen
-  const curvePush = (A, rep) => {
-    const n = A.pts.length;
+  const curvePush = (A, rep, only) => {
+    const n = A.pts.length; curA = A;
     for (let i = 0; i < n; i++) for (let k = 2; k <= Kc; k++) {
       const j = (i + k) % n; if (A.pin[i] && A.pin[j]) continue;
+      if (only && !only(i) && !only(j)) continue;
       const p = A.pts[i], q = A.pts[j], dx = p[0] - q[0], dy = p[1] - q[1], d = Math.hypot(dx, dy) || 1e-6;
-      const req = 2 * Rmin * Math.sin(k * sp / (2 * Rmin));
+      const R = tight && (dirPt(i) || dirPt(j)) ? Rmin * TIGHT : Rmin, req = 2 * R * Math.sin(Math.min(Math.PI / 2, k * sp / (2 * R)));
       if (d >= req * 0.99) continue;
       const f = (req - d) * 0.3 / d;
       if (A.pin[i]) { rep[j][0] -= 2 * dx * f; rep[j][1] -= 2 * dy * f; } else if (A.pin[j]) { rep[i][0] += 2 * dx * f; rep[i][1] += 2 * dy * f; }
@@ -1363,29 +1384,32 @@ function attempt(P, prep, S) {
       else { rep[i][0] += dx; rep[i][1] += dy; rep[j][0] -= dx; rep[j][1] -= dy; }
     });
     if (it > 40) curvePush(A, rep);
+    else if (it > 3) curvePush(A, rep, i => !A.pin[i] && segs[A.ref[2 * i]].direct);   // direkte Verbindung zweier Teile: von Anfang an als runde S-/Bogenkurve
     ghostPairs(A, ghosts, need, (i, g, d) => { const f = (need - d) * 0.5 / (d || 1); rep[i][0] += (A.pts[i][0] - ghosts[g][0]) * f; rep[i][1] += (A.pts[i][1] - ghosts[g][1]) * f; });
     const rr = it > 10 ? radii(A.pts, true) : null, rLim = (P.hw + P.kerb) / 0.92 * 1.35;
     for (let i = 0; i < n; i++) {
-      if (A.pin[i]) continue;
+      if (A.pin[i] || segs[A.ref[2 * i]].short) continue;
       const p = A.pts[i], K = rr && rr[i] < rLim ? 3 : 1, a = A.pts[mod(i - K, n)], b = A.pts[(i + K) % n], wS = rr && rr[i] < rLim ? 0.5 : 0.4;
       let x = p[0] + ((a[0] + b[0]) / 2 - p[0]) * wS, y = p[1] + ((a[1] + b[1]) / 2 - p[1]) * wS;
       if (cl[i] < want) {
         let d = runDir[i]; if (!d) { const gl = Math.hypot(gr[i][0], gr[i][1]) || 1; d = [gr[i][0] / gl, gr[i][1] / gl]; }
         const push = Math.min(want - cl[i], sp) * 0.7; x += d[0] * push; y += d[1] * push;
       }
+      const si = A.ref[2 * i], k = A.ref[2 * i + 1];
       const rl = Math.hypot(rep[i][0], rep[i][1]), rm = Math.min(rl, sp) / (rl || 1);
       x += rep[i][0] * rm; y += rep[i][1] * rm;
-      const si = A.ref[2 * i], k = A.ref[2 * i + 1];
       segs[si].pts[k] = tangentPull(si, k, x, y);
     }
-    resampleSegs();
+    resampleSegs(true);
   }
   // Ausrunden: Krümmungsverlauf glätten (Tri-Laplace), enge Stellen zusätzlich aufweiten (keine Knicke)
   const rFair = (P.hw + P.kerb) / SMOOTH * 1.12;
+  segs.forEach(sg => { if (!sg.pin) sg.nB = sg.pts.length; });
   for (let it = 0; it < 90; it++) {
     const A = assemble(segs), n = A.pts.length, r2 = radii(A.pts, true, 2), r4 = radii(A.pts, true, 4), mark = new Uint8Array(n);
     let any = false;
-    for (let i = 0; i < n; i++) if (Math.min(r2[i], r4[i]) < rFair) { any = true; for (let k = -4; k <= 4; k++) mark[mod(i + k, n)] = 1; }
+    curA = A;
+    for (let i = 0; i < n; i++) if (Math.min(r2[i], r4[i]) < rFair * (tight && !A.pin[i] && dirPt(i) ? TIGHT : 1)) { any = true; for (let k = -4; k <= 4; k++) mark[mod(i + k, n)] = 1; }
     if (!any && it >= 44) break;
     const rp = A.pts.map(() => [0, 0]); if (any) curvePush(A, rp);
     for (let i = 0; i < n; i++) {
@@ -1396,13 +1420,15 @@ function attempt(P, prep, S) {
       // Tri-Laplace (6. Ordnung): minimiert die Krümmungsänderung -> klothoidenartige Übergänge, Krümmung 0 an festen Teilen
       const q = j => A.pts[mod(i + j * st, n)], p = A.pts[i], c3 = [1, -6, 15, -20, 15, -6, 1];
       let dx = 0, dy = 0; for (let j = -3; j <= 3; j++) { const r = q(j); dx += c3[j + 3] * r[0]; dy += c3[j + 3] * r[1]; }
-      const rl = Math.hypot(rp[i][0], rp[i][1]), rm = Math.min(rl, sp) / (rl || 1);
+      // wächst eine Verbindung beim Ausrunden deutlich, ist der Mindestradius dort nicht erreichbar: nicht weiter aufblähen (wird ggf. schmaler)
+      const grow = segs[si].nB && segs[si].pts.length > segs[si].nB * 1.15 + 3;
+      const rl = Math.hypot(rp[i][0], rp[i][1]), rm = grow ? 0 : Math.min(rl, sp) / (rl || 1);
       let x = p[0] + dx * w + rp[i][0] * rm, y = p[1] + dy * w + rp[i][1] * rm;
-      const c = F.at(x, y);
+      const c = segs[si].short ? Infinity : F.at(x, y);
       if (c < want) { const g = F.grad(x, y), gl = Math.hypot(g[0], g[1]) || 1, push = Math.min(want - c, sp) * 0.8; x += g[0] / gl * push; y += g[1] / gl * push; }
       segs[si].pts[k] = tangentPull(si, k, x, y, true);
     }
-    resampleSegs();
+    resampleSegs(true);
   }
   // Breite: Standardbreite, nur wo nötig schmaler
   const A = assemble(segs), pts = A.pts, n = pts.length; if (n < 24) return fail('short');
@@ -1418,8 +1444,9 @@ function attempt(P, prep, S) {
   // Breite ändert sich nur allmählich (keine Stufen/Knicke am Rand), auch nicht an festen Teilen
   hw = minFilterSmooth(coneLimit(hw, sp * 0.22), 3);
   let narrow = 0;
-  const bad = pts.map((p, i) => A.pin[i] ? (rad[i] * SMOOTH < P.hw + P.kerb || hw[i] < P.hw * 0.88 ? 1 : 0) : (hw[i] < P.minHW ? 1 : 0));
-  hw = hw.map((h, i) => A.pin[i] ? clamp(h, P.hw * 0.88, P.hw) : h);
+  const PIN_MIN = 0.62;   // feste Teile dürfen sich am Übergang etwas verjüngen, wenn es sonst nicht passt
+  const bad = pts.map((p, i) => A.pin[i] ? (rad[i] * SMOOTH < Math.min(hw[i], P.hw) + P.kerb || hw[i] < P.hw * PIN_MIN ? 1 : 0) : (hw[i] < P.minHW ? 1 : 0));
+  hw = hw.map((h, i) => A.pin[i] ? clamp(h, P.hw * PIN_MIN, P.hw) : h);
   for (let i = 0; i < n; i++) if (!A.pin[i] && hw[i] < P.hw * 0.95) narrow++;
   const nBad = bad.reduce((a, b) => a + b, 0);
   if (nBad) { fail('eng'); return { invalid: true, viol: nBad, fail: { W, H, hw0: P.hw, kerbW: P.kerb, pts: pts.map(p => p.slice()), bad } }; }

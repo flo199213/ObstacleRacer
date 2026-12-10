@@ -81,6 +81,8 @@ von oben im Comic-Stil** generiert.
 | 2026-12-10 | Teil-Enden: Geradeaus weiter (bis 4 u), danach eine 90°-Kurve nach links oder rechts. Ist die Gerade 4 u lang frei, gilt das Ende als in Ordnung. | Nach einer Geraden kann die Strecke auch einfach gerade weitergehen |
 | 2026-12-10 | Findet der Generator bei „Schwer“ oder „Mittel“ nichts, versucht er es nach 2,5 s eine Stufe leichter und nach 4,5 s mit „Leicht“ | Besonders mit Brücke (Acht) passen sonst oft keine glatten Strecken |
 | 2026-12-10 | Reihenfolge der Runde als Tour-Problem (Knoten = Teile bzw. Ketten verbundener Teile, mit Richtung), gelöst mit Greedy + 2-opt + Or-opt | Die polare Sortierung scheitert bei vielen Teilen. Die Tour berücksichtigt Abstand, Wendewinkel und Kreuzungen. |
+| 2026-12-10 | Die Strecke darf schmaler werden, wenn es sonst nicht geht: Freie Stücke bis 45 % der Standardbreite (mind. 5 px halbe Breite, früher fest 9 px), feste Teile am Übergang bis 62 % (`PIN_MIN`) | Dichte Layouts auf dem Handy mit kleinem Maßstab scheiterten an der festen Pixelgrenze |
+| 2026-12-10 | Direkte Verbindungen zwischen zwei Teilen werden anders behandelt als lange freie Stücke (kurz: nur ausrunden; S-förmig: im „engen Modus“ engere Radien) | Das elastische Band blähte kurze Verbindungen zwischen dicht liegenden Teilen zu Spiralen auf |
 | 2026-12-10 | Handzeichnung: geschlossen = Reihenfolge nach Linienparameter, offen = zusätzliche Kettenknoten der Tour | Einfache, robuste Nutzung der Vorgabe, ohne die Glättung zu verlieren |
 | 2026-12-10 | Testbar am Handy über ein claude.ai-Artifact: https://claude.ai/artifact/9EKjEW1z5QpnULU2NFeeoe | Das Repo ist privat, daher ist GitHub Pages nicht ohne Weiteres möglich. Das Artifact ist für den Eigentümer eingeloggt abrufbar. |
 
@@ -122,7 +124,8 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
        - Knoten sind Ketten verbundener Teile (`chainNodes`), Zeichnungslinien und Füllpunkte (`fillers`).
        - Kantenkosten (`edgeCost`, richtungsabhängig): Abstand, Wendewinkel × Radius × 1,5, Strafe für sehr kurze Verbindungen, Hindernisse auf der Strecke, Kreuzung von Teilen.
        - `solveTour`: Greedy, dann 2-opt mit Umdrehen der Knoten, dann Or-opt. Gegen eine feste Fahrtrichtung gibt es 40 u Strafe.
-       - 4 Neustarts, bewertet nach Kreuzungen der Verbindungen.
+       - 6 Neustarts, bewertet nach Kreuzungen der Verbindungen. Jede Verbindung zählt dabei als Linienzug mit kurzer Aus- und Einfahrt in Teilrichtung, so werden auch Kreuzungen an Teil-Enden erkannt.
+       - Ab 8 Knoten (viele Teile) gibt es kaum noch Füllpunkte, höchstens 1 in 30 % der Versuche.
        - Eine einzelne geschlossene Kette wird direkt als komplette gepinnte Runde übernommen.
      - **`legacyItems`** (polare Sortierung) sonst:
      - **Ohne Brücke:** Kontrollpunkte polar um eine zufällige Mitte, zusammen mit den Teilen nach Winkel sortiert.
@@ -133,13 +136,22 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
      - Wie viele Kontrollpunkte es gibt und wie weit sie nach innen gezogen werden, bestimmen Größe (`SIZE`) und Schwierigkeit (`DIFF`).
        In den Brückenschleifen liegen die Punkte auf mindestens 65 % des Schleifenradius.
      - Kontrollpunkte, die von einem Teil-Ende aus nur mit zu engem Wendekreis erreichbar wären (im Umkreis von 2,2 u), werden verworfen (`badTurn`).
-  3. Segmente: Verbundene Teile werden direkt aneinandergehängt, ohne freie Verbindung. Teile sind gepinnt, die Verbindungen dazwischen sind frei. Eine Verbindung startet als Catmull-Rom-Kurve mit Führungspunkten in Verlängerung der Teile (0,5 u).
+  3. Segmente: Verbundene Teile werden direkt aneinandergehängt, ohne freie Verbindung.
+     Freie Verbindungen ohne Kontrollpunkte heißen `direct`. Zwei Sonderfälle:
+     - **`short`** (`isShort`): Abstand < 3,5 u, Ziel liegt vorn, Richtungen ähnlich. Diese Verbindungen werden im Band nicht bewegt (keine Abstoßung) und beim Ausrunden nicht von Hindernissen weggedrückt, nur geglättet. Enge wird über die Breite gelöst.
+     - **S-förmig** (`isS`): Richtungsänderung ≤ ca. 100°, Ziel nicht hinten, also keine Kehre. Nur für diese gilt der **enge Modus**: In 50 % der Versuche (`tight`) dürfen sie mit 68 % des Mindestradius kurven (`TIGHT`). Das gilt nicht in den ersten 9 Punkten an den Teil-Enden. Die Breite wird dort entsprechend schmaler.
+
+     Gegen Aufblähen:
+     - Eine freie Verbindung, die über 2,2× ihre Ausgangslänge (bzw. +3 u) wächst, wird per Laplace zusammengezogen (`resampleSegs(true)`).
+     - Wächst sie beim Ausrunden um mehr als 15 %, wirkt dort die Mindestradius-Kraft nicht mehr.
+
+     Teile sind gepinnt, die Verbindungen dazwischen sind frei. Eine Verbindung startet als Catmull-Rom-Kurve mit Führungspunkten in Verlängerung der Teile (0,5 u).
   4. „Elastic Band“ mit 80 Iterationen. Es bewegt nur freie Punkte. Dabei wirken diese Kräfte:
      - Laplace-Glättung, an engen Kurven verstärkt mit größerem Abstand
      - Abstoßung von Hindernissen auf 1,15-fache Standardbreite
      - Selbstabstoßung, wobei Paare innerhalb der Brücke ausgenommen sind
      - Abstoßung von Geisterpunkten
-     - ab Iteration 40 Mindestradius-Kraft `curvePush`: Punkte im Bogenabstand k müssen mindestens die Sehne eines Kreises mit `Rmin` = (hw + Curb)/`SMOOTH`·1,08 auseinander liegen
+     - ab Iteration 40 (bei direkten Verbindungen ab Iteration 4) Mindestradius-Kraft `curvePush`: Punkte im Bogenabstand k müssen mindestens die Sehne eines Kreises mit `Rmin` = (hw + Curb)/`SMOOTH`·1,08 auseinander liegen
      - `tangentPull`: Die ersten bzw. letzten 3 Punkte einer Verbindung liegen exakt in der Verlängerung des angrenzenden Teils (`HARD`). Die nächsten 8 (`LEAD`) werden weich dorthin gezogen, damit die Zufahrt früh auf die Teilachse einschwenkt.
   5. **Ausrunden** (bis 90 Iterationen): Tri-Laplace-Glättung 6. Ordnung mit Stencil [1, −6, 15, −20, 15, −6, 1] und Gewicht ≤ 0,028 (Stabilitätsgrenze 1/32).
      Sie minimiert die Krümmungsänderung. Der Nachbarabstand ist mehrstufig: 4, dann 2, dann 1.
@@ -154,7 +166,7 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
      Feste Teile dürfen dabei sanft auf bis zu 88 % mitverjüngt werden, damit keine Stufe entsteht.
   7. Verworfen (ungültig) wird eine Strecke, wenn:
      - eine freie halbe Breite unter `minHW` fällt
-     - ein fester Punkt zu eng gekrümmt ist oder unter 88 % verjüngt werden müsste
+     - ein fester Punkt zu eng gekrümmt ist (gemessen an seiner tatsächlichen, ggf. verjüngten Breite) oder unter 62 % verjüngt werden müsste
      - sie kürzer als 1,2·min(W,H) ist
 
      Ungültige Versuche liefern `{invalid, viol, fail}`. Der Versuch mit den wenigsten Verstößen wird bei einem Fehlschlag als `state.failTrack` rot gestrichelt gezeigt (`drawFail`), die zu engen Stellen dick.
@@ -187,7 +199,7 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
   | Parameter | Wert |
   |---|---|
   | halbe Standardbreite `hw` | 0,07·m·Maßstab (u = 2·hw) |
-  | min. halbe Breite | 0,37·hw |
+  | min. halbe Breite | max(5 px, 0,45·hw) |
   | Curb | 0,2·hw |
   | Sicherheitsabstand | 0,008·m |
   | Abstand zwischen Streckenteilen | 0,28·hw |
@@ -228,9 +240,10 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
     - offene Linie führt durch die Lücke
     - Einrasten von Start, 90°-Kurve und Gerade ergibt 2 Verbindungen und eine Strecke
     - Umkehren funktioniert
-  - Nachgestelltes Nutzer-Layout (Handy, ca. 11 Teile, 3 Hindernisse): Die Reihenfolge stimmt.
-    Die Spitze der langen Ellipse blockiert aber die Verbindung von der Kuppe zur Brücken-Unterführung (0 von 30 gültig).
-    Mit etwas kürzerer Ellipse sind 16 von 30 Versuchen gültig und die komplette Strecke wird erzeugt.
+  - Nachgestellte Nutzer-Layouts (Handy 449×830, Maßstab 50 %, 13 Teile, 3 Hindernisse, Teile dicht an dicht):
+    - zweites Layout: vorher 0 von 40, jetzt 14–18 von 30 bzw. 40 Versuchen gültig, komplette Strecke wird erzeugt
+    - erstes Layout: ebenfalls 14 von 30
+  - Regression: freie Strecken 11–30 von 30, alle Teile-Szenarien 4/4
 - Version 3:
   - Maßstab-Regler
   - Button „Jetzt loslegen“
@@ -263,5 +276,6 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
 - [ ] Optional: Undo/Redo für Objektänderungen
 - [ ] Optional: Länge von Geraden bzw. Radius von Kurven einstellbar machen
 - [ ] Boxengasse im Spiel nutzbar machen (Boxenstopp-Logik)
-- [ ] Prüfen, ob das Nutzer-Layout mit den echten Koordinaten jetzt geht. Falls nicht: engere Verbindungen nahe Hindernissen erlauben (lokal schmalere Strecke an der Ellipsenspitze).
+- [ ] Prüfen, ob die dichten Nutzer-Layouts mit den echten Koordinaten auf dem Handy jetzt gehen
+- [ ] Optional: Layout als Text exportieren/importieren, damit Problemfälle exakt nachgestellt werden können
 - [ ] Optional: Hosting außerhalb von claude.ai (z. B. GitHub Pages, falls das Repo öffentlich wird)
