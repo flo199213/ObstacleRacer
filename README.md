@@ -10,18 +10,12 @@ _Noch offen._
 _Noch offen._
 
 ## Entscheidungen
-| Datum | Entscheidung | Begründung |
-|---|---|---|
-| 2026-12-10 | Repo `flo199213/ObstacleRacer` privat angelegt | Projektstart |
-| 2026-12-10 | Kommunikation ausschließlich auf Deutsch | Wunsch des Projektinhabers |
-| 2026-12-10 | Arbeit ausschließlich auf Branch `main` | Wunsch des Projektinhabers |
-| 2026-12-10 | Gesamtes Projektwissen wird in `README.md` gepflegt | Weiterarbeit in jeder neuen Session möglich |
+_Noch keine._
 
 ## Architektur / Technik
 _Noch offen._
 
 ## Aktueller Stand
-- Repo angelegt, `CLAUDE.md` mit Arbeitsregeln und diese `README.md` als Projektgedächtnis vorhanden.
 - Noch kein Code.
 
 ## Offene Punkte / Nächste Schritte
