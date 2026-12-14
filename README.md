@@ -127,6 +127,7 @@ von oben im Comic-Stil** generiert.
 | 2026-12-10 | Rennen: Befahrbarkeit über eine Oberflächenmaske aus einem Offscreen-Render statt über Geometrie | Bande, Rasen, Boxengasse und Mauer stimmen dadurch pixelgenau mit dem Bild überein, auch bei Brücke und Teilen |
 | 2026-12-10 | Arcade-Fahrphysik (Längs- und Quergeschwindigkeit getrennt, Haftung dämpft das Rutschen) mit festen 1/120-s-Teilschritten | Gut steuerbar mit Tastatur und Gamepad, unabhängig von der Bildrate |
 | 2026-12-10 | Rundenzählung über den Fortschritt entlang der Streckenpunkte (lokale Suche um den letzten Index) | Robust bei Abkürzungen über Rasen und an der Brücke (Kreuzung) |
+| 2026-12-14 | Die App soll über GitHub Pages ladbar sein (Branch `main`, Wurzelordner, `index.html` ist die Startseite; `.nojekyll` verhindert die Jekyll-Verarbeitung) | Top-Level-Seite ohne einbettenden Rahmen: Vollbild funktioniert (außer auf dem iPhone), Speichern über localStorage pro Domain, keine externen Abhängigkeiten |
 | 2026-12-10 | Testbar am Handy über ein claude.ai-Artifact: https://claude.ai/artifact/9EKjEW1z5QpnULU2NFeeoe | Das Repo ist privat, daher ist GitHub Pages nicht ohne Weiteres möglich. Das Artifact ist für den Eigentümer eingeloggt abrufbar. |
 
 ## Architektur / Technik
@@ -390,4 +391,7 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
 - [ ] Optional: Länge von Geraden bzw. Radius von Kurven einstellbar machen
 - [ ] Prüfen, ob die dichten Nutzer-Layouts mit den echten Koordinaten auf dem Handy jetzt gehen
 - [ ] Optional: Layout als Text exportieren/importieren, damit Problemfälle exakt nachgestellt werden können
-- [ ] Optional: Hosting außerhalb von claude.ai (z. B. GitHub Pages, falls das Repo öffentlich wird)
+- [ ] GitHub Pages einschalten (gewünscht, siehe Entscheidung 2026-12-14). Das geht nur in den Repo-Einstellungen, nicht aus der Claude-Session (die API ist dort gesperrt):
+  - Settings → Pages → „Deploy from a branch“, Branch `main`, Ordner `/ (root)`.
+  - Voraussetzung: Das Repo ist öffentlich, oder das Konto hat GitHub Pro (Pages für private Repos). Die Seite selbst ist immer öffentlich.
+  - Danach ist die App unter https://flo199213.github.io/ObstacleRacer/ erreichbar.
