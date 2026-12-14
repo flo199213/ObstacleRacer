@@ -88,7 +88,7 @@ von oben im Comic-Stil** generiert.
     - **Rennende:** wenn alle menschlichen Fahrer im Ziel sind (ohne Menschen: alle Autos), spätestens 25 s nach dem Sieger. Der Sieger wird mit einer Comic-Animation gezeigt: Strahlen, Starburst, „SIEG!“, Zeit, Plätze 2/3, Konfetti. Danach folgen die Buttons „Nochmal!“ und „Fertig“. Das Siegerbild ist ein Comic-Feld in der größten Fläche **ohne Hindernisse** (über der Strecke ist erlaubt); nichts davon liegt auf einem Hindernis. Überdeckt es die Rennanzeige, wird diese ausgeblendet.
     - Während des Rennens sitzen zwei Knöpfe im Kopf der Anzeige: **Ton an/aus** (wird gespeichert) und **✕ Beenden**. Escape beendet das Rennen ebenfalls.
     - **Drift-Boost:** Wer länger als ca. 0,55 s driftet, bekommt danach 0,9 s Boost (+25 % Höchsttempo, +50 % Beschleunigung, Auspuffflamme in Autofarbe).
-23. **Anpassung an die Bildschirmgröße:** Objekte und Strecke behalten ihre Bezugsgröße (die Fenstergröße, in der sie angelegt wurden). Ändert sich der Bildschirm, wird das ganze Bild proportional und zentriert eingepasst; der Rand bleibt schwarz. Das betrifft Vollbild, Drehen des Geräts, ein anderes Gerät oder die Desktop-Ansicht der Artifact-Vorschau. Nichts ragt mehr über den Rand hinaus. Ist alles gelöscht, folgt die Bezugsgröße wieder dem aktuellen Bildschirm.
+23. **Anpassung an die Bildschirmgröße:** Objekte und Strecke behalten ihre Bezugsgröße (die Fenstergröße, in der sie angelegt wurden). Ändert sich der Bildschirm, wird das ganze Bild proportional und zentriert eingepasst; der Rand bleibt schwarz. Das betrifft Vollbild, Drehen des Geräts, ein anderes Gerät oder die Desktop-Ansicht der Artifact-Vorschau. Nichts ragt mehr über den Rand hinaus. Ist alles gelöscht, folgt die Bezugsgröße wieder dem aktuellen Bildschirm. **Passen alle Objekte, Bauteile und die Fahrbahn auf den aktuellen Bildschirm, wird nicht verkleinert:** Dann gilt der ganze Bildschirm als Fläche (Maßstab 1, links oben verankert). Nur wenn etwas hinausragen würde, wird eingepasst; im Bearbeiten-Modus zeigt dann ein weiß gestrichelter Rahmen den Rand der Fläche. Hintergrund: Mit einer gestreckten Fläche lag der Flächenrand unsichtbar im Bild, und Bauteile am sichtbaren Rand wurden fälschlich rot („zu nah am Rand“).
 22. **Vollbild-Knopf** dauerhaft ganz oben rechts (`#fsBtn`), in allen Modi: Bearbeitung, Projektion und Rennen. Er schaltet hin und her, das Symbol zeigt den Zustand. In der Projektion ist er fast durchsichtig (28 %) und wird bei Hover/Fokus voll sichtbar. Rennanzeige und Siegerbild halten die Ecke frei.
     - Verweigert der Browser das Vollbild, erscheint eine Erklärung mit Grund und Ausweg statt stiller Untätigkeit:
       - **iPhone:** Apple erlaubt Vollbild nur für Videos, in allen iPhone-Browsern und auch in der Desktop-Ansicht.
@@ -299,7 +299,7 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
     - Motorlautstärke: geglättete tatsächliche Tempoänderung (`c.sndAc`), Attack schnell, Release langsam; Summe auf 1,3 normiert.
     - `haptics(dt)`: alle 0,1 s `vibrationActuator.playEffect('dual-rumble')` je Gamepad-Spieler; schwach = Gas + Schlupf + Rasen, stark = Stöße (`c.hitR`).
     - Musik-Sequenzer `musStart/musTick/musStep`: setInterval 25 ms mit 0,12 s Vorlauf. Start bei „LOS“, Stopp bei Rennende.
-  - **Ansicht/Welt:** `W×H` ist die Welt (gespeichert als `state.view`), `SW×SH` der Bildschirm (`documentElement.clientWidth/Height`). `fitView()` setzt `VS = min(SW/W, SH/H)` sowie den zentrierten Versatz `VX/VY`. Ist der Zustand leer, gilt Welt = Bildschirm.
+  - **Ansicht/Welt:** `W×H` ist die Welt (gespeichert als `state.view`), `SW×SH` der Bildschirm (`documentElement.clientWidth/Height`). `fitView()` setzt `VS = min(SW/W, SH/H)` sowie den zentrierten Versatz `VX/VY`. Ist der Zustand leer oder liegt `contentBox()` (Objekt-Polygone, Fahrbahn `pts ± (hw0+kerbW)`, Handzeichnung) ganz im Bildschirm, gilt Welt = Bildschirm (VS 1). `drawViewFrame()` zeichnet im Bearbeiten-Modus den Weltrand, wenn VX oder VY > 1.
     - Zeichnen über `baseT(g)` = `setTransform(DPR·VS, …, DPR·VX, DPR·VY)`; `draw()` löscht vorher die ganze Fläche.
     - Zeiger: `pos(e)` rechnet in Weltkoordinaten um. DOM-Elemente (Menüs, Renn-Knöpfe, Endknöpfe) werden mit `toScreen()` platziert; die Lobby nutzt feste Bildschirmkoordinaten (`scr: true`).
     - Generator, Maske, Anzeige und Siegerbild arbeiten in Weltkoordinaten. Die Ecke des Vollbild-Knopfs wird in Weltkoordinaten umgerechnet freigehalten.
@@ -322,6 +322,7 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
     - Beamer 1280×720: 3 Bots fahren 2 Runden in etwa 21 s, Boxenstopps finden statt, keine Fehler
     - Spielerauto mit Tastatur: fährt, prallt an der Bande ab, nimmt Schaden und lässt sich von der Bande wegdrehen
     - Handy 449×830 mit Brücke und 4 Bots: Anzeige liegt im freien Bereich (Stufe `mini`), Autos fahren über und unter der Brücke
+    - Version 5.5 (Fläche = Bildschirm, wenn alles passt): Gespeicherte Fläche 412×1100 auf 412×917 mit „Kurze Gerade“ an sichtbarer x 392: vorher rot, jetzt ok. Inhalt, der nicht passt, wird weiter eingepasst; Klick und Ziehen treffen.
     - Version 5.4 (Ansicht): Ein Layout von 1280×720 auf einem 800×380-Schirm passt vollständig und zentriert (Maßstab 0,53). Antippen und Ziehen treffen exakt, ein Rennen läuft, Regressionstests ohne Fehler.
     - Version 5.3 (Sound):
       - Echtzeittest mit AudioContext: Startampel-Töne, Musik ab „LOS“, Ereignisse werden gespielt, Ton-Knopf schaltet `master` auf 0, keine Fehler.
@@ -381,7 +382,6 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
 - [ ] Optional: Touch-Steuerung für das Handy
 - [ ] Klären, ob die claude.ai-Artifact-Ansicht Vollbild freigibt (sonst Hosting außerhalb, z. B. GitHub Pages, für echtes Vollbild)
 - [ ] Sound am echten Beamer/Lautsprecher abhören und Pegel (Musik/Motoren/Ereignisse) feinjustieren
-- [ ] Optional: Menüpunkt „Fläche an Bildschirm anpassen“ (Bezugsgröße auf den aktuellen Bildschirm setzen, z. B. nach dem Wechsel ins Vollbild)
 - [ ] Optional: Undo/Redo für Objektänderungen
 - [ ] Optional: Länge von Geraden bzw. Radius von Kurven einstellbar machen
 - [ ] Prüfen, ob die dichten Nutzer-Layouts mit den echten Koordinaten auf dem Handy jetzt gehen

@@ -138,11 +138,27 @@ let W = 0, H = 0, DPR = 1;
 let SW = 0, SH = 0, VS = 1, VX = 0, VY = 0;
 const baseT = (g = ctx) => g.setTransform(DPR * VS, 0, 0, DPR * VS, DPR * VX, DPR * VY);
 const toScreen = p => ({ x: VX + p.x * VS, y: VY + p.y * VS });
+// Umriss des Inhalts (Objekte, Fahrbahn der Strecke, Handzeichnung) – Rasen darf über den Rand ragen
+function contentBox() {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const add = (x, y) => { if (x < x0) x0 = x; if (y < y0) y0 = y; if (x > x1) x1 = x; if (y > y1) y1 = y; };
+  for (const o of state.objects) for (const [x, y] of worldPoly(o)) add(x, y);
+  const t = state.track; if (t) { const m = (t.hw0 || 0) + (t.kerbW || 0); for (const [x, y] of t.pts) { add(x - m, y - m); add(x + m, y + m); } }
+  for (const st of state.guide || []) for (const [x, y] of st) add(x, y);
+  return x0 <= x1 ? { x0, y0, x1, y1 } : null;
+}
 function fitView() {
-  const empty = !state.objects.length && !state.track && !(state.guide && state.guide.length);
-  if (empty || !state.view || !(state.view.w > 0)) state.view = { w: SW, h: SH };   // leer: Welt folgt dem Bildschirm
+  // Passt alles auf den aktuellen Bildschirm, ist der ganze Bildschirm die Fläche (Maßstab 1, kein Rand).
+  // Nur wenn etwas hinausragen würde, bleibt die gespeicherte Fläche und wird verkleinert eingepasst.
+  const b = contentBox();
+  if (!b || (b.x0 >= -1 && b.y0 >= -1 && b.x1 <= SW + 1 && b.y1 <= SH + 1) || !state.view || !(state.view.w > 0)) state.view = { w: SW, h: SH };
   W = state.view.w; H = state.view.h;
   VS = Math.min(SW / W, SH / H) || 1; VX = (SW - W * VS) / 2; VY = (SH - H * VS) / 2;
+}
+// Rand der Fläche zeigen, wenn sie verkleinert eingepasst ist (nur beim Bearbeiten)
+function drawViewFrame() {
+  if (state.mode !== 'edit' || (VX < 1 && VY < 1)) return;
+  ctx.save(); ctx.setLineDash([8, 8]); ctx.lineWidth = 2 / VS; ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.strokeRect(0, 0, W, H); ctx.restore();
 }
 const RACE_DEF = { laps: 3, bots: 2, damage: true, tires: true, pitTime: 4, smokeTime: 5, sound: true, players: [{ name: 'Spieler 1', color: 0, ctrl: 'k1' }] };
 const state = { objects: [], track: null, mode: 'edit', selected: null, drawFree: null, guide: [], drawGuide: false, settings: { size: 'medium', diff: 'medium', scale: 1 }, failTrack: null, race: JSON.parse(JSON.stringify(RACE_DEF)) };
@@ -385,6 +401,7 @@ function draw() {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height);   // inkl. Rand außerhalb der Welt
   baseT();
   const P = params(), edit = state.mode === 'edit';
+  drawViewFrame();
   if (state.track) drawTrack(state.track);
   else for (const o of state.objects) if (o.piece) drawPieceAlone(o, P);
   for (const o of state.objects) {
