@@ -74,7 +74,7 @@ body.proj #cv{cursor:none}
   background:#ffd23f;color:#111;border:3px solid #fff;border-radius:12px;box-shadow:4px 4px 0 #e8312f;cursor:pointer}
 .hbtn{display:flex;align-items:center;justify-content:center;padding:0}
 /* Vollbild-Knopf: dauerhaft oben rechts, in der Projektion unaufdringlich */
-.racebtn.fsbtn{left:auto;right:10px;top:10px;width:44px;height:44px;min-height:0;z-index:11;font-size:20px;box-shadow:3px 3px 0 #ffd23f;transition:opacity .2s}
+.racebtn.fsbtn{left:auto;right:10px;top:10px;width:44px;height:44px;min-height:0;z-index:31;font-size:20px;box-shadow:3px 3px 0 #ffd23f;transition:opacity .2s}
 body.proj .racebtn.fsbtn{opacity:.28}
 body.proj .racebtn.fsbtn:hover,body.proj .racebtn.fsbtn:focus-visible{opacity:1}
 .racebtn.stop{background:#16161a;color:#fff;border-color:#fff;box-shadow:4px 4px 0 #ffd23f;font-size:18px}
@@ -106,10 +106,119 @@ body.proj .racebtn.fsbtn:hover,body.proj .racebtn.fsbtn:focus-visible{opacity:1}
 .endrow{position:fixed;left:50%;bottom:3%;transform:translateX(-50%);z-index:12;display:flex;gap:12px}
 .endrow button{font:400 26px/1 Bangers,Impact,sans-serif;letter-spacing:1px;padding:12px 24px;min-height:52px;background:#ffd23f;color:#111;border:4px solid #111;border-radius:14px;box-shadow:5px 5px 0 #e8312f;cursor:pointer}
 .endrow button+button{background:#fff}
+/* Startmenü */
+.home{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto;
+  background:radial-gradient(circle at 1px 1px,rgba(255,210,63,.13) 1.4px,transparent 1.6px) 0 0/14px 14px,#000}
+.home::before,.home::after{content:"";position:fixed;left:0;right:0;height:18px;background:repeating-conic-gradient(#fff 0 25%,#111 0 50%) 0 0/18px 18px}
+.home::before{top:0}.home::after{bottom:0}
+.hcard{width:min(460px,100%);text-align:center}
+.logo{display:flex;flex-direction:column;align-items:center;line-height:.86;transform:rotate(-4deg);margin:10px 0 14px}
+.logo span{font:400 clamp(54px,16vw,92px)/.9 Bangers,Impact,sans-serif;letter-spacing:2px;color:#ffd23f;-webkit-text-stroke:3px #111;text-shadow:5px 5px 0 #e8312f,8px 8px 0 #fff}
+.logo span+span{color:#fff;text-shadow:5px 5px 0 #e8312f,8px 8px 0 #ffd23f;margin-left:22%}
+.tag{color:#ccc;margin:6px 0 22px;font-size:15px}
+.hbtns{display:flex;flex-direction:column;gap:16px}
+.hb{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:16px 20px;border:4px solid #fff;border-radius:18px;background:#16161a;color:#fff;
+  box-shadow:6px 6px 0 #ffd23f;cursor:pointer;font-family:inherit;transition:transform .08s}
+.hb b{font:400 30px/1 Bangers,Impact,sans-serif;letter-spacing:1px}
+.hb small{font-size:14px;color:#bbb}
+.hb.primary{background:#ffd23f;color:#111;border-color:#111;box-shadow:6px 6px 0 #e8312f}
+.hb.primary small{color:#333}
+.hb:active,.hb2:active{transform:translate(3px,3px)}
+.hform{display:flex;flex-direction:column;gap:12px;text-align:left;background:#16161a;border:4px solid #fff;border-radius:18px;box-shadow:6px 6px 0 #ffd23f;padding:18px}
+.hform label{display:flex;flex-direction:column;gap:6px;font-size:14px;color:#ccc}
+.hform input,.cpanel input{height:52px;background:#0d0d10;border:3px solid #444;border-radius:12px;color:#fff;font:600 20px inherit;font-family:inherit;padding:0 14px;width:100%}
+#hCode{font:400 36px/1 Bangers,Impact,monospace;letter-spacing:10px;text-transform:uppercase;text-align:center;height:62px;color:#ffd23f}
+.hform input:focus,.cpanel input:focus{border-color:#ffd23f;outline:none}
+.herr{color:#ff6b6b;font-size:14px;min-height:1em}
+.row{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.hb2{min-height:48px;padding:10px 20px;font:400 22px/1 Bangers,Impact,sans-serif;letter-spacing:1px;border:3px solid #fff;border-radius:12px;background:#2a2a31;color:#fff;cursor:pointer}
+.hb2.primary{background:#ffd23f;color:#111;border-color:#111;box-shadow:4px 4px 0 #e8312f}
+/* Host: Code oben links, wartende Handys am Rand */
+.codetag{position:fixed;left:4px;top:3px;z-index:12;font:600 12px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:1px;color:#fff;background:#000;padding:1px 4px;border-radius:3px;pointer-events:none;white-space:nowrap}
+.codetag i{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:5px;vertical-align:1px;background:#888}
+.codetag i.on{background:#51cf66}.codetag i.err{background:#e8312f}.codetag span{color:#aaa;letter-spacing:0}
+body.host #raceBtn{top:26px}
+.nethint b{color:#ffd23f;letter-spacing:1px}
+.prow.off{opacity:.45}
+.ibtn.fixed{cursor:default;border-style:dashed}
+.pendbar{position:fixed;left:4px;bottom:3px;z-index:12;font:11px/1.2 system-ui,sans-serif;color:#ccc;background:#000;padding:1px 5px;border-radius:3px;pointer-events:none;max-width:60vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Handy als Controller */
+body.client #cv{cursor:default}
+.cpad .cside{position:fixed;z-index:6;display:flex;gap:10px;padding:10px;touch-action:none}
+body.land .cpad .cside{top:64px;bottom:0;width:var(--cw)}
+body.land .cpad .cr{flex-direction:column}
+body.port .cpad .cside{bottom:0;height:var(--ch);width:50%}
+.cpad .cl{left:0}.cpad .cr{right:0}
+.cpad button{flex:1;min-width:0;border:4px solid #fff;border-radius:20px;background:rgba(22,22,26,.92);color:#fff;font:400 28px/1 Bangers,Impact,sans-serif;letter-spacing:1px;
+  touch-action:none;-webkit-user-select:none;user-select:none;display:flex;align-items:center;justify-content:center;box-shadow:4px 4px 0 #ffd23f;padding:0;transition:transform .05s}
+.cpad button svg{width:46%;max-width:72px;fill:currentColor}
+.cpad .gas{background:rgba(31,61,34,.95);flex:1.5}.cpad .brk{background:rgba(70,26,26,.95)}
+.cpad .brk,.cpad .gas{font-size:clamp(17px,5.2vmin,30px)}
+.cpad button.on{background:#ffd23f;color:#111;transform:translate(3px,3px);box-shadow:1px 1px 0 #e8312f}
+.chud{position:fixed;z-index:7;left:calc(var(--vx) + 8px);top:8px;display:flex;flex-direction:column;gap:2px;pointer-events:none;
+  background:rgba(22,22,26,.82);border:2px solid #fff;border-radius:12px;padding:6px 10px;box-shadow:3px 3px 0 #ffd23f;min-width:104px}
+.chud .hp{font:400 34px/1 Bangers,Impact,sans-serif;color:#ffd23f}.chud .hp small{font-size:18px;color:#fff}
+.chud .hl,.chud .ht{font:400 18px/1.1 Bangers,Impact,sans-serif;letter-spacing:.5px}
+.chud .hbar{display:flex;align-items:center;gap:6px;font-size:11px;color:#ccc}.chud .hbar i{flex:1;height:7px;background:#333;border-radius:4px;overflow:hidden;min-width:50px}.chud .hbar em{display:block;height:100%}
+.cmsg{position:fixed;z-index:8;left:var(--vx);top:0;width:var(--vw);height:var(--vh);display:flex;align-items:center;justify-content:center;pointer-events:none;text-align:center}
+.cmsg .big{font:400 clamp(56px,18vmin,130px)/1 Bangers,Impact,sans-serif;color:#fff;-webkit-text-stroke:3px #111;text-shadow:5px 5px 0 #e8312f}
+.cmsg .big.go{color:#ffd23f}
+.cmsg .res{background:rgba(22,22,26,.9);border:3px solid #fff;border-radius:16px;box-shadow:6px 6px 0 #ffd23f;padding:12px 18px;min-width:min(300px,90%)}
+.cmsg .res .big{font-size:clamp(44px,12vmin,80px)}
+.cmsg ol{list-style:none;margin:8px 0;padding:0;text-align:left}
+.cmsg li,.cpanel li{display:flex;align-items:center;gap:8px;padding:3px 0;font-weight:600}
+.cmsg li i,.cpanel li i{width:22px;height:14px;border-radius:4px;border:2px solid #111;flex:none;background:#555}
+.cmsg li span{margin-left:auto;font:400 18px Bangers,Impact,sans-serif;color:#ffd23f}
+.cmsg li.me,.cpanel li.me{color:#ffd23f}
+.cmsg .wait,.cpanel .wait{color:#aaa;font-size:13px}
+.cbanner{position:fixed;z-index:9;left:calc(var(--vx) + var(--vw) / 2);transform:translateX(-50%);bottom:calc(100% - var(--vh) + 10px);max-width:calc(var(--vw) - 20px);background:#ffd23f;color:#111;
+  border:3px solid #111;border-radius:10px;padding:6px 12px;font-weight:700;font-size:14px;text-align:center;pointer-events:none}
+.cbtns{position:fixed;z-index:11;right:62px;top:10px;display:flex;gap:8px}
+.cbtns .racebtn{position:static;width:44px;height:44px;min-height:0;font-size:18px;box-shadow:3px 3px 0 #ffd23f}
+.cpanel{position:fixed;z-index:10;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,calc(100vw - 24px));max-height:calc(100vh - 80px);overflow:auto;
+  background:#16161a;border:4px solid #fff;border-radius:18px;box-shadow:6px 6px 0 #ffd23f;padding:16px 18px;text-align:left}
+.cpanel h2{font:400 34px/1 Bangers,Impact,sans-serif;letter-spacing:1px;color:#ffd23f;margin:0 0 6px}
+.cpanel .sub{margin:0 0 12px;color:#ccc}.cpanel .code{color:#ffd23f;letter-spacing:2px}
+.cpanel .crow{display:flex;gap:8px;align-items:center}
+.cpanel .sw{width:52px;height:52px;border-radius:12px;border:3px solid #fff;flex:none;cursor:pointer}
+.cpanel .sec{font:400 19px/1 Bangers,Impact,sans-serif;color:#ffd23f;margin:14px 0 6px}
+.cpanel ul{list-style:none;margin:0;padding:0}.cpanel li.off{opacity:.5}.cpanel li small{color:#aaa;font-weight:400}
+.cpanel .info{color:#ccc;margin:10px 0 4px}
+.cpanel .wait{margin-top:6px;font-size:15px;color:#fff;animation:blink 1.4s infinite}
+@keyframes blink{50%{opacity:.45}}
+.spin{width:38px;height:38px;border:5px solid #333;border-top-color:#ffd23f;border-radius:50%;animation:spin .8s linear infinite;margin:10px auto 4px}
+@keyframes spin{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
 <canvas id="cv"></canvas>
+<div id="home" class="home hidden">
+  <div class="hcard">
+    <div class="logo" aria-label="ObstacleRacer"><span>Obstacle</span><span>Racer</span></div>
+    <p class="tag">Comic-Rennen auf jeder Wand – Handys werden zum Controller</p>
+    <div id="hMain" class="hbtns">
+      <button id="hNew" class="hb primary"><b>🏁 Neues Spiel starten</b><small>Strecke bauen und auf diesem Gerät zeigen</small></button>
+      <button id="hJoin" class="hb"><b>📱 Spiel beitreten</b><small>Mit dem Handy als Controller mitfahren</small></button>
+    </div>
+    <form id="hForm" class="hform hidden" autocomplete="off">
+      <label>Code vom Spielbild (oben links)<input id="hCode" maxlength="6" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="ABCDEF" enterkeyhint="next"></label>
+      <label>Dein Name<input id="hName" maxlength="14" placeholder="z. B. Flo" enterkeyhint="go"></label>
+      <div id="hErr" class="herr" role="alert"></div>
+      <div class="row"><button type="button" id="hBack" class="hb2">Zurück</button><button type="submit" class="hb2 primary">Beitreten</button></div>
+    </form>
+  </div>
+</div>
+<div id="codeTag" class="codetag hidden"></div>
+<div id="pendBar" class="pendbar hidden"></div>
+<div id="cpad" class="cpad hidden">
+  <div class="cside cl"><button data-k="l" aria-label="Links"><svg viewBox="0 0 24 24"><path d="M16 4L6 12l10 8z"/></svg></button><button data-k="r" aria-label="Rechts"><svg viewBox="0 0 24 24"><path d="M8 4l10 8-10 8z"/></svg></button></div>
+  <div class="cside cr"><button data-k="b" class="brk" aria-label="Bremse">Bremse</button><button data-k="g" class="gas" aria-label="Gas">Gas</button></div>
+</div>
+<div id="chud" class="chud hidden"></div>
+<div id="cmsg" class="cmsg hidden"></div>
+<div id="cbanner" class="cbanner hidden"></div>
+<div id="cpanel" class="cpanel hidden"></div>
+<div id="cbtns" class="cbtns hidden"><button id="cSnd" class="racebtn stop hbtn"></button><button id="cLeave" class="racebtn stop hbtn" aria-label="Spiel verlassen">✕</button></div>
 <button id="startBtn" class="start hidden">Jetzt loslegen</button>
 <button id="raceBtn" class="racebtn hidden" aria-label="Rennen">🏁 Rennen</button>
 <button id="sndBtn" class="racebtn stop hbtn hidden" aria-label="Ton aus"></button>
@@ -126,6 +235,7 @@ body.proj .racebtn.fsbtn:hover,body.proj .racebtn.fsbtn:focus-visible{opacity:1}
   <button id="fbCancel">Abbrechen</button>
   <button id="fbDone" class="ok">Fertig</button>
 </div>
+<script src="peerjs.min.js"></script>
 <script>
 {
 'use strict';
@@ -163,6 +273,10 @@ function drawViewFrame() {
 const RACE_DEF = { laps: 3, bots: 2, damage: true, tires: true, pitTime: 4, smokeTime: 5, sound: true, players: [{ name: 'Spieler 1', color: 0, ctrl: 'k1' }] };
 const state = { objects: [], track: null, mode: 'edit', selected: null, drawFree: null, guide: [], drawGuide: false, settings: { size: 'medium', diff: 'medium', scale: 1 }, failTrack: null, race: JSON.parse(JSON.stringify(RACE_DEF)) };
 let nextId = 1;
+// Netzwerk-Zustand (Details im Abschnitt „Netzwerk“ weiter unten)
+const NET = { role: null, peer: null, code: '', status: 'off', clients: new Map(), inp: new Map(), pending: [], evq: [], seq: 0, lastSend: 0, lobbyT: 0, idTries: 0, retryT: 0,
+  conn: null, dc: null, cid: '', name: '', kicked: false, everOpen: false, snaps: [], offs: [], off: null, iv: 16, lastSeq: -1, lastHT: 0,
+  inSeq: 0, lastIn: '', lastInT: 0, view: null, lobby: null, cam: null, eng: null, wl: null, parts: null, hudKey: '', msgKey: '' };
 let race = null, raceBuilding = false, raceRaf = 0;
 const TAU = Math.PI * 2;
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -347,8 +461,11 @@ function minFilterSmooth(a, R) {
 
 /* ---------- Speichern ---------- */
 function save() {
+  if (NET.role === 'client') return;   // Handy als Mitspieler: eigene gespeicherte Strecke nicht überschreiben
   fitView();   // leer geworden → Welt = Bildschirm
-  try { localStorage.setItem(STORE, JSON.stringify({ objects: state.objects, track: state.track, mode: state.mode, settings: state.settings, guide: state.guide, race: state.race, view: state.view })); } catch (e) {}
+  const race_ = { ...state.race, players: state.race.players.filter(p => !p.net) };   // Handy-Spieler verbinden sich jedes Mal neu
+  try { localStorage.setItem(STORE, JSON.stringify({ objects: state.objects, track: state.track, mode: state.mode, settings: state.settings, guide: state.guide, race: race_, view: state.view })); } catch (e) {}
+  netLobbyChanged();
 }
 function load() {
   try {
@@ -360,7 +477,7 @@ function load() {
       state.mode = d.mode === 'proj' ? 'proj' : 'edit';
       if (d.settings && SIZE[d.settings.size] && DIFF[d.settings.diff]) state.settings = { scale: 1, ...d.settings };
       if (d.view && d.view.w > 0 && d.view.h > 0) state.view = { w: d.view.w, h: d.view.h };
-      if (d.race && typeof d.race === 'object') { state.race = { ...JSON.parse(JSON.stringify(RACE_DEF)), ...d.race }; if (!Array.isArray(state.race.players)) state.race.players = []; }
+      if (d.race && typeof d.race === 'object') { state.race = { ...JSON.parse(JSON.stringify(RACE_DEF)), ...d.race }; if (!Array.isArray(state.race.players)) state.race.players = []; state.race.players = state.race.players.filter(p => p && !p.net); }
       nextId = state.objects.reduce((m, o) => Math.max(m, o.id || 0), 0) + 1;
     }
   } catch (e) {}
@@ -371,6 +488,7 @@ function resize() {
   DPR = Math.min(window.devicePixelRatio || 1, 3);
   const de = document.documentElement;
   SW = Math.max(1, de.clientWidth || window.innerWidth); SH = Math.max(1, de.clientHeight || window.innerHeight);
+  if (NET.role === 'client') { clientResize(); return; }
   fitView();
   cv.width = Math.round(SW * DPR); cv.height = Math.round(SH * DPR);
   cv.style.width = SW + 'px'; cv.style.height = SH + 'px';
@@ -397,7 +515,7 @@ function getPatterns() {
 }
 
 function draw() {
-  if (race && !raceBuilding) { raceFrameNow(); return; }
+  if (race && !raceBuilding) { if (race.client) renderClient(); else raceFrameNow(); return; }
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height);   // inkl. Rand außerhalb der Welt
   baseT();
   const P = params(), edit = state.mode === 'edit';
@@ -583,6 +701,7 @@ function startLP(fn) { cancelLP(); lpFired = false; lpTimer = setTimeout(() => {
 function touched(o) { dirty = true; state.failTrack = null; if (o && o.piece && state.track) state.track = null; }
 
 cv.addEventListener('pointerdown', e => {
+  if (NET.role !== 'host') return;
   if (race) { if (race.phase === 'done') return; return; }
   if (e.button === 2) return;
   if (menuEl) { closeMenu(); return; }
@@ -674,12 +793,12 @@ function endPointer(e) {
 cv.addEventListener('pointerup', endPointer);
 cv.addEventListener('pointercancel', endPointer);
 cv.addEventListener('contextmenu', e => {
-  e.preventDefault(); if (state.drawFree || state.drawGuide || race) return;
+  e.preventDefault(); if (state.drawFree || state.drawGuide || race || NET.role !== 'host') return;
   const p = pos(e), o = state.mode === 'edit' ? hitObject(p.x, p.y) : null;
   if (o) { state.selected = o; draw(); openObjectMenu(o, p); } else openMainMenu(p);
 });
 window.addEventListener('keydown', e => {
-  if (race) return;
+  if (race || NET.role !== 'host') return;
   if (e.key === 'Escape') { if (menuEl) closeMenu(); else if (state.drawGuide) endGuide(); else if (state.drawFree) endFree(false); else { state.selected = null; draw(); } }
   if ((e.key === 'Delete' || e.key === 'Backspace') && state.selected && !menuEl) removeObj(state.selected);
 });
@@ -1796,6 +1915,7 @@ function drawPieceAlone(o, P) {
 
 /* ---------- Rennen ---------- */
 const CAR_COLORS = ['#ff4d6d', '#4dabf7', '#ffd43b', '#51cf66', '#cc5de8', '#ff922b', '#22d3c5', '#f783ac', '#94d82d', '#845ef7', '#fa5252', '#15aabf'];
+const MAX_PLAYERS = 12;
 const BOT_NAMES = ['Turbo', 'Blitz', 'Rakete', 'Komet', 'Flitzer', 'Donner', 'Wirbel', 'Kobra'];
 const raceBtn = document.getElementById('raceBtn');
 function updateRaceBtn() {
@@ -1972,6 +2092,7 @@ const rgbOf = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), pa
 function raceEvent(type, c, mag = 1) {
   const RC = race; if (c) { c.evT = c.evT || {}; const cool = { drift: 0.8, hit: 0.15, overtake: 0.8 }[type] || 0; if (cool && RC.clock - (c.evT[type] ?? -9) < cool) return; c.evT[type] = RC.clock; }
   if (RC.ev.length < 60) RC.ev.push({ type, c, mag });
+  if (NET.role === 'host' && !RC.client) NET.evq.push([type, c ? RC.cars.indexOf(c) : -1, Math.round(mag * 100) / 100]);
   RC.stats = RC.stats || {}; RC.stats[type] = (RC.stats[type] || 0) + 1;
   if (!c) return;
   const col = rgbOf(c.color), L = RC.carL, f = [Math.cos(c.a), Math.sin(c.a)];
@@ -1998,6 +2119,7 @@ function drawFx() {
 // --- Steuerung: Tastatur 1 (WASD), Tastatur 2 (Pfeile), Gamepads ---
 const KEYS = new Set();
 window.addEventListener('keydown', e => {
+  if (NET.role === 'client') { KEYS.add(e.code); if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); return; }
   if (!race) return;
   KEYS.add(e.code);
   if (/^(Arrow|Key[WASD]$|Space)/.test(e.code)) e.preventDefault();
@@ -2008,6 +2130,7 @@ window.addEventListener('blur', () => KEYS.clear());
 const pads = () => { try { return [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(Boolean); } catch (e) { return []; } };
 const ctrlOptions = () => ['k1', 'k2', ...pads().map(g => 'gp' + g.index)];
 function readCtrl(ctrl) {
+  if (ctrl && ctrl.startsWith('net:')) { const v = NET.inp.get(ctrl.slice(4)); return v && performance.now() - v.t < 600 ? v : { thr: 0, brk: 0, steer: 0 }; }
   if (ctrl === 'k1' || ctrl === 'k2') {
     const [u, d, l, r] = ctrl === 'k1' ? ['KeyW', 'KeyS', 'KeyA', 'KeyD'] : ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
     return { thr: KEYS.has(u) ? 1 : 0, brk: KEYS.has(d) ? 1 : 0, steer: (KEYS.has(r) ? 1 : 0) - (KEYS.has(l) ? 1 : 0) };
@@ -2025,6 +2148,7 @@ function ctrlIcon(ctrl) {
   const tri = r => (x, y) => `<path d="M${x - 2.6} ${y + 1.6}L${x} ${y - 2.2}L${x + 2.6} ${y + 1.6}Z" fill="#ffd23f" transform="rotate(${r} ${x} ${y})"/>`;
   if (ctrl === 'k1') return `<svg viewBox="0 0 40 28">${cap(14.5, 2, txt('W'))}${cap(2, 15, txt('A'))}${cap(14.5, 15, txt('S'))}${cap(27, 15, txt('D'))}</svg>`;
   if (ctrl === 'k2') return `<svg viewBox="0 0 40 28">${cap(14.5, 2, tri(0))}${cap(2, 15, tri(-90))}${cap(14.5, 15, tri(180))}${cap(27, 15, tri(90))}</svg>`;
+  if (ctrl.startsWith('net:')) return `<svg viewBox="0 0 40 28"><rect x="12" y="1.5" width="16" height="25" rx="3" fill="#2a2a31" stroke="#fff" stroke-width="1.4"/><rect x="14.5" y="5" width="11" height="16" rx="1" fill="#ffd23f"/><circle cx="20" cy="23.5" r="1.3" fill="#fff"/></svg>`;
   const nr = String(+ctrl.slice(2) + 1);
   return `<svg viewBox="0 0 40 28"><path d="M9 7h18c5 0 8 4 9 10 1 5-1 8-4 8-2 0-4-2-6-4H14c-2 2-4 4-6 4-3 0-5-3-4-8C5 11 4 7 9 7z" fill="#2a2a31" stroke="#fff" stroke-width="1.4"/>
     <path d="M10 13v6M7 16h6" stroke="#ffd23f" stroke-width="1.8" stroke-linecap="round"/><circle cx="25" cy="14" r="1.6" fill="#ff4d6d"/><circle cx="28.5" cy="17" r="1.6" fill="#51cf66"/>
@@ -2054,15 +2178,18 @@ function openLobby() {
         sw.onclick = e => { e.stopPropagation(); const used = new Set(R.players.filter(q => q !== pl).map(q => q.color % CAR_COLORS.length)); let c = pl.color; for (let k = 0; k < CAR_COLORS.length; k++) { c = (c + 1) % CAR_COLORS.length; if (!used.has(c)) break; } pl.color = c; save(); render(); };
         const inp = document.createElement('input'); inp.value = pl.name; inp.maxLength = 14; inp.setAttribute('aria-label', 'Name');
         inp.oninput = () => { pl.name = inp.value; save(); };
+        if (pl.net) { inp.readOnly = true; inp.title = 'Der Name wird am Handy eingegeben'; if (pl.off) row.classList.add('off'); }
         inp.addEventListener('keydown', e => e.stopPropagation());
         const cb = document.createElement('button'); cb.className = 'ibtn'; cb.innerHTML = ctrlIcon(pl.ctrl); cb.setAttribute('aria-label', 'Steuerung wechseln');
-        cb.onclick = e => { e.stopPropagation(); const opts = ctrlOptions(), used = new Set(R.players.filter(q => q !== pl).map(q => q.ctrl));
+        if (pl.net) { cb.setAttribute('aria-label', pl.off ? 'Handy – Verbindung unterbrochen' : 'Handy'); cb.classList.add('fixed'); }
+        cb.onclick = e => { e.stopPropagation(); if (pl.net) return; const opts = ctrlOptions(), used = new Set(R.players.filter(q => q !== pl).map(q => q.ctrl));
           let k = opts.indexOf(pl.ctrl); for (let t = 0; t < opts.length; t++) { k = (k + 1) % opts.length; if (!used.has(opts[k]) || t === opts.length - 1) break; } pl.ctrl = opts[k]; save(); render(); };
         const del = document.createElement('button'); del.className = 'ibtn del'; del.textContent = '✕'; del.setAttribute('aria-label', 'Fahrer entfernen');
-        del.onclick = e => { e.stopPropagation(); R.players.splice(i, 1); save(); render(); };
+        if (pl.net) del.setAttribute('aria-label', 'Handy-Spieler entfernen (kicken)');
+        del.onclick = e => { e.stopPropagation(); if (pl.net) netKick(pl.ctrl.slice(4)); else R.players.splice(i, 1); save(); render(); };
         row.append(sw, inp, cb, del); body.append(row);
       });
-      if (R.players.length < 6) {
+      if (R.players.filter(q => !q.net).length < 6 && R.players.length < MAX_PLAYERS) {
         const add = document.createElement('button'); add.className = 'addp'; add.textContent = '＋ Fahrer hinzufügen';
         add.onclick = e => { e.stopPropagation(); const used = new Set(R.players.map(q => q.color % CAR_COLORS.length)), uc = new Set(R.players.map(q => q.ctrl));
           let c = 0; while (used.has(c) && c < CAR_COLORS.length - 1) c++;
@@ -2071,6 +2198,7 @@ function openLobby() {
         body.append(add);
       }
       const hint = document.createElement('div'); hint.className = 'hint'; hint.textContent = 'Symbol antippen wechselt die Steuerung. Gamepads erscheinen, sobald an ihnen eine Taste gedrückt wurde.'; body.append(hint);
+      if (NET.code) { const nh = document.createElement('div'); nh.className = 'hint nethint'; nh.innerHTML = '📱 Mit dem Handy mitfahren: diese Seite öffnen → „Spiel beitreten“ → Code <b></b>'; nh.querySelector('b').textContent = NET.code; body.append(nh); }
       // Optionen
       const grid2 = () => { const g = document.createElement('div'); g.className = 'opts'; body.append(g); return g; };
       const stepper = (g, label, key, min, max, unit, off) => {
@@ -2147,6 +2275,7 @@ function occGrid() {
   const M = race.mask, cs = 6, gw = Math.ceil(M.w / cs), gh = Math.ceil(M.h / cs), occ = new Uint8Array(gw * gh);
   for (let y = 0; y < M.h; y++) for (let x = 0; x < M.w; x++) { const i = y * M.w + x; if (M.surf[i] || M.obst[i]) occ[Math.floor(y / cs) * gw + Math.floor(x / cs)] = 1; }
   for (let y = 0; y < Math.ceil((62 - VY) / VS / cs); y++) for (let x = Math.floor((SW - 62 - VX) / VS / cs); x < gw; x++) if (y < gh && x >= 0) occ[y * gw + x] = 1;   // Vollbild-Knopf
+  if (NET.code) for (let y = 0; y < Math.ceil((24 - VY) / VS / cs); y++) for (let x = 0; x < Math.ceil((100 - VX) / VS / cs); x++) if (y < gh && x < gw && y >= 0 && x >= 0) occ[y * gw + x] = 1;   // Code oben links
   // alles Sichtbare des Streckenbildes (Garagen, Schilder, Brücke …) zählt ebenfalls als belegt
   for (const L of [race.bg, race.br]) {
     const d = L.getContext('2d').getImageData(0, 0, L.width, L.height).data, k = L.width / Math.max(1, W);
@@ -2212,13 +2341,23 @@ function buildLayers() {
 }
 function startRace() {
   closeMenu(); lobbyRender = null; const t = state.track; if (!t) return;
+  if (NET.role === 'host') netPendingIn();   // wartende Handy-Spieler fahren jetzt mit
   const R = state.race, ents = [];
-  R.players.forEach((p, i) => ents.push({ name: (p.name || '').trim() || 'Spieler ' + (i + 1), color: CAR_COLORS[p.color % CAR_COLORS.length], ctrl: p.ctrl, bot: false }));
+  R.players.forEach((p, i) => { if (!p.off) ents.push({ name: (p.name || '').trim() || 'Spieler ' + (i + 1), color: CAR_COLORS[p.color % CAR_COLORS.length], ctrl: p.ctrl, bot: false }); });
   const used = new Set(R.players.map(p => p.color % CAR_COLORS.length)); let ci = 0;
   for (let b = 0; b < R.bots; b++) { let k = 0; while (used.has(ci % CAR_COLORS.length) && k++ < CAR_COLORS.length) ci++; used.add(ci % CAR_COLORS.length);
     ents.push({ name: BOT_NAMES[b % BOT_NAMES.length], color: CAR_COLORS[ci % CAR_COLORS.length], bot: true }); ci++; }
   if (!ents.length) return;
   state.selected = null; KEYS.clear();
+  race = buildRace(t, ents, R);
+  buildLayers();
+  updateRaceBtn();
+  sndStart();
+  cancelAnimationFrame(raceRaf); raceRaf = requestAnimationFrame(raceLoop);
+  netRaceStart();
+}
+// Rennzustand aus Strecke und Teilnehmern (auch auf den Handys, dort mit den Daten des Hosts)
+function buildRace(t, ents, R) {
   const n = t.pts.length, hw0 = t.hw0 || Math.max(...t.hw), m = Math.min(t.W, t.H), N = normals(t.pts, true);
   const tan = t.pts.map((p, i) => V.norm(V.sub(t.pts[(i + 1) % n], t.pts[mod(i - 1, n)])));
   let lapLen = 0; for (let i = 0; i < n; i++) lapLen += V.len(V.sub(t.pts[(i + 1) % n], t.pts[i]));
@@ -2256,24 +2395,21 @@ function startRace() {
     (sg > 0 ? limP : limN)[i] = lim;
   }
   const vmax = hw0 * 6.5, carL = hw0 * 0.95, carW = hw0 * 0.5;
-  race = { t, n, hw0, m, N, tan, rad, lapLen, under, pits: pitsL, vmax, carL, carW, lw: Math.max(1.5, m / 320), limP, limN,
+  const RC = { t, n, hw0, m, N, tan, rad, lapLen, under, pits: pitsL, vmax, carL, carW, lw: Math.max(1.5, m / 320), limP, limN,
     dmgOn: R.damage && pitsL.length > 0, tireOn: R.tires && pitsL.length > 0,   // ohne Boxengasse keine Reparatur möglich → aus
     clock: 0, phase: 'count', cars: [], parts: [], conf: [], last: null, finishOrder: [], endT: 0, ev: [], fx: [], prevRank: null };
   // Startaufstellung hinter der Ziellinie, abwechselnd links/rechts
   const slot = Math.max(1, Math.round(Math.max(m * 0.05, carL * 0.75) / t.sp));
   ents.forEach((e, k) => {
     const back = (k + 1) * slot, i = mod(t.start - back, n), side = k % 2 ? -1 : 1, p = t.pts[i], nn = N[i], h = t.hw[i] * 0.5;
-    race.cars.push({ ...e, x: p[0] + nn[0] * side * h, y: p[1] + nn[1] * side * h, a: ang(tan[i]), vx: 0, vy: 0, idx: i, prog: -back,
+    RC.cars.push({ ...e, x: p[0] + nn[0] * side * h, y: p[1] + nn[1] * side * h, a: ang(tan[i]), vx: 0, vy: 0, idx: i, prog: -back,
       dmg: 0, tire: 1, broken: 0, pit: 0, still: 0, pitDone: false, done: false, finishT: 0, skill: e.bot ? rnd(0.86, 0.97) : 1, seed: Math.random() * 10,
       lane: null, li: 0, stuck: 0, rev: 0, puff: 0, lapN: Math.floor(-back / n), drift: 0, boost: 0, ovT: 0 });
   });
-  buildLayers();
-  updateRaceBtn();
-  sndStart();
-  cancelAnimationFrame(raceRaf); raceRaf = requestAnimationFrame(raceLoop);
+  return RC;
 }
 function endRace() {
-  cancelAnimationFrame(raceRaf); sndStop(); race = null; KEYS.clear();
+  cancelAnimationFrame(raceRaf); sndStop(); race = null; KEYS.clear(); netRaceEnd();
   document.querySelectorAll('.endrow').forEach(e => e.remove());
   draw();
 }
@@ -2281,6 +2417,7 @@ function raceLoop(ts) {
   if (!race) return;
   const now = ts / 1000; let dt = race.last == null ? 0 : Math.min(0.05, now - race.last); race.last = now;
   raceStep(dt);
+  netHostTick();
   try { sndUpdate(dt); } catch (e) { console.warn('Sound', e); }   // Ton darf das Rennen nie anhalten
   renderRace();
   raceRaf = requestAnimationFrame(raceLoop);
@@ -2322,15 +2459,7 @@ function raceUpdate(dt) {
     else if (pit && !c.pitDone && (race.dmgOn || race.tireOn) && running && Math.hypot(c.vx, c.vy) < RC.vmax * 0.06) { c.still += dt; if (c.still > 0.35) { c.pit = R.pitTime; c.pitT = R.pitTime; c.still = 0; } }
     else c.still = 0;
     if (!pit && surfAt(c.x, c.y) !== 3) c.pitDone = false;
-    // Partikel: Rauch und Rasen
-    c.puff -= dt;
-    if (c.puff <= 0) {
-      const sp = Math.hypot(c.vx, c.vy);
-      if (c.broken) { RC.parts.push({ x: c.x + rnd(-3, 3), y: c.y + rnd(-3, 3), vx: rnd(-8, 8), vy: rnd(-22, -10), r: RC.carW * rnd(0.35, 0.6), life: 2.2, t: 0, col: [60, 60, 66] }); c.puff = 0.06; }
-      else if (race.dmgOn && c.dmg > 0.6) { RC.parts.push({ x: c.x, y: c.y, vx: rnd(-5, 5), vy: rnd(-14, -6), r: RC.carW * 0.3, life: 1.2, t: 0, col: [150, 150, 158] }); c.puff = 0.22 - c.dmg * 0.12; }
-      else if (surfAt(c.x, c.y) === 1 && sp > RC.vmax * 0.25) { RC.parts.push({ x: c.x - Math.cos(c.a) * RC.carL * 0.4, y: c.y - Math.sin(c.a) * RC.carL * 0.4, vx: rnd(-10, 10), vy: rnd(-10, 10), r: RC.carW * 0.22, life: 0.5, t: 0, col: [120, 160, 60] }); c.puff = 0.05; }
-      else c.puff = 0.05;
-    }
+    carPuff(c, dt);
   }
   collideCars();
   // Überholen: Platz gewonnen gegen ein Auto in der Nähe
@@ -2341,17 +2470,33 @@ function raceUpdate(dt) {
     if (passed) { passed.ovT = 1.5; raceEvent('overtake', c); }
   }
   RC.prevRank = rk;
-  for (const e of RC.fx) e.t += dt; RC.fx = RC.fx.filter(e => e.t < e.life);
+  fxStep(dt);
   // Bremsspuren verblassen langsam
   RC.fade = (RC.fade || 0) + dt; if (RC.fade > 0.5 && RC.marks) { RC.fade = 0; const g = RC.marks.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-out'; g.fillStyle = 'rgba(0,0,0,0.04)'; g.fillRect(0, 0, RC.marks.width, RC.marks.height); g.globalCompositeOperation = 'source-over'; }
-  for (const p of RC.parts) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r *= 1 + dt * 0.8; }
-  RC.parts = RC.parts.filter(p => p.t < p.life).slice(-500);
   // Rennende: alle menschlichen Fahrer im Ziel (ohne Menschen: alle Bots) oder 25 s nach dem Sieger
   if (RC.phase === 'run' && RC.finishOrder.length) {
     const humans = RC.cars.filter(c => !c.bot), pool = humans.length ? humans : RC.cars;
     if (pool.every(c => c.done) || rt - RC.firstT > 25) finishRace();
   }
   if (RC.phase === 'done') { for (const q of RC.conf) { q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 0.25 * dt; q.a += q.va * dt; } }
+}
+// Partikel je Auto: Rauch bei Schaden, Rasenfetzen (läuft auf Host und Handys)
+function carPuff(c, dt) {
+  const RC = race;
+  c.puff -= dt;
+  if (c.puff <= 0) {
+    const sp = Math.hypot(c.vx, c.vy);
+    if (c.broken) { RC.parts.push({ x: c.x + rnd(-3, 3), y: c.y + rnd(-3, 3), vx: rnd(-8, 8), vy: rnd(-22, -10), r: RC.carW * rnd(0.35, 0.6), life: 2.2, t: 0, col: [60, 60, 66] }); c.puff = 0.06; }
+    else if (race.dmgOn && c.dmg > 0.6) { RC.parts.push({ x: c.x, y: c.y, vx: rnd(-5, 5), vy: rnd(-14, -6), r: RC.carW * 0.3, life: 1.2, t: 0, col: [150, 150, 158] }); c.puff = 0.22 - c.dmg * 0.12; }
+    else if (surfAt(c.x, c.y) === 1 && sp > RC.vmax * 0.25) { RC.parts.push({ x: c.x - Math.cos(c.a) * RC.carL * 0.4, y: c.y - Math.sin(c.a) * RC.carL * 0.4, vx: rnd(-10, 10), vy: rnd(-10, 10), r: RC.carW * 0.22, life: 0.5, t: 0, col: [120, 160, 60] }); c.puff = 0.05; }
+    else c.puff = 0.05;
+  }
+}
+function fxStep(dt) {
+  const RC = race;
+  for (const e of RC.fx) e.t += dt; RC.fx = RC.fx.filter(e => e.t < e.life);
+  for (const p of RC.parts) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r *= 1 + dt * 0.8; }
+  RC.parts = RC.parts.filter(p => p.t < p.life).slice(-500);
 }
 function finishRace() {
   const RC = race; RC.phase = 'done'; RC.endT = RC.clock;
@@ -2365,7 +2510,7 @@ function finishRace() {
   setTimeout(() => {
     if (!race || race !== RC) return;
     const row = document.createElement('div'); row.className = 'endrow';
-    const again = document.createElement('button'); again.textContent = 'Nochmal!'; again.onclick = () => { row.remove(); cancelAnimationFrame(raceRaf); race = null; startRace(); };
+    const again = document.createElement('button'); again.textContent = 'Nochmal!'; again.onclick = () => { row.remove(); cancelAnimationFrame(raceRaf); sndStop(); race = null; startRace(); };
     const fin = document.createElement('button'); fin.textContent = 'Fertig'; fin.onclick = () => endRace();
     row.append(again, fin); document.body.append(row);
     const B = RC.winBox, k = clamp(B.q / 300, 0.6, 1), q = toScreen({ x: B.x + (B.w - 5) / 2, y: B.y + B.h - 5 - 14 - 56 * k }); row.style.cssText = `left:${q.x}px;top:${q.y}px;bottom:auto;transform:translateX(-50%) scale(${k * VS});transform-origin:50% 0`;
@@ -2616,6 +2761,7 @@ function winnerBox() {
   const M = race.mask, cs = 6, gw = Math.ceil(M.w / cs), gh = Math.ceil(M.h / cs), S = new Int32Array((gw + 1) * (gh + 1)), occ = new Uint8Array(gw * gh);
   for (let y = 0; y < M.h; y++) for (let x = 0; x < M.w; x++) if (M.obst[y * M.w + x]) occ[Math.floor(y / cs) * gw + Math.floor(x / cs)] = 1;
   for (let y = 0; y < Math.ceil((62 - VY) / VS / cs); y++) for (let x = Math.floor((SW - 62 - VX) / VS / cs); x < gw; x++) if (y < gh && x >= 0) occ[y * gw + x] = 1;   // Vollbild-Knopf
+  if (NET.code) for (let y = 0; y < Math.ceil((24 - VY) / VS / cs); y++) for (let x = 0; x < Math.ceil((100 - VX) / VS / cs); x++) if (y < gh && x < gw && y >= 0 && x >= 0) occ[y * gw + x] = 1;   // Code oben links
   for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) S[(y + 1) * (gw + 1) + x + 1] = occ[y * gw + x] + S[y * (gw + 1) + x + 1] + S[(y + 1) * (gw + 1) + x] - S[y * (gw + 1) + x];
   const sum = (x0, y0, x1, y1) => S[y1 * (gw + 1) + x1] - S[y0 * (gw + 1) + x1] - S[y1 * (gw + 1) + x0] + S[y0 * (gw + 1) + x0];
   const fit = q => { const w = q * 1.15, h = q * 1.05 + 74, ed = 6; if (w + 2 * ed > W || h + 2 * ed > H) return null; let best = null;
@@ -2694,12 +2840,542 @@ function renderRace() {
   else drawWinner();
 }
 
+/* ---------- Netzwerk: weitere Spieler per WebRTC (Handy als Controller) ----------
+   Das Gerät mit dem Spielbild (Host) rechnet alles und ist die einzige Wahrheit. Handys schicken nur ihre Eingaben
+   und zeigen die Zustandsbilder des Hosts (interpoliert). Vermittlung über PeerJS; danach direkt im Netzwerk.
+   Kanäle je Handy: „ctl“ (zuverlässig, geordnet: Lobby, Rennstart, Ereignisse) und „rt“ (ohne Wiederholung,
+   ungeordnet: Eingaben Handy → Host, Zustandsbilder Host → Handy, bis 60/s). */
+const PEER_PREFIX = 'obstacleracer-', CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', CODE_KEY = 'obstacleracer.code', JOIN_KEY = 'obstacleracer.join', RT_ID = 1000, CHUNK = 15000;
+const SNAP_G = 7, SNAP_C = 15, PHASES = ['count', 'run', 'done'];
+const newCode = () => Array.from({ length: 6 }, () => CODE_ABC[Math.floor(Math.random() * CODE_ABC.length)]).join('');
+const cleanName = n => String(n || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 14) || 'Handy';
+function peerOpts() {
+  const q = new URLSearchParams(location.search).get('peer');   // eigener Vermittlungsserver, z. B. ?peer=192.168.0.5:9000
+  if (!q) return { debug: 0 };
+  const [host, port] = q.split(':');
+  return { host, port: +port || 9000, path: '/', secure: location.protocol === 'https:', debug: 0 };
+}
+function sendCtl(conn, obj) {
+  if (!conn || !conn.open) return;
+  const s = JSON.stringify(obj);
+  try {
+    if (s.length <= CHUNK) conn.send(s);
+    else { const id = Math.random().toString(36).slice(2, 8), n = Math.ceil(s.length / CHUNK);
+      for (let i = 0; i < n; i++) conn.send(JSON.stringify({ t: 'chunk', id, i, n, d: s.slice(i * CHUNK, (i + 1) * CHUNK) })); }
+  } catch (e) { console.warn('Netz', e); }
+}
+function recvCtl(holder, raw, fn) {
+  if (typeof raw !== 'string') return;
+  let m; try { m = JSON.parse(raw); } catch (e) { return; }
+  if (m && m.t === 'chunk') {
+    const P = holder.parts || (holder.parts = new Map()); let a = P.get(m.id); if (!a) P.set(m.id, a = { n: m.n, k: 0, d: [] });
+    if (a.d[m.i] == null) { a.d[m.i] = m.d; a.k++; }
+    if (a.k < a.n) return;
+    P.delete(m.id); try { m = JSON.parse(a.d.join('')); } catch (e) { return; }
+  }
+  if (m && typeof m === 'object') try { fn(m); } catch (e) { console.warn('Netz', e); }
+}
+function openRt(conn, onmsg) {
+  try { const dc = conn.peerConnection.createDataChannel('rt', { negotiated: true, id: RT_ID, ordered: false, maxRetransmits: 0 }); dc.onmessage = e => onmsg(e.data); return dc; }
+  catch (e) { console.warn('rt', e); return null; }
+}
+const rtSend = (dc, s) => { if (dc && dc.readyState === 'open' && dc.bufferedAmount < 65536) try { dc.send(s); } catch (e) {} };
+async function wakeLock() { try { if (navigator.wakeLock && !NET.wl && document.visibilityState === 'visible') { NET.wl = await navigator.wakeLock.request('screen'); NET.wl.addEventListener('release', () => { NET.wl = null; }); } } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (NET.role && document.visibilityState === 'visible') wakeLock(); });
+
+// --- Host ---
+const codeTag = document.getElementById('codeTag'), pendBar = document.getElementById('pendBar');
+function netHost() {
+  NET.role = 'host'; document.body.classList.add('host');
+  let code = ''; try { code = localStorage.getItem(CODE_KEY) || ''; } catch (e) {}
+  if (!/^[A-Z]{6}$/.test(code)) { code = newCode(); try { localStorage.setItem(CODE_KEY, code); } catch (e) {} }
+  NET.code = code; showCode(); hostPeer(); wakeLock();
+}
+function hostPeer() {
+  clearTimeout(NET.retryT);
+  if (!window.Peer) { NET.status = 'err'; showCode(); NET.retryT = setTimeout(hostPeer, 4000); return; }
+  if (NET.peer) try { NET.peer.destroy(); } catch (e) {}
+  NET.status = 'wait'; showCode();
+  const p = NET.peer = new Peer(PEER_PREFIX + NET.code, peerOpts());
+  p.on('open', () => { if (p !== NET.peer) return; NET.status = 'on'; NET.idTries = 0; showCode(); });
+  p.on('connection', conn => hostConn(conn));
+  p.on('disconnected', () => { if (p !== NET.peer || p.destroyed) return; NET.status = 'wait'; showCode(); clearTimeout(NET.retryT); NET.retryT = setTimeout(() => { try { p.reconnect(); } catch (e) { hostPeer(); } }, 1500); });
+  p.on('error', err => {
+    if (p !== NET.peer) return;
+    if (err.type === 'unavailable-id') {   // Code gerade belegt (z. B. zweiter Tab oder alte Sitzung): kurz warten, dann neuen Code nehmen
+      if (++NET.idTries > 3) { NET.code = newCode(); NET.idTries = 0; try { localStorage.setItem(CODE_KEY, NET.code); } catch (e) {} if (lobbyRender) lobbyRender(); }
+      clearTimeout(NET.retryT); NET.retryT = setTimeout(hostPeer, 2500); return;
+    }
+    if (err.type === 'peer-unavailable') return;
+    if (p.destroyed || p.disconnected || ['network', 'server-error', 'socket-error', 'socket-closed', 'ssl-unavailable'].includes(err.type)) {
+      NET.status = 'err'; showCode(); clearTimeout(NET.retryT); NET.retryT = setTimeout(hostPeer, 4000);
+    }
+  });
+}
+function hostConn(conn) {
+  const cl = { conn, dc: null, cid: '', name: '', parts: null };
+  conn.on('open', () => {
+    cl.dc = openRt(conn, d => hostRt(cl, d));
+    const pc = conn.peerConnection; if (pc) pc.addEventListener('iceconnectionstatechange', () => { if (['failed', 'closed'].includes(pc.iceConnectionState)) hostDrop(cl); });
+  });
+  conn.on('data', d => recvCtl(cl, d, m => hostMsg(cl, m)));
+  conn.on('close', () => hostDrop(cl));
+  conn.on('error', () => hostDrop(cl));
+}
+const netPlayer = cid => state.race.players.find(q => q.ctrl === 'net:' + cid);
+function freeColor(from = -1, self = null) {
+  const used = new Set(state.race.players.filter(q => q !== self).map(q => q.color % CAR_COLORS.length));
+  for (let k = 1; k <= CAR_COLORS.length; k++) { const c = mod(from + k, CAR_COLORS.length); if (!used.has(c)) return c; }
+  return mod(from + 1, CAR_COLORS.length);
+}
+function netRefresh() { netLobbyChanged(true); showPending(); showCode(); if (lobbyRender) lobbyRender(); }
+function hostMsg(cl, m) {
+  if (m.t === 'join') {
+    const cid = String(m.cid || '').slice(0, 40); if (!cid) return;
+    cl.cid = cid; cl.name = cleanName(m.name);
+    const old = NET.clients.get(cid); if (old && old !== cl) { old.replaced = true; NET.clients.delete(cid); try { old.conn.close(); } catch (e) {} }
+    const ctrl = 'net:' + cid, R = state.race;
+    if (race && !race.client) {   // Rennen läuft: wer schon mitfährt, bekommt sein Auto zurück; Neue warten aufs nächste Rennen
+      const inRace = race.cars.some(c => c.ctrl === ctrl);
+      if (!inRace && !NET.pending.some(q => q.cid === cid)) {
+        if (R.players.length + NET.pending.length >= MAX_PLAYERS && !netPlayer(cid)) { sendCtl(cl.conn, { t: 'full' }); setTimeout(() => { try { cl.conn.close(); } catch (e) {} }, 300); return; }
+        NET.pending.push({ cid, name: cl.name });
+      }
+      const pl = netPlayer(cid); if (pl) { pl.name = cl.name; pl.off = false; clearTimeout(pl.offT); }
+      NET.clients.set(cid, cl);
+      sendCtl(cl.conn, { t: 'hello', code: NET.code });
+      sendRace(cl);
+    } else {
+      let pl = netPlayer(cid);
+      if (!pl) {
+        if (R.players.length >= MAX_PLAYERS) { sendCtl(cl.conn, { t: 'full' }); setTimeout(() => { try { cl.conn.close(); } catch (e) {} }, 300); return; }
+        pl = { name: cl.name, color: freeColor(), ctrl, net: true }; R.players.push(pl);
+      }
+      pl.name = cl.name; pl.off = false; clearTimeout(pl.offT);
+      NET.clients.set(cid, cl);
+      sendCtl(cl.conn, { t: 'hello', code: NET.code });
+    }
+    netRefresh();
+  } else if (!cl.cid || NET.clients.get(cl.cid) !== cl) return;
+  else if (m.t === 'name') {
+    cl.name = cleanName(m.name);
+    const pl = netPlayer(cl.cid); if (pl) pl.name = cl.name;
+    const pe = NET.pending.find(q => q.cid === cl.cid); if (pe) pe.name = cl.name;
+    netRefresh();
+  } else if (m.t === 'color') {
+    const pl = netPlayer(cl.cid); if (pl && !(race && !race.client)) { pl.color = freeColor(pl.color, pl); netRefresh(); }
+  }
+}
+function hostRt(cl, d) {
+  if (!cl.cid || typeof d !== 'string' || NET.clients.get(cl.cid) !== cl) return;
+  let a; try { a = JSON.parse(d); } catch (e) { return; }
+  if (a[0] !== 'i') return;
+  const prev = NET.inp.get(cl.cid); if (prev && a[1] <= prev.seq) return;   // veraltetes Paket (ungeordneter Kanal)
+  NET.inp.set(cl.cid, { seq: a[1], thr: clamp(+a[2] || 0, 0, 1), brk: clamp(+a[3] || 0, 0, 1), steer: clamp(+a[4] || 0, -1, 1), t: performance.now() });
+}
+function hostDrop(cl) {
+  if (cl.dropped) return; cl.dropped = true;
+  if (!cl.cid || NET.clients.get(cl.cid) !== cl) return;
+  NET.clients.delete(cl.cid); NET.inp.delete(cl.cid);
+  NET.pending = NET.pending.filter(q => q.cid !== cl.cid);
+  const pl = netPlayer(cl.cid);
+  if (pl) { pl.off = true; clearTimeout(pl.offT); pl.offT = setTimeout(() => {   // nach 20 s ohne Rückkehr aus der Liste nehmen
+    const i = state.race.players.indexOf(pl); if (pl.off && i >= 0 && !(race && !race.client)) { state.race.players.splice(i, 1); netRefresh(); } }, 20000); }
+  netRefresh();
+}
+function netKick(cid) {
+  const cl = NET.clients.get(cid), pl = netPlayer(cid);
+  if (pl) { clearTimeout(pl.offT); state.race.players.splice(state.race.players.indexOf(pl), 1); }
+  NET.pending = NET.pending.filter(q => q.cid !== cid);
+  if (cl) { cl.kicked = true; sendCtl(cl.conn, { t: 'kick' }); NET.clients.delete(cid); NET.inp.delete(cid); setTimeout(() => { try { cl.conn.close(); } catch (e) {} }, 400); }
+  netRefresh();
+}
+function netPendingIn() {
+  const R = state.race;
+  for (const q of NET.pending) {
+    if (!NET.clients.has(q.cid) || netPlayer(q.cid) || R.players.length >= MAX_PLAYERS) continue;
+    R.players.push({ name: q.name, color: freeColor(), ctrl: 'net:' + q.cid, net: true });
+  }
+  NET.pending = []; showPending();
+}
+function sendRace(cl) {
+  if (!race || race.client) return;
+  const RC = race, R = state.race;
+  sendCtl(cl.conn, { t: 'race', track: state.track, obst: state.objects.filter(o => !o.piece), laps: R.laps, pitTime: R.pitTime, smokeTime: R.smokeTime, dmgOn: RC.dmgOn, tireOn: RC.tireOn,
+    cars: RC.cars.map(c => ({ name: c.name, color: c.color, bot: c.bot, ctrl: c.ctrl && c.ctrl.startsWith('net:') ? 'net' : '' })), me: RC.cars.findIndex(c => c.ctrl === 'net:' + cl.cid) });
+}
+function netRaceStart() { if (NET.role !== 'host') return; NET.evq = []; for (const cl of NET.clients.values()) sendRace(cl); netRefresh(); }
+function netRaceEnd() {
+  if (NET.role !== 'host') return;
+  for (const cl of NET.clients.values()) sendCtl(cl.conn, { t: 'end' });
+  netPendingIn(); netRefresh();
+}
+function netLobbyChanged(now) {
+  if (NET.role !== 'host' || !NET.clients.size) return;
+  clearTimeout(NET.lobbyT); NET.lobbyT = setTimeout(broadcastLobby, now ? 0 : 60);
+}
+function broadcastLobby() {
+  const R = state.race, running = !!(race && !race.client);
+  for (const cl of NET.clients.values())
+    sendCtl(cl.conn, { t: 'lobby', st: running ? (NET.pending.some(q => q.cid === cl.cid) ? 'pending' : 'race') : 'lobby', laps: R.laps, bots: R.bots, track: !!state.track,
+      players: R.players.map(p => ({ name: p.name, color: CAR_COLORS[p.color % CAR_COLORS.length], phone: !!p.net, off: !!p.off, me: p.ctrl === 'net:' + cl.cid })),
+      pending: NET.pending.map(q => q.name) });
+}
+const r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100, r3 = v => Math.round(v * 1000) / 1000;
+function snapStr(now) {
+  const RC = race, a = ['s', ++NET.seq, Math.round(now), r3(RC.clock), PHASES.indexOf(RC.phase), r2(RC.endT || 0), RC.firstT == null ? -1 : r2(RC.firstT)];
+  for (const c of RC.cars) a.push(r1(c.x), r1(c.y), r3(c.a), r1(c.vx), r1(c.vy), r1(c.prog), c.idx, r2(c.dmg), r2(c.tire), r2(c.broken), r2(c.pit), r2(c.pitT || 0),
+    (c.done ? 1 : 0) | (c.boost > 0 ? 2 : 0), r2(c.finishT || 0), r2(c.accN || 0));
+  return JSON.stringify(a);
+}
+function netHostTick() {
+  if (NET.role !== 'host' || !race) return;
+  if (!NET.clients.size) { NET.evq = []; return; }
+  const now = performance.now();
+  if (NET.evq.length) { const s = JSON.stringify({ t: 'ev', l: NET.evq }); NET.evq = []; for (const cl of NET.clients.values()) if (cl.conn.open) try { cl.conn.send(s); } catch (e) {} }
+  if (now - NET.lastSend < 14) return;   // höchstens ~60 Zustandsbilder pro Sekunde
+  NET.lastSend = now;
+  const s = snapStr(now); for (const cl of NET.clients.values()) rtSend(cl.dc, s);
+}
+function showCode() {
+  if (NET.role !== 'host') { codeTag.classList.add('hidden'); return; }
+  codeTag.classList.remove('hidden');
+  const n = NET.clients.size;
+  codeTag.innerHTML = `<i class="${NET.status}"></i>${NET.code}${n ? ` <span>· ${n} 📱</span>` : ''}`;
+  codeTag.title = NET.status === 'on' ? 'Mit diesem Code treten Handys bei' : NET.status === 'err' ? 'Keine Verbindung zum Vermittlungsserver – neuer Versuch läuft' : 'Verbinde …';
+}
+function showPending() {
+  const on = NET.role === 'host' && race && !race.client && NET.pending.length;
+  pendBar.classList.toggle('hidden', !on);
+  if (on) pendBar.textContent = '⏳ ' + NET.pending.map(q => q.name).join(', ') + ' · nächstes Rennen';
+}
+
+// --- Handy (Mitspieler) ---
+const cpad = document.getElementById('cpad'), chud = document.getElementById('chud'), cmsg = document.getElementById('cmsg'), cpanel = document.getElementById('cpanel'), cbtns = document.getElementById('cbtns');
+function netJoin(code, name) {
+  NET.role = 'client'; NET.code = code; NET.name = cleanName(name);
+  try { NET.cid = sessionStorage.getItem('obstacleracer.cid') || ''; } catch (e) {}
+  if (!NET.cid) { NET.cid = Math.random().toString(36).slice(2, 10) + Date.now().toString(36); try { sessionStorage.setItem('obstacleracer.cid', NET.cid); } catch (e) {} }
+  try { localStorage.setItem(JOIN_KEY, JSON.stringify({ code, name: NET.name })); } catch (e) {}
+  document.body.classList.add('client');
+  state.objects = []; state.track = null; state.guide = []; state.failTrack = null; state.selected = null; closeMenu(); closeBox();
+  raceBtn.classList.add('hidden'); startBtn.classList.add('hidden');
+  try { state.race.sound = localStorage.getItem('obstacleracer.csnd') !== '0'; } catch (e) {}
+  sndInit(); updateClientBtns();
+  clientScreen('connect'); resize(); clientPeer(); wakeLock();
+  requestAnimationFrame(clientLoop);
+}
+function clientPeer() {
+  clearTimeout(NET.retryT);
+  if (NET.kicked) return;
+  if (!window.Peer) { clientScreen('error', 'Die Netzwerk-Bibliothek konnte nicht geladen werden. Seite neu laden?'); return; }
+  if (NET.peer && !NET.peer.destroyed && NET.peer.open) { clientConnect(); return; }
+  if (NET.peer) try { NET.peer.destroy(); } catch (e) {}
+  const p = NET.peer = new Peer(peerOpts());
+  p.on('open', () => { if (p === NET.peer) clientConnect(); });
+  p.on('error', err => {
+    if (p !== NET.peer || NET.kicked) return;
+    if (err.type === 'peer-unavailable' && !NET.everOpen) { clientScreen('error', `Kein Spiel mit dem Code ${NET.code} gefunden. Läuft auf dem Spielgerät „Neues Spiel starten“, und stimmt der Code oben links?`); return; }
+    clientRetry();
+  });
+  p.on('disconnected', () => { if (p === NET.peer && !p.destroyed && !NET.kicked) setTimeout(() => { try { p.reconnect(); } catch (e) {} }, 1000); });
+}
+function clientConnect() {
+  const conn = NET.conn = NET.peer.connect(PEER_PREFIX + NET.code, { reliable: true, serialization: 'raw' });
+  const to = setTimeout(() => { if (conn === NET.conn && !conn.open) { try { conn.close(); } catch (e) {} clientRetry(); } }, 9000);
+  conn.on('open', () => {
+    clearTimeout(to); if (conn !== NET.conn) return;
+    NET.everOpen = true; NET.dc = openRt(conn, clientRt);
+    sendCtl(conn, { t: 'join', cid: NET.cid, name: NET.name, v: 1 });
+    const pc = conn.peerConnection; if (pc) pc.addEventListener('iceconnectionstatechange', () => { if (conn === NET.conn && ['failed', 'closed'].includes(pc.iceConnectionState)) clientLost(); });
+  });
+  conn.on('data', d => recvCtl(NET, d, clientMsg));
+  conn.on('close', () => { if (conn === NET.conn) clientLost(); });
+  conn.on('error', () => { if (conn === NET.conn) clientLost(); });
+}
+function clientLost() {
+  if (NET.kicked) return;
+  if (NET.conn) try { NET.conn.close(); } catch (e) {}
+  NET.conn = null; NET.dc = null;
+  clientBanner('Verbindung verloren – verbinde neu …');
+  clientRetry();
+}
+function clientRetry() { clearTimeout(NET.retryT); NET.retryT = setTimeout(() => { if (!NET.kicked) clientPeer(); }, 1500); }
+function clientMsg(m) {
+  if (m.t === 'hello') { clientBanner(null); if (!race) clientScreen('lobby'); }
+  else if (m.t === 'lobby') { NET.lobby = m; if (race && m.st === 'lobby') clientEnd(); if (!race) clientScreen('lobby'); else clientBanner(m.st === 'pending' ? 'Rennen läuft – du fährst im nächsten Rennen mit' : null); }
+  else if (m.t === 'race') clientRace(m);
+  else if (m.t === 'end') clientEnd();
+  else if (m.t === 'ev') { if (race && race.client) for (const [type, ci, mag] of m.l || []) raceEvent(type, ci >= 0 ? race.cars[ci] || null : null, mag); }
+  else if (m.t === 'kick') { NET.kicked = true; clientEnd(); clientScreen('kicked'); try { NET.peer.destroy(); } catch (e) {} }
+  else if (m.t === 'full') { NET.kicked = true; clientScreen('error', 'Das Spiel ist voll (höchstens ' + MAX_PLAYERS + ' Fahrer).'); try { NET.peer.destroy(); } catch (e) {} }
+}
+function clientRt(d) {
+  if (typeof d !== 'string') return;
+  let a; try { a = JSON.parse(d); } catch (e) { return; }
+  if (a[0] !== 's' || !race || !race.client) return;
+  if (a.length !== SNAP_G + race.cars.length * SNAP_C) return;
+  if (a[1] <= NET.lastSeq) return;   // veraltet (ungeordneter Kanal)
+  const now = performance.now(), ht = a[2];
+  NET.offs.push(now - ht); if (NET.offs.length > 120) NET.offs.shift();
+  NET.off = Math.min(...NET.offs);   // kleinste Laufzeit = beste Schätzung des Uhrenversatzes
+  if (NET.lastHT) NET.iv += (clamp(ht - NET.lastHT, 4, 250) - NET.iv) * 0.08;
+  NET.lastHT = ht; NET.lastSeq = a[1];
+  NET.snaps.push(a); if (NET.snaps.length > 60) NET.snaps.shift();
+}
+function clientRace(m) {
+  const t = m.track; if (!t || !t.pts) return;
+  W = t.W; H = t.H;
+  state.track = t; state.objects = Array.isArray(m.obst) ? m.obst : [];
+  Object.assign(state.race, { laps: m.laps, pitTime: m.pitTime, smokeTime: m.smokeTime, damage: m.dmgOn, tires: m.tireOn });
+  race = buildRace(t, m.cars.map(c => ({ name: c.name, color: c.color, bot: c.bot, ctrl: c.ctrl })), { damage: m.dmgOn, tires: m.tireOn });
+  race.client = true; race.me = m.me; race.mask = buildMask(t);
+  NET.snaps = []; NET.offs = []; NET.off = null; NET.lastSeq = -1; NET.lastHT = 0; NET.cam = null; NET.hudKey = NET.msgKey = '';
+  clientLayers(); clientScreen('race');
+  clientBanner(m.me < 0 ? 'Rennen läuft – du fährst im nächsten Rennen mit' : null);
+  clientEngine(m.me >= 0);
+}
+function clientEnd() { race = null; clientEngine(false); if (!NET.kicked) clientScreen('lobby'); }
+// Bildbereich in der Mitte: quer zwischen den Steuer-Spalten, hochkant über der Steuer-Leiste
+function clientResize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = Math.round(SW * DPR); cv.height = Math.round(SH * DPR); cv.style.width = SW + 'px'; cv.style.height = SH + 'px';
+  const land = SW > SH * 1.05;
+  document.body.classList.toggle('land', land); document.body.classList.toggle('port', !land);
+  if (land) { const cw = Math.round(clamp(SW * 0.21, 120, 230)); document.body.style.setProperty('--cw', cw + 'px'); NET.view = { x: cw, y: 0, w: SW - 2 * cw, h: SH }; }
+  else { const ch = Math.round(clamp(SH * 0.27, 150, 260)); document.body.style.setProperty('--ch', ch + 'px'); NET.view = { x: 0, y: 0, w: SW, h: SH - ch }; }
+  const v = NET.view; document.body.style.setProperty('--vx', v.x + 'px'); document.body.style.setProperty('--vw', v.w + 'px'); document.body.style.setProperty('--vh', v.h + 'px');
+  if (race && race.client) renderClient(); else { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height); }
+}
+// Streckenbild in hoher Auflösung (für den Zoom); die Größe ist begrenzt, damit auch Handys es halten
+function worldLayer(s, fn) {
+  const c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(W * s)); c.height = Math.max(1, Math.ceil(H * s));
+  const keep = { ctx, DPR, VS, VX, VY }; ctx = c.getContext('2d'); DPR = s; VS = 1; VX = VY = 0; patterns = null; raceBuilding = true;
+  try { baseT(); fn(); } finally { ({ ctx, DPR, VS, VX, VY } = keep); patterns = null; raceBuilding = false; }
+  return c;
+}
+function clientLayers() {
+  const RC = race, t = RC.t, v = NET.view || { w: SW, h: SH }, zmax = Math.min(v.w, v.h) / (RC.carL * 7.5);
+  const s = Math.max(0.5, Math.min(zmax * Math.min(window.devicePixelRatio || 1, 2), Math.sqrt((navigator.deviceMemory && navigator.deviceMemory <= 4 ? 6e6 : 12e6) / Math.max(1, W * H)), 8));   // Pixelbudget je nach Gerätespeicher
+  RC.ls = s;
+  RC.bg = worldLayer(s, () => {
+    drawTrack(t);
+    ctx.fillStyle = '#000';
+    for (const o of state.objects) { const p = worldPoly(o); ctx.beginPath(); p.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.fill(); }
+  });
+  const bridges = (t.decor || []).filter(d => d.type === 'bridge');
+  RC.br = bridges.length ? worldLayer(s, () => { const m = Math.min(t.W, t.H), D = { lw: Math.max(2, m / 260), m, kerbW: t.kerbW, sp: t.sp }; for (const d of bridges) drawBridge(d, D, RC.hw0); }) : null;
+}
+function clientInterp(now) {
+  const S = NET.snaps, RC = race; if (!S.length || NET.off == null) return false;
+  const D = clamp(NET.iv * 1.7 + 6, 22, 120), rt = now - NET.off - D;   // kleiner Puffer gegen Schwankungen im WLAN
+  let b = 0; while (b < S.length && S[b][2] <= rt) b++;
+  let A, B, f = 0, ex = 0;
+  if (b >= S.length) { A = B = S[S.length - 1]; ex = clamp((rt - A[2]) / 1000, 0, 0.1); }   // nichts Neues: kurz weiterrechnen
+  else if (b === 0) A = B = S[0];
+  else { A = S[b - 1]; B = S[b]; f = clamp((rt - A[2]) / Math.max(1, B[2] - A[2]), 0, 1); }
+  const L = (i) => A[i] + (B[i] - A[i]) * f;
+  RC.clock = L(3) + ex; RC.phase = PHASES[B[4]] || 'run'; RC.endT = B[5]; RC.firstT = B[6] < 0 ? undefined : B[6];
+  RC.cars.forEach((c, k) => {
+    const o = SNAP_G + k * SNAP_C;
+    let da = B[o + 2] - A[o + 2]; da = mod(da + Math.PI, TAU) - Math.PI;
+    c.vx = L(o + 3); c.vy = L(o + 4);
+    c.x = L(o) + c.vx * ex; c.y = L(o + 1) + c.vy * ex; c.a = A[o + 2] + da * f;
+    c.prog = L(o + 5); c.idx = B[o + 6]; c.dmg = B[o + 7]; c.tire = B[o + 8]; c.broken = B[o + 9]; c.pit = B[o + 10]; c.pitT = B[o + 11];
+    c.done = !!(B[o + 12] & 1); c.boost = B[o + 12] & 2 ? 1 : 0; c.finishT = B[o + 13]; c.accN = B[o + 14];
+  });
+  while (S.length > 2 && S[1][2] < rt - 200) S.shift();
+  return true;
+}
+const raceOrder = RC => RC.cars.slice().sort((a, b) => (b.done - a.done) || (a.done ? a.finishT - b.finishT : b.prog - a.prog));
+function clientCam(dt) {
+  const RC = race, v = NET.view; if (!v) return;
+  const me = RC.me >= 0 ? RC.cars[RC.me] : raceOrder(RC)[0]; if (!me) return;
+  const sf = clamp(Math.hypot(me.vx, me.vy) / RC.vmax, 0, 1.25);
+  if (!NET.cam) NET.cam = { x: me.x, y: me.y, z: Math.min(v.w, v.h) / (RC.carL * 8.5), sf: 0 };
+  const cam = NET.cam, k = x => Math.min(1, dt * x);
+  cam.sf += (sf - cam.sf) * k(1.6);
+  const zt = Math.min(v.w, v.h) / (RC.carL * (8.5 + 11 * cam.sf));   // schneller = weiter heraus, damit man vorausschauen kann
+  cam.z += (zt - cam.z) * k(2.2);
+  const tx = me.x + me.vx * 0.3, ty = me.y + me.vy * 0.3;
+  cam.x += (tx - cam.x) * k(8); cam.y += (ty - cam.y) * k(8);
+}
+function renderClient() {
+  const RC = race, v = NET.view, cam = NET.cam;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height);
+  if (!RC || !RC.bg || !v || !cam) return;
+  const z = cam.z * DPR, ox = (v.x + v.w / 2) * DPR - cam.x * z, oy = (v.y + v.h / 2) * DPR - cam.y * z;
+  const layer = Lc => {
+    if (!Lc) return; const s = RC.ls;
+    const wx0 = Math.max(0, -ox / z), wy0 = Math.max(0, -oy / z), wx1 = Math.min(W, (cv.width - ox) / z), wy1 = Math.min(H, (cv.height - oy) / z);
+    if (wx1 <= wx0 || wy1 <= wy0) return;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(Lc, wx0 * s, wy0 * s, Math.min(Lc.width - wx0 * s, (wx1 - wx0) * s), Math.min(Lc.height - wy0 * s, (wy1 - wy0) * s), ox + wx0 * z, oy + wy0 * z, (wx1 - wx0) * z, (wy1 - wy0) * z);
+  };
+  layer(RC.bg);
+  const wT = () => ctx.setTransform(z, 0, 0, z, ox, oy);
+  wT();
+  const lw = RC.lw, L = RC.carL, Wd = RC.carW, me = RC.me >= 0 ? RC.cars[RC.me] : null;
+  if (me) { ctx.beginPath(); ctx.arc(me.x, me.y, L * 0.85, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,0.13)'; ctx.fill(); ctx.lineWidth = Math.max(1.5 / z * DPR, L * 0.05); ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.setLineDash([L * 0.22, L * 0.16]); ctx.stroke(); ctx.setLineDash([]); }
+  const under = RC.cars.filter(c => RC.under[c.idx]), over = RC.cars.filter(c => !RC.under[c.idx]);
+  for (const c of under) drawCar(c, L, Wd, lw, RC.clock);
+  if (RC.br) { layer(RC.br); wT(); }
+  for (const c of over) drawCar(c, L, Wd, lw, RC.clock);
+  for (const p of RC.parts) { const a = 1 - p.t / p.life; ctx.fillStyle = `rgba(${p.col[0]},${p.col[1]},${p.col[2]},${(a * 0.7).toFixed(3)})`; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, TAU); ctx.fill(); }
+  for (const c of RC.cars) if (c.pit > 0) drawPitRing(c, 1 - c.pit / (c.pitT || 1), lw);
+  drawFx();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+}
+const VIB = { hit: m => [Math.round(25 + 45 * clamp(m, 0, 1))], drift: () => [12], boost: () => [45], overtake: () => [15, 40, 15], lap: () => [25, 50, 25], lastlap: () => [40, 60, 40], finish: () => [60, 60, 140], beep: () => [20], go: () => [90] };
+function clientEvents() {
+  const RC = race, evs = RC.ev; RC.ev = [];
+  const me = RC.me >= 0 ? RC.cars[RC.me] : null;
+  for (const e of evs) {
+    if (e.c && e.c !== me) continue;   // nur eigene Ereignisse (und Start-Signale) am Handy
+    if (sndOn()) try { playEvent(e); } catch (err) {}
+    const vb = VIB[e.type]; if (vb && navigator.vibrate) try { navigator.vibrate(vb(e.mag)); } catch (err) {}
+  }
+}
+function clientEngine(on) {
+  if (NET.eng && SND.ctx) { const v = NET.eng, t = SND.ctx.currentTime; try { v.g.gain.setTargetAtTime(0, t, 0.05); v.o1.stop(t + 0.3); v.o2.stop(t + 0.3); } catch (e) {} }
+  NET.eng = null;
+  if (on && SND.ctx) NET.eng = engVoice();
+}
+function clientEngineUpdate() {
+  const RC = race, v = NET.eng; if (!v || !SND.ctx || RC.me < 0) return;
+  const c = RC.cars[RC.me], now = SND.ctx.currentTime, fr = clamp(Math.hypot(c.vx, c.vy) / RC.vmax, 0, 1.3), f = 48 + 120 * fr + (c.boost > 0 ? 25 : 0);
+  const g = sndOn() && !c.done && RC.phase !== 'done' ? 0.35 + 0.45 * fr + 0.3 * clamp(c.accN || 0, 0, 1) : 0;
+  v.o1.frequency.setTargetAtTime(f, now, 0.05); v.o2.frequency.setTargetAtTime(f * 0.5 + 1.7, now, 0.05);
+  v.f.frequency.setTargetAtTime(250 + 1500 * fr, now, 0.05); v.g.gain.setTargetAtTime(g, now, 0.06);
+}
+const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+function clientHud() {
+  const RC = race, R = state.race, ord = raceOrder(RC), me = RC.me >= 0 ? RC.cars[RC.me] : null;
+  const rt = RC.phase === 'count' ? 0 : (RC.phase === 'done' ? RC.endT : RC.clock) - COUNT;
+  let hud = '';
+  if (me) {
+    const pos = ord.indexOf(me) + 1, lap = clamp(Math.floor(Math.max(0, me.prog) / RC.n) + 1, 1, R.laps);
+    const st = me.done ? '🏁' : me.broken ? '💥' : me.pit ? '🔧' : '';
+    hud = `<div class="hp"><b>${pos}.</b><small>/${ord.length}</small></div><div class="hl">${st ? st + ' ' : ''}Runde <b>${me.done ? R.laps : lap}</b>/${R.laps}</div><div class="ht">⏱ ${fmtT(me.done ? me.finishT : rt)}</div>`;
+    if (RC.dmgOn) hud += `<div class="hbar"><span>Schaden</span><i><em style="width:${Math.round(clamp(me.dmg, 0, 1) * 100)}%;background:${me.dmg > 0.7 ? '#e8312f' : me.dmg > 0.35 ? '#ff922b' : '#ffd43b'}"></em></i></div>`;
+    if (RC.tireOn) hud += `<div class="hbar"><span>Reifen</span><i><em style="width:${Math.round(clamp(me.tire, 0, 1) * 100)}%;background:${me.tire < 0.25 ? '#e8312f' : '#51cf66'}"></em></i></div>`;
+  } else hud = `<div class="hl">👀 Zuschauen</div><div class="ht">⏱ ${fmtT(rt)}</div>`;
+  if (hud !== NET.hudKey) { NET.hudKey = hud; chud.innerHTML = hud; }
+  let msg = '';
+  if (RC.phase === 'count' || RC.clock < COUNT + 0.8) msg = RC.clock < COUNT ? `<div class="big">${COUNT - Math.floor(RC.clock)}</div>` : '<div class="big go">LOS!</div>';
+  else if (RC.phase === 'done' && RC.clock - RC.endT > 0.6) {
+    const pos = me ? ord.indexOf(me) + 1 : 0;
+    msg = `<div class="res">${me ? (me.done ? `<div class="big${pos === 1 ? ' go' : ''}">${pos === 1 ? 'SIEG!' : pos + '. Platz'}</div>` : '<div class="big">Rennen vorbei</div>') : '<div class="big">Ziel!</div>'}
+      <ol>${ord.slice(0, 5).map(c => `<li${c === me ? ' class="me"' : ''}><i style="background:${c.color}"></i>${esc(c.name)}<span>${c.done ? fmtT(c.finishT) : '–'}</span></li>`).join('')}</ol>
+      <div class="wait">Warte auf das Spielgerät …</div></div>`;
+  }
+  if (msg !== NET.msgKey) { NET.msgKey = msg; cmsg.innerHTML = msg; cmsg.classList.toggle('hidden', !msg); }
+}
+// Steuerung am Rand: mehrere Finger gleichzeitig, Wischen zwischen den Tasten wechselt sofort
+const PAD = { l: 0, r: 0, g: 0, b: 0 }, padPtr = new Map();
+function padEval() {
+  const n = { l: 0, r: 0, g: 0, b: 0 };
+  for (const p of padPtr.values()) { const el = document.elementFromPoint(p.x, p.y), b = el && el.closest && el.closest('#cpad [data-k]'); if (b) n[b.dataset.k] = 1; }
+  let ch = false; for (const k in n) if (n[k] !== PAD[k]) { PAD[k] = n[k]; ch = true; }
+  if (!ch) return;
+  cpad.querySelectorAll('[data-k]').forEach(b => b.classList.toggle('on', !!PAD[b.dataset.k]));
+  clientSendInput(true);
+}
+cpad.addEventListener('pointerdown', e => { if (!e.target.closest('[data-k]')) return; e.preventDefault(); padPtr.set(e.pointerId, { x: e.clientX, y: e.clientY }); padEval(); });
+window.addEventListener('pointermove', e => { if (padPtr.has(e.pointerId)) { padPtr.set(e.pointerId, { x: e.clientX, y: e.clientY }); padEval(); } }, { passive: true });
+for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, e => { if (padPtr.delete(e.pointerId)) padEval(); });
+cpad.addEventListener('contextmenu', e => e.preventDefault());
+window.addEventListener('blur', () => { padPtr.clear(); padEval(); });
+function clientInput() {
+  const K = c => KEYS.has(c) ? 1 : 0;
+  return { thr: Math.max(PAD.g, K('ArrowUp'), K('KeyW'), K('Space')), brk: Math.max(PAD.b, K('ArrowDown'), K('KeyS')),
+    steer: clamp(Math.max(PAD.r, K('ArrowRight'), K('KeyD')) - Math.max(PAD.l, K('ArrowLeft'), K('KeyA')), -1, 1) };
+}
+function clientSendInput(force) {
+  if (!NET.dc) return;
+  const now = performance.now(), v = clientInput(), key = v.thr + ',' + v.brk + ',' + v.steer;
+  if (!force && key === NET.lastIn && now - NET.lastInT < 50) return;   // bei Änderung sofort, sonst 20× pro Sekunde als Lebenszeichen
+  NET.lastIn = key; NET.lastInT = now;
+  rtSend(NET.dc, JSON.stringify(['i', ++NET.inSeq, v.thr, v.brk, v.steer]));
+}
+let cLast = 0;
+function clientLoop() {
+  requestAnimationFrame(clientLoop);
+  const now = performance.now(), dt = cLast ? Math.min(0.05, (now - cLast) / 1000) : 0; cLast = now;
+  clientSendInput(false);
+  const RC = race; if (!RC || !RC.client) return;
+  if (clientInterp(now)) { for (const c of RC.cars) carPuff(c, dt); fxStep(dt); clientEvents(); clientEngineUpdate(); clientHud(); }
+  clientCam(dt); renderClient();
+}
+function clientBanner(t) { const b = document.getElementById('cbanner'); b.classList.toggle('hidden', !t); if (t) b.textContent = t; }
+function updateClientBtns() {
+  const on = state.race.sound !== false, b = document.getElementById('cSnd');
+  b.innerHTML = on ? ICON_SND_ON : ICON_SND_OFF; b.setAttribute('aria-label', on ? 'Ton aus' : 'Ton an');
+}
+document.getElementById('cSnd').addEventListener('click', e => { e.stopPropagation(); state.race.sound = state.race.sound === false; try { localStorage.setItem('obstacleracer.csnd', state.race.sound ? '1' : '0'); } catch (err) {} sndInit(); sndMute(); updateClientBtns(); });
+document.getElementById('cLeave').addEventListener('click', e => { e.stopPropagation(); if (confirm('Spiel verlassen?')) netLeave(); });
+function netLeave() { NET.kicked = true; try { NET.peer && NET.peer.destroy(); } catch (e) {} const u = new URL(location.href); u.searchParams.set('join', NET.code); location.href = u.toString(); }
+function clientScreen(kind, text) {
+  const racing = kind === 'race';
+  cpad.classList.toggle('hidden', !racing); chud.classList.toggle('hidden', !racing); cbtns.classList.remove('hidden');
+  if (!racing) { cmsg.classList.add('hidden'); NET.msgKey = ''; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height); }
+  cpanel.classList.toggle('hidden', racing);
+  if (racing) return;
+  if (kind === 'connect') cpanel.innerHTML = `<h2>Verbinde …</h2><p>mit Spiel <b class="code">${esc(NET.code)}</b></p><div class="spin"></div>`;
+  else if (kind === 'error') { cpanel.innerHTML = `<h2>Hoppla!</h2><p></p><div class="row"><button class="hb2 primary">Zurück</button></div>`; cpanel.querySelector('p').textContent = text; cpanel.querySelector('button').onclick = netLeave; }
+  else if (kind === 'kicked') { cpanel.innerHTML = `<h2>Raus!</h2><p>Du wurdest vom Spielgerät aus dem Spiel genommen.</p><div class="row"><button class="hb2 primary">Erneut beitreten</button></div>`; cpanel.querySelector('button').onclick = netLeave; }
+  else if (kind === 'lobby') {
+    const L = NET.lobby;
+    if (!cpanel.querySelector('.clobby')) {
+      cpanel.innerHTML = `<div class="clobby"><h2>Du bist dabei!</h2><p class="sub">Spiel <b class="code">${esc(NET.code)}</b></p>
+        <div class="crow"><button class="sw" aria-label="Farbe wechseln"></button><input maxlength="14" aria-label="Dein Name"></div>
+        <div class="sec">Fahrer</div><ul class="plist"></ul><p class="info"></p><div class="wait">Warte auf den Start …</div></div>`;
+      const inp = cpanel.querySelector('input'); inp.value = NET.name;
+      let nt = 0; inp.addEventListener('input', () => { clearTimeout(nt); nt = setTimeout(() => { NET.name = cleanName(inp.value); try { localStorage.setItem(JOIN_KEY, JSON.stringify({ code: NET.code, name: NET.name })); } catch (e) {} sendCtl(NET.conn, { t: 'name', name: NET.name }); }, 250); });
+      inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') inp.blur(); });
+      cpanel.querySelector('.sw').onclick = () => sendCtl(NET.conn, { t: 'color' });
+    }
+    if (L) {
+      const me = L.players.find(p => p.me);
+      cpanel.querySelector('.sw').style.background = me ? me.color : '#555';
+      cpanel.querySelector('.plist').innerHTML = L.players.map(p => `<li class="${p.me ? 'me' : ''}${p.off ? ' off' : ''}"><i style="background:${p.color}"></i>${esc(p.name)}${p.me ? ' <small>(du)</small>' : ''}${p.phone ? ' 📱' : ''}${p.off ? ' <small>getrennt</small>' : ''}</li>`).join('')
+        + L.pending.map(n => `<li class="off"><i></i>${esc(n)} <small>wartet</small></li>`).join('');
+      cpanel.querySelector('.info').textContent = `${L.laps} ${L.laps === 1 ? 'Runde' : 'Runden'} · ${L.bots} ${L.bots === 1 ? 'Bot' : 'Bots'}`;
+      cpanel.querySelector('.wait').textContent = L.st === 'lobby' ? (L.track ? 'Warte auf den Start …' : 'Warte, bis die Strecke gebaut ist …') : 'Rennen läuft – du fährst im nächsten Rennen mit';
+    }
+  }
+}
+
+// --- Startmenü: Neues Spiel / Spiel beitreten ---
+function homeInit() {
+  const home = document.getElementById('home'), form = document.getElementById('hForm'), main = document.getElementById('hMain');
+  const code = document.getElementById('hCode'), name = document.getElementById('hName'), err = document.getElementById('hErr');
+  let last = {}; try { last = JSON.parse(localStorage.getItem(JOIN_KEY) || '{}') || {}; } catch (e) {}
+  const q = new URLSearchParams(location.search).get('join');
+  code.value = (q || last.code || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 6); name.value = last.name || '';
+  const showForm = on => { form.classList.toggle('hidden', !on); main.classList.toggle('hidden', on); err.textContent = ''; if (on) setTimeout(() => (code.value.length === 6 ? name : code).focus(), 50); };
+  home.classList.remove('hidden');
+  if (q) showForm(true);
+  document.getElementById('hNew').onclick = () => { home.remove(); netHost(); updateStartBtn(); updateRaceBtn(); draw(); };
+  document.getElementById('hJoin').onclick = () => showForm(true);
+  document.getElementById('hBack').onclick = () => showForm(false);
+  code.addEventListener('input', () => { const p = code.selectionStart; code.value = code.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 6); try { code.setSelectionRange(p, p); } catch (e) {} err.textContent = ''; if (code.value.length === 6 && !name.value) name.focus(); });
+  for (const el of [code, name]) el.addEventListener('keydown', e => e.stopPropagation());
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    const c = code.value.toUpperCase();
+    if (!/^[A-Z]{6}$/.test(c)) { err.textContent = 'Der Code hat 6 Buchstaben – er steht oben links auf dem Spielbild.'; code.focus(); return; }
+    code.blur(); name.blur(); home.remove(); netJoin(c, name.value);
+  });
+}
+
 /* ---------- Start ---------- */
 window.addEventListener('resize', resize);
 load();
 document.body.classList.toggle('proj', state.mode === 'proj');
 resize();
-window.ObstacleRacer = { get race() { return race; }, SND, MUS, startRace, endRace, raceStep, renderRace, pieceGeom, passEnds, snapPiece, reverseRace, findJoins, FAIL, state, generateTrack, draw, save, attempt, params, prepare, syncPiece, countCurves };
+homeInit();
+window.ObstacleRacer = { get race() { return race; }, NET, SND, MUS, netKick, startRace, endRace, raceStep, renderRace, pieceGeom, passEnds, snapPiece, reverseRace, findJoins, FAIL, state, generateTrack, draw, save, attempt, params, prepare, syncPiece, countCurves };
 }
 </script>
 </body>

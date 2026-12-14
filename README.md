@@ -89,6 +89,15 @@ von oben im Comic-Stil** generiert.
     - Während des Rennens sitzen zwei Knöpfe im Kopf der Anzeige: **Ton an/aus** (wird gespeichert) und **✕ Beenden**. Escape beendet das Rennen ebenfalls.
     - **Drift-Boost:** Wer länger als ca. 0,55 s driftet, bekommt danach 0,9 s Boost (+25 % Höchsttempo, +50 % Beschleunigung, Auspuffflamme in Autofarbe).
 23. **Anpassung an die Bildschirmgröße:** Objekte und Strecke behalten ihre Bezugsgröße (die Fenstergröße, in der sie angelegt wurden). Ändert sich der Bildschirm, wird das ganze Bild proportional und zentriert eingepasst; der Rand bleibt schwarz. Das betrifft Vollbild, Drehen des Geräts, ein anderes Gerät oder die Desktop-Ansicht der Artifact-Vorschau. Nichts ragt mehr über den Rand hinaus. Ist alles gelöscht, folgt die Bezugsgröße wieder dem aktuellen Bildschirm. **Passen alle Objekte, Bauteile und die Fahrbahn auf den aktuellen Bildschirm, wird nicht verkleinert:** Dann gilt der ganze Bildschirm als Fläche (Maßstab 1, links oben verankert). Nur wenn etwas hinausragen würde, wird eingepasst; im Bearbeiten-Modus zeigt dann ein weiß gestrichelter Rahmen den Rand der Fläche. Hintergrund: Mit einer gestreckten Fläche lag der Flächenrand unsichtbar im Bild, und Bauteile am sichtbaren Rand wurden fälschlich rot („zu nah am Rand“).
+24. **Mehrspieler per WebRTC (Handy als Controller):**
+    - **Startmenü** beim Laden: „Neues Spiel starten“ (alles wie bisher, dieses Gerät zeigt das Spiel = Host) oder „Spiel beitreten“ (Handy als Controller). Comic-Stil mit Logo und Zielflaggen-Streifen. Mit `?join=CODE` in der Adresse öffnet sich gleich das Beitreten-Formular.
+    - **Code:** 6 Großbuchstaben (ohne I und O), dauerhaft im Browser des Hosts gespeichert. Er steht beim Host dauerhaft oben links, klein, weiß auf Schwarz, mit Statuspunkt (grün = erreichbar, grau = verbindet, rot = kein Vermittlungsserver) und Anzahl verbundener Handys. Rennanzeige und Siegerbild halten die Ecke frei. Ist der Code belegt (z. B. zweiter Tab), wird nach einigen Versuchen ein neuer gewählt.
+    - **Beitreten:** Code und Name eingeben. Die Spieler erscheinen automatisch in der Fahrerliste des Hosts (Handy-Symbol, Name kommt vom Handy) und können dort mit ✕ **gekickt** werden; das Handy zeigt dann „Raus!“ und verbindet sich nicht von selbst neu. Am Handy: Wartebildschirm mit Fahrerliste, eigenem Namen (änderbar) und eigener Farbe (antippen wechselt), Runden und Bots.
+    - **Während eines Rennens** Beitretende sind „pending“: Beim Host steht unten links ganz klein „⏳ Name · nächstes Rennen“. Am Handy läuft das Rennen als Zuschauer (Kamera folgt dem Führenden). Beim nächsten Start (auch „Nochmal!“) oder nach „Fertig“ kommen sie in die Fahrerliste.
+    - **Handy im Rennen:** Steuertasten am Rand (quer: links ◀ ▶, rechts Gas/Bremse; hochkant: unten), mehrere Finger gleichzeitig, Wischen zwischen Tasten wechselt sofort. In der Mitte eine mitfahrende Ansicht, die auf dem eigenen Auto bleibt (gestrichelter Ring). Der Zoom folgt dem Tempo: langsam nah, schnell weiter heraus mit Blick nach vorn. Anzeige: Platz, Runde, Zeit, Schaden/Reifen (wenn aktiv). Countdown groß, am Ende Platz und Ergebnisliste.
+    - Vollwertiger Controller: Vibration bei eigenen Ereignissen (Stoß, Drift, Boost, Überholen, Runde, Ziel, Startampel), eigener Motorklang und eigene Ereignis-Sounds (Ton-Knopf am Handy), Bildschirm bleibt an (Wake Lock). Tastatur am Handy/Laptop geht auch (Pfeile/WASD/Leertaste).
+    - **Immer auf dem aktuellen Stand:** Der Host ist die einzige Wahrheit; Handys zeigen nur seinen Zustand. Bricht die Verbindung ab, verbindet sich das Handy selbst neu (auch nach Neuladen des Hosts) und bekommt sein Auto zurück. Ein Handy, das 20 s weg ist, verschwindet aus der Lobby-Liste.
+    - Höchstens 12 Fahrer (Farben), davon höchstens 6 lokale.
 22. **Vollbild-Knopf** dauerhaft ganz oben rechts (`#fsBtn`), in allen Modi: Bearbeitung, Projektion und Rennen. Er schaltet hin und her, das Symbol zeigt den Zustand. In der Projektion ist er fast durchsichtig (28 %) und wird bei Hover/Fokus voll sichtbar. Rennanzeige und Siegerbild halten die Ecke frei.
     - Verweigert der Browser das Vollbild, erscheint eine Erklärung mit Grund und Ausweg statt stiller Untätigkeit:
       - **iPhone:** Apple erlaubt Vollbild nur für Videos, in allen iPhone-Browsern und auch in der Desktop-Ansicht.
@@ -128,6 +137,9 @@ von oben im Comic-Stil** generiert.
 | 2026-12-10 | Arcade-Fahrphysik (Längs- und Quergeschwindigkeit getrennt, Haftung dämpft das Rutschen) mit festen 1/120-s-Teilschritten | Gut steuerbar mit Tastatur und Gamepad, unabhängig von der Bildrate |
 | 2026-12-10 | Rundenzählung über den Fortschritt entlang der Streckenpunkte (lokale Suche um den letzten Index) | Robust bei Abkürzungen über Rasen und an der Brücke (Kreuzung) |
 | 2026-12-14 | Die App soll über GitHub Pages ladbar sein (Branch `main`, Wurzelordner, `index.html` ist die Startseite; `.nojekyll` verhindert die Jekyll-Verarbeitung) | Top-Level-Seite ohne einbettenden Rahmen: Vollbild funktioniert (außer auf dem iPhone), Speichern über localStorage pro Domain, keine externen Abhängigkeiten |
+| 2026-12-14 | Mehrspieler: Host-autoritativ, Handys senden nur Eingaben und interpolieren Zustandsbilder | Alle Geräte zeigen jederzeit denselben Spielstand; keine abweichenden Simulationen, kein Abgleich nötig |
+| 2026-12-14 | Vermittlung über PeerJS (Bibliothek als `peerjs.min.js` im Repo, öffentlicher PeerJS-Server; eigener Server per `?peer=host:port`) | Kein eigener Server nötig, funktioniert mit GitHub Pages. Nach dem Verbindungsaufbau laufen die Daten direkt im WLAN (WebRTC) |
+| 2026-12-14 | Zwei Datenkanäle je Handy: zuverlässig (Lobby, Start, Ereignisse) und eigener Kanal ohne Wiederholung/Reihenfolge (Eingaben, Zustandsbilder) | Ein verlorenes Paket hält nichts auf (kein Stau); das nächste Bild ersetzt es sowieso. PeerJS selbst kann das nicht (sein „unreliable“ wiederholt trotzdem) |
 | 2026-12-10 | Testbar am Handy über ein claude.ai-Artifact: https://claude.ai/artifact/9EKjEW1z5QpnULU2NFeeoe | Das Repo ist privat, daher ist GitHub Pages nicht ohne Weiteres möglich. Das Artifact ist für den Eigentümer eingeloggt abrufbar. |
 
 ## Architektur / Technik
@@ -317,6 +329,15 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
     - Gamepad: Stick/D-Pad lenken, R2/A/D-Pad-hoch Gas, L2/B/X/D-Pad-runter Bremse/rückwärts
   - `race.dmgOn` / `race.tireOn` = Einstellung UND Boxengasse vorhanden; der Rennablauf nutzt nur diese.
   - Ablauf: `startRace()` (Startaufstellung versetzt hinter der Startlinie), `raceLoop()`/`raceStep(dt)`, `raceUpdate()`, `finishRace()`, `endRace()`. Zeichnen in `renderRace()` mit `drawCar`, `drawHud`, `drawCountdown`, `drawWinner`.
+- **Netzwerk** (Abschnitt „Netzwerk“, Zustand im Objekt `NET`, Rolle `NET.role` = `host` | `client` | null im Startmenü):
+  - PeerJS-ID des Hosts = `obstacleracer-` + Code. Handys verbinden sich mit `serialization: 'raw'` (eigene JSON-Texte). Lange Nachrichten (z. B. die Strecke) werden in 15-kB-Stücke geteilt (`sendCtl`/`recvCtl`, Typ `chunk`).
+  - Zweiter Kanal: `peerConnection.createDataChannel('rt', {negotiated: true, id: 1000, ordered: false, maxRetransmits: 0})` auf beiden Seiten (`openRt`).
+  - Nachrichten ctl, Handy → Host: `join {cid, name}`, `name`, `color`. Host → Handy: `hello`, `lobby {st, players, pending, laps, bots, track}`, `race {track, obst, laps, dmgOn, tireOn, cars, me}`, `ev {l: [[typ, autoIndex, stärke]]}`, `end`, `kick`, `full`.
+  - rt: Handy → Host `['i', seq, gas, bremse, lenkung]` bei jeder Änderung sofort, sonst alle 50 ms; der Host nimmt nur neuere `seq` und wertet Eingaben älter als 600 ms als losgelassen. Host → Handy Zustandsbild `['s', seq, hostZeit, uhr, phase, endT, firstT, je Auto 15 Werte]` mit bis zu 60/s (`snapStr`, `netHostTick` im `raceLoop`).
+  - `cid` (Handy-Kennung) liegt in sessionStorage: Neuladen behält das Auto, ein zweiter Tab ist ein neuer Spieler. Handy-Spieler stehen mit `ctrl: 'net:<cid>'`, `net: true` in `state.race.players` und werden nicht gespeichert.
+  - Handy: `buildRace()` (gemeinsam mit dem Host, aus `startRace` herausgelöst) baut denselben Rennzustand aus den Host-Daten. `clientInterp()` rendert etwa 1,7 Bildabstände (≈ 35 ms) hinter dem Host und interpoliert zwischen zwei Zustandsbildern. Der Uhrenversatz ist die kleinste gemessene Laufzeit der letzten 120 Bilder. Ohne neues Bild wird bis 100 ms weitergerechnet. Partikel (`carPuff`) und Effekte (`fxStep`, `raceEvent`) laufen lokal.
+  - Kamera `clientCam()`: Sichtbreite = Autolänge × (8,5 + 11 × Tempoanteil), Vorausblick 0,3 s, geglättet. Das Streckenbild liegt in einer hochaufgelösten Ebene (`worldLayer`, Pixelbudget 12 Mio., bei ≤ 4 GB Gerätespeicher 6 Mio.). Davon wird je Bild nur der sichtbare Ausschnitt gezeichnet.
+  - Testen ohne Internet: `npx peerjs --port 9000 --host 127.0.0.1` und die Seite mit `?peer=127.0.0.1:9000` öffnen. In Playwright Chromium mit `--disable-features=WebRtcHideLocalIpsWithMdns` starten.
 - **Debug/Test:** `window.ObstacleRacer` stellt `state`, `generateTrack`, `attempt`, `params`, `prepare`, `syncPiece`, `countCurves`, `draw`, `save`, `FAIL` (Zähler der Ablehnungsgründe), `pieceGeom`, `passEnds`, `snapPiece`, `reverseRace` und `findJoins` bereit. Für das Rennen kommen `race`, `startRace`, `endRace`, `raceStep(dt)` (Simulation ohne Echtzeit) und `renderRace` dazu.
 
 ## Aktueller Stand
@@ -377,6 +398,11 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
     - Das Platzieren eines Teils funktioniert, die rote Anzeige erscheint live beim Ziehen an den Rand.
     - Der Maßstab-Regler greift.
 - **Bekannte Einschränkungen:**
+- Version 6: **Mehrspieler per WebRTC** (Anforderung 24). Getestet mit Playwright, lokalem PeerServer, Host 1280×720 und emulierten Handys (Pixel 7, iPhone 13, quer 860×400):
+  - Beitreten per Code, Spieler erscheint in der Lobby, Rennstart erreicht das Handy, Gas und Lenken per Touch steuern das Auto auf dem Host.
+  - Zustandsbilder im Abstand von 16,7 ms; die Handy-Position weicht nur wenige Pixel (≈ 35 ms Puffer) vom Host ab.
+  - Kicken, Umbenennen, Beitritt während des Rennens („pending“ beim Host, Zuschauen am Handy, danach in der Liste), Verbindungsabbruch mit automatischem Wiederverbinden (Auto bleibt), Neuladen des Hosts (Handy kommt von selbst zurück), Ergebnisbild am Handy.
+  - Ältere Tests (Rennen, Abkürzungssperre, Vollbild, Einpassen, Streckenbau) laufen weiter; sie müssen jetzt zuerst „Neues Spiel starten“ antippen.
   - Bei kleiner Runde mit Schwierigkeit „Schwer“ passen nur wenige Kurven auf die Fläche.
   - Ist der beste Versuch ein Fehlschlag, kann seine rote Linie selbst verschlungen aussehen. Sie zeigt nur, wo es zu eng ist.
 - Am Handy aufrufbar unter https://claude.ai/artifact/9EKjEW1z5QpnULU2NFeeoe. Nach Änderungen an `index.html` muss das Artifact neu veröffentlicht werden (Slug `42a551e6-7b12-4ec1-9488-0230a6b8444d`).
@@ -384,7 +410,10 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
 ## Offene Punkte / Nächste Schritte
 - [ ] Test am echten Handy und mit dem Beamer, Feedback zu Bedienung und Optik einholen
 - [ ] Rennen am Beamer mit echten Spielern und Gamepads testen, Fahrgefühl (Tempo, Haftung, Schaden) feinjustieren
-- [ ] Optional: Touch-Steuerung für das Handy
+- [ ] Mehrspieler mit echten Handys im WLAN testen (Android/Chrome, iPhone/Safari): Verbindungsaufbau, Verzögerung, Vibration (iPhone kann nicht vibrieren), Bildrate am Handy
+- [ ] Vermittlung braucht Internet (öffentlicher PeerJS-Server). Ohne Internet: eigenen PeerServer im LAN betreiben und `?peer=IP:9000` nutzen (bei https-Seiten braucht er dann TLS)
+- [ ] Optional: Vorhersage des eigenen Autos am Handy (Eingabe sofort zeigen, dann an den Host angleichen), falls ~50 ms Verzögerung im WLAN stören
+- [ ] Optional: QR-Code mit Beitritts-Link (`?join=CODE`) am Host anzeigen
 - [ ] Klären, ob die claude.ai-Artifact-Ansicht Vollbild freigibt (sonst Hosting außerhalb, z. B. GitHub Pages, für echtes Vollbild)
 - [ ] Sound am echten Beamer/Lautsprecher abhören und Pegel (Musik/Motoren/Ereignisse) feinjustieren
 - [ ] Optional: Undo/Redo für Objektänderungen
