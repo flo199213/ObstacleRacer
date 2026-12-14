@@ -1106,8 +1106,8 @@ function buildField() {
     for (const [x, y] of p) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
     return { p, x0, y0, x1, y1 };
   });
-  const cb = cornerWorld(true);   // Code/QR-Code/„Rennen“-Knopf: die Strecke lässt diese Ecke aus
-  if (cb) polys.push({ p: [[cb.x0, cb.y0], [cb.x1, cb.y0], [cb.x1, cb.y1], [cb.x0, cb.y1]], ...cb });
+  for (const k of ['qr', 'btn']) { const cb = uiWorld(k, true);   // Code/QR-Code und „Rennen“-Knopf: die Strecke lässt sie aus
+    if (cb) polys.push({ p: [[cb.x0, cb.y0], [cb.x1, cb.y0], [cb.x1, cb.y1], [cb.x0, cb.y1]], ...cb }); }
   for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
     const x = i * cs, y = j * cs; let d = Math.min(x, y, W - x, H - y) + BORD;
     for (const q of polys) {
@@ -2309,8 +2309,8 @@ function buildMask(t) {
 const surfAt = (x, y) => { const M = race.mask; if (x < 0 || y < 0 || x >= M.w || y >= M.h) return 0; return M.surf[(y | 0) * M.w + (x | 0)]; };
 // freie Stelle für die Anzeige (mit Beenden-Knopf): kein Hindernis, keine Strecke inkl. Rasen
 function reserveTL(occ, gw, gh, cs) {   // Block aus Code, QR-Code und „Rennen“-Knopf freihalten
-  const r = cornerWorld(); if (!r) return;
-  for (let y = Math.max(0, Math.floor(r.y0 / cs)); y < Math.min(gh, Math.ceil(r.y1 / cs)); y++) for (let x = Math.max(0, Math.floor(r.x0 / cs)); x < Math.min(gw, Math.ceil(r.x1 / cs)); x++) occ[y * gw + x] = 1;
+  for (const k of ['qr', 'btn']) { const r = uiWorld(k); if (!r) continue;
+  for (let y = Math.max(0, Math.floor(r.y0 / cs)); y < Math.min(gh, Math.ceil(r.y1 / cs)); y++) for (let x = Math.max(0, Math.floor(r.x0 / cs)); x < Math.min(gw, Math.ceil(r.x1 / cs)); x++) occ[y * gw + x] = 1; }
 }
 function occGrid() {
   const M = race.mask, cs = 6, gw = Math.ceil(M.w / cs), gh = Math.ceil(M.h / cs), occ = new Uint8Array(gw * gh);
@@ -3092,49 +3092,75 @@ function showCode() {
   }
 }
 const codeQR = document.getElementById('codeQR'), qrBig = document.getElementById('qrBig');
-// --- Ecke für Code, QR-Code und „Rennen“-Knopf: weicht Objekten, Teilen, Handzeichnung und Strecke aus ---
-const CORNERS = ['tl', 'tr', 'bl', 'br'];
-let cornerAt = 'tl', raceBtnSz = null;
-function cornerRect(c) {   // Bildschirm-Rechteck des Blocks in Ecke c (inkl. Abstand)
-  const q = NET.qrW || 0, colW = Math.max(q, codeTag.offsetWidth || 96), colH = 17 + q;
+// --- Code+QR-Code und „Rennen“-Knopf: jeder weicht für sich Objekten (ganze Fläche), Teilen, Handzeichnung und Strecke aus ---
+// Beide sitzen am Bildschirmrand; ist ihr Platz belegt, rücken sie zur nächsten freien Stelle am Rand.
+const UI_ED = 4, UI_GAP = 8;
+const UIP = { qr: null, btn: null };
+let raceBtnSz = null;
+function uiSize(k) {
+  if (k === 'qr') { const q = NET.qrW || 0; return [Math.max(q, codeTag.offsetWidth || 96), 17 + q]; }
   if (!raceBtn.classList.contains('hidden') && !race && raceBtn.offsetWidth) raceBtnSz = [raceBtn.offsetWidth + 4, raceBtn.offsetHeight + 4];
-  const [bw, bh] = raceBtnSz || [150, 52], w = colW + 10 + bw, h = Math.max(colH, bh + 7), ed = 4;
-  const fs = fsBtn.offsetWidth ? fsBtn.offsetWidth + 18 : 62;
-  const x = c[1] === 'l' ? ed : SW - w - ed - (c === 'tr' ? fs : 0), y = c[0] === 't' ? ed : SH - h - ed - (c === 'bl' ? 16 : 0);
-  return { x, y, w, h, colW, colH, bw, bh };
+  return raceBtnSz || [150, 52];
 }
-function cornerWorld(gen) {   // Block in Weltkoordinaten (ragt über den Rand hinaus, damit dort kein Spalt bleibt)
-  if (NET.role !== 'host' || !NET.code) return null;
-  const r = cornerRect(cornerAt), pad = gen ? 6 : 2, out = 40;
+function uiRect(k) { const p = UIP[k]; if (!p) return null; const [w, h] = uiSize(k); return { x: p.x, y: p.y, w, h }; }
+function uiWorld(k, gen) {   // Rechteck in Weltkoordinaten; am Rand anliegende Seiten ragen hinaus, damit dort kein Spalt bleibt
+  const r = uiRect(k); if (!r || NET.role !== 'host' || !NET.code) return null;
+  const pad = gen ? 6 : 2, out = 40;
   let x0 = r.x - pad, y0 = r.y - pad, x1 = r.x + r.w + pad, y1 = r.y + r.h + pad;
-  if (cornerAt[1] === 'l') x0 = -out; else x1 = SW + out;
-  if (cornerAt[0] === 't') y0 = -out; else y1 = SH + out;
+  if (r.x <= UI_ED + 1) x0 = -out; if (r.y <= UI_ED + 1) y0 = -out; if (r.x + r.w >= SW - UI_ED - 1) x1 = SW + out; if (r.y + r.h >= SH - UI_ED - 1) y1 = SH + out;
   return { x0: (x0 - VX) / VS, y0: (y0 - VY) / VS, x1: (x1 - VX) / VS, y1: (y1 - VY) / VS };
 }
-function cornerCost(c) {   // wie viel Inhalt liegt unter dem Block in Ecke c
-  const r = cornerRect(c), m = 6, a = { x0: (r.x - m - VX) / VS, y0: (r.y - m - VY) / VS, x1: (r.x + r.w + m - VX) / VS, y1: (r.y + r.h + m - VY) / VS };
-  const inR = (x, y, e = 0) => x > a.x0 - e && x < a.x1 + e && y > a.y0 - e && y < a.y1 + e;
-  let n = 0;
-  for (const o of state.objects) { const p = worldPoly(o); let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    for (const [x, y] of p) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
-    if (x0 < a.x1 && x1 > a.x0 && y0 < a.y1 && y1 > a.y0) n += 10; }
-  const t = state.track; if (t) for (const [x, y] of t.pts) if (inR(x, y)) n++;   // nur die Mittellinie: der Generator hält ohnehin Abstand
-  for (const st of state.guide || []) for (const [x, y] of st) if (inR(x, y)) n++;
-  if (state.drawFree) for (const [x, y] of state.drawFree.pts || []) if (inR(x, y)) n++;
-  return n;
+function uiOcc() {   // Belegung des Bildschirms in 6-px-Zellen (Summenfeld für schnelle Rechteckabfragen)
+  const c = 6, gw = Math.ceil(SW / c), gh = Math.ceil(SH / c), occ = new Uint8Array(gw * gh), M = 8;
+  const mark = (x, y, r) => { const s = toScreen({ x, y }), rr = r * VS + M;
+    for (let j = Math.max(0, Math.floor((s.y - rr) / c)); j <= Math.min(gh - 1, Math.floor((s.y + rr) / c)); j++)
+      for (let i = Math.max(0, Math.floor((s.x - rr) / c)); i <= Math.min(gw - 1, Math.floor((s.x + rr) / c)); i++)
+        if (Math.hypot((i + 0.5) * c - s.x, (j + 0.5) * c - s.y) <= rr + c * 0.7) occ[j * gw + i] = 1; };
+  for (const o of state.objects) {   // ganze Fläche des Objekts plus Abstand
+    const p = worldPoly(o); let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const [x, y] of p) { const s = toScreen({ x, y }); x0 = Math.min(x0, s.x); y0 = Math.min(y0, s.y); x1 = Math.max(x1, s.x); y1 = Math.max(y1, s.y); }
+    for (let j = Math.max(0, Math.floor((y0 - M) / c)); j <= Math.min(gh - 1, Math.floor((y1 + M) / c)); j++)
+      for (let i = Math.max(0, Math.floor((x0 - M) / c)); i <= Math.min(gw - 1, Math.floor((x1 + M) / c)); i++) {
+        const wx = ((i + 0.5) * c - VX) / VS, wy = ((j + 0.5) * c - VY) / VS;
+        if (inPoly(p, wx, wy) || edgeDist(p, wx, wy) * VS < M + c * 0.7) occ[j * gw + i] = 1; }
+  }
+  const t = state.track; if (t) { const e = (t.hw0 || 0) + (t.kerbW || 0); for (const [x, y] of t.pts) mark(x, y, e * 0.6); }   // Fahrbahn (der Generator hält ohnehin Abstand)
+  for (const st of state.guide || []) for (const [x, y] of st) mark(x, y, 2);
+  if (state.drawFree) for (const [x, y] of state.drawFree.pts || []) mark(x, y, 2);
+  const fs = fsBtn.getBoundingClientRect(); if (fs.width) for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {   // Vollbild-Knopf
+    const x = i * c, y = j * c; if (x + c > fs.left - 6 && x < fs.right + 10 && y + c > fs.top - 6 && y < fs.bottom + 10) occ[j * gw + i] = 1; }
+  const S = new Int32Array((gw + 1) * (gh + 1));
+  for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) S[(y + 1) * (gw + 1) + x + 1] = occ[y * gw + x] + S[y * (gw + 1) + x + 1] + S[(y + 1) * (gw + 1) + x] - S[y * (gw + 1) + x];
+  return { c, gw, gh, S };
+}
+function uiCost(G, x, y, w, h, other) {
+  if (x < UI_ED - 0.5 || y < UI_ED - 0.5 || x + w > SW - UI_ED + 0.5 || y + h > SH - UI_ED + 0.5) return 1e9;
+  if (other && x < other.x + other.w + UI_GAP && other.x < x + w + UI_GAP && y < other.y + other.h + UI_GAP && other.y < y + h + UI_GAP) return 1e8;
+  const { c, gw, gh, S } = G, x0 = Math.max(0, Math.floor(x / c)), y0 = Math.max(0, Math.floor(y / c)), x1 = Math.min(gw, Math.ceil((x + w) / c)), y1 = Math.min(gh, Math.ceil((y + h) / c));
+  return S[y1 * (gw + 1) + x1] - S[y0 * (gw + 1) + x1] - S[y1 * (gw + 1) + x0] + S[y0 * (gw + 1) + x0];
+}
+function uiFind(G, k, other) {   // aktueller Platz, wenn frei; sonst die nächste freie Stelle am Rand
+  const [w, h] = uiSize(k), cur = UIP[k];
+  if (cur && uiCost(G, cur.x, cur.y, w, h, other) === 0) return cur;
+  const cand = [], st = 6, xs = [UI_ED, SW - w - UI_ED], ys = [UI_ED, SH - h - UI_ED];
+  for (let x = UI_ED; x <= SW - w - UI_ED; x += st) for (const y of ys) cand.push([x, y]);
+  for (let y = UI_ED; y <= SH - h - UI_ED; y += st) for (const x of xs) cand.push([x, y]);
+  const ref = cur || { x: UI_ED, y: UI_ED }; let best = null, bc = Infinity, bd = Infinity;
+  for (const [x, y] of cand) { const k2 = uiCost(G, x, y, w, h, other), d = Math.hypot(x - ref.x, y - ref.y);
+    if (k2 < bc || (k2 === bc && d < bd)) { bc = k2; bd = d; best = { x, y }; } }
+  return best || ref;
 }
 function placeCorner(styleOnly) {
   if (NET.role !== 'host' || !NET.code) return;
-  if (!styleOnly && !race && !raceBuilding && !generating && cornerCost(cornerAt) > 0) {
-    let best = cornerAt, bc = cornerCost(cornerAt);
-    for (const c of CORNERS) { const k = cornerCost(c); if (k < bc) { bc = k; best = c; } }
-    if (best !== cornerAt) { cornerAt = best; state.failTrack = null; }
+  if (!UIP.qr) { UIP.qr = { x: UI_ED, y: UI_ED }; UIP.btn = { x: UI_ED + uiSize('qr')[0] + 10, y: UI_ED + 3 }; }
+  if (!styleOnly && !race && !raceBuilding && !generating) {
+    const G = uiOcc(), q = uiFind(G, 'qr', null); UIP.qr = q;
+    const b = uiFind(G, 'btn', uiRect('qr')); UIP.btn = b;
   }
-  const r = cornerRect(cornerAt), L = cornerAt[1] === 'l', T = cornerAt[0] === 't';
-  const cx = L ? r.x : r.x + r.w - r.colW, cy = T ? r.y : r.y + r.h - r.colH;
-  codeTag.style.left = cx + 'px'; codeTag.style.top = cy + 'px';
-  codeQR.style.left = cx + 'px'; codeQR.style.top = cy + 17 + 'px';
-  if (!race) { raceBtn.style.left = (L ? r.x + r.colW + 10 : r.x) + 'px'; raceBtn.style.top = (T ? r.y + 3 : r.y + r.h - r.bh - 3 + 4) + 'px'; }
+  const q = UIP.qr;
+  codeTag.style.left = q.x + 'px'; codeTag.style.top = q.y + 'px';
+  codeQR.style.left = q.x + 'px'; codeQR.style.top = q.y + 17 + 'px';
+  if (!race) { raceBtn.style.left = UIP.btn.x + 'px'; raceBtn.style.top = UIP.btn.y + 'px'; }
 }
 function joinUrl() {
   const u = new URL(location.href), pe = new URLSearchParams(location.search).get('peer');
