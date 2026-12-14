@@ -137,7 +137,6 @@ body.proj .racebtn.fsbtn:hover,body.proj .racebtn.fsbtn:focus-visible{opacity:1}
 .codetag{position:fixed;left:4px;top:3px;z-index:12;font:600 12px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:1px;color:#fff;background:#000;padding:1px 4px;border-radius:3px;pointer-events:none;white-space:nowrap}
 .codetag i{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:5px;vertical-align:1px;background:#888}
 .codetag i.on{background:#51cf66}.codetag i.err{background:#e8312f}.codetag span{color:#aaa;letter-spacing:0}
-body.host #raceBtn{top:26px}
 .nethint b{color:#ffd23f;letter-spacing:1px}
 .prow.off{opacity:.45}
 .ibtn.fixed{cursor:default;border-style:dashed}
@@ -188,6 +187,15 @@ body.port .cpad .cside{bottom:0;height:var(--ch);width:50%}
 @keyframes blink{50%{opacity:.45}}
 .spin{width:38px;height:38px;border:5px solid #333;border-top-color:#ffd23f;border-radius:50%;animation:spin .8s linear infinite;margin:10px auto 4px}
 @keyframes spin{to{transform:rotate(360deg)}}
+.codeqr{position:fixed;left:4px;top:22px;z-index:12;cursor:zoom-in;image-rendering:pixelated;border-radius:2px}
+body.host #raceBtn{left:calc(max(100px, var(--qrw, 0px) + 10px) + 4px);top:10px}
+.qrbig{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;cursor:zoom-out}
+.qrbig canvas{image-rendering:pixelated;border-radius:6px}.qrbig p{color:#fff;font-size:18px;text-align:center;margin:0 16px}
+.scanbtn{width:100%}
+.scan{position:fixed;inset:0;z-index:45;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+.scan video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.scan .sframe{position:relative;width:min(70vw,70vh);aspect-ratio:1;border:4px solid #ffd23f;border-radius:18px;box-shadow:0 0 0 100vmax rgba(0,0,0,.45)}
+.scan p,.scan button{position:relative}.scan p{color:#fff;font-weight:700;margin:0;text-shadow:0 1px 3px #000}
 </style>
 </head>
 <body>
@@ -202,6 +210,7 @@ body.port .cpad .cside{bottom:0;height:var(--ch);width:50%}
     </div>
     <form id="hForm" class="hform hidden" autocomplete="off">
       <label>Code vom Spielbild (oben links)<input id="hCode" maxlength="6" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="ABCDEF" enterkeyhint="next"></label>
+      <button type="button" id="hScan" class="hb2 scanbtn">📷 QR-Code scannen</button>
       <label>Dein Name<input id="hName" maxlength="14" placeholder="z. B. Flo" enterkeyhint="go"></label>
       <div id="hErr" class="herr" role="alert"></div>
       <div class="row"><button type="button" id="hBack" class="hb2">Zurück</button><button type="submit" class="hb2 primary">Beitreten</button></div>
@@ -209,6 +218,9 @@ body.port .cpad .cside{bottom:0;height:var(--ch);width:50%}
   </div>
 </div>
 <div id="codeTag" class="codetag hidden"></div>
+<canvas id="codeQR" class="codeqr hidden" title="Mit dem Handy scannen zum Beitreten – antippen vergrößert"></canvas>
+<div id="qrBig" class="qrbig hidden"><canvas></canvas><p></p></div>
+<div id="scan" class="scan hidden"><video playsinline muted></video><div class="sframe"></div><p>QR-Code vom Spielbild in den Rahmen halten</p><button type="button" class="hb2">Abbrechen</button></div>
 <div id="pendBar" class="pendbar hidden"></div>
 <div id="cpad" class="cpad hidden">
   <div class="cside cl"><button data-k="l" aria-label="Links"><svg viewBox="0 0 24 24"><path d="M16 4L6 12l10 8z"/></svg></button><button data-k="r" aria-label="Rechts"><svg viewBox="0 0 24 24"><path d="M8 4l10 8-10 8z"/></svg></button></div>
@@ -236,6 +248,7 @@ body.port .cpad .cside{bottom:0;height:var(--ch);width:50%}
   <button id="fbDone" class="ok">Fertig</button>
 </div>
 <script src="peerjs.min.js"></script>
+<script src="qrcode.min.js"></script>
 <script>
 {
 'use strict';
@@ -2271,11 +2284,16 @@ function buildMask(t) {
 }
 const surfAt = (x, y) => { const M = race.mask; if (x < 0 || y < 0 || x >= M.w || y >= M.h) return 0; return M.surf[(y | 0) * M.w + (x | 0)]; };
 // freie Stelle für die Anzeige (mit Beenden-Knopf): kein Hindernis, keine Strecke inkl. Rasen
+function reserveTL(occ, gw, gh, cs) {
+  if (!NET.code) return;
+  const w = Math.max(100, (NET.qrW || 0) + 10), h = 24 + (NET.qrW || 0) + 6;
+  for (let y = 0; y < Math.ceil((h - VY) / VS / cs); y++) for (let x = 0; x < Math.ceil((w - VX) / VS / cs); x++) if (y < gh && x < gw && y >= 0 && x >= 0) occ[y * gw + x] = 1;
+}
 function occGrid() {
   const M = race.mask, cs = 6, gw = Math.ceil(M.w / cs), gh = Math.ceil(M.h / cs), occ = new Uint8Array(gw * gh);
   for (let y = 0; y < M.h; y++) for (let x = 0; x < M.w; x++) { const i = y * M.w + x; if (M.surf[i] || M.obst[i]) occ[Math.floor(y / cs) * gw + Math.floor(x / cs)] = 1; }
   for (let y = 0; y < Math.ceil((62 - VY) / VS / cs); y++) for (let x = Math.floor((SW - 62 - VX) / VS / cs); x < gw; x++) if (y < gh && x >= 0) occ[y * gw + x] = 1;   // Vollbild-Knopf
-  if (NET.code) for (let y = 0; y < Math.ceil((24 - VY) / VS / cs); y++) for (let x = 0; x < Math.ceil((100 - VX) / VS / cs); x++) if (y < gh && x < gw && y >= 0 && x >= 0) occ[y * gw + x] = 1;   // Code oben links
+  reserveTL(occ, gw, gh, cs);   // Code und QR-Code oben links
   // alles Sichtbare des Streckenbildes (Garagen, Schilder, Brücke …) zählt ebenfalls als belegt
   for (const L of [race.bg, race.br]) {
     const d = L.getContext('2d').getImageData(0, 0, L.width, L.height).data, k = L.width / Math.max(1, W);
@@ -2761,7 +2779,7 @@ function winnerBox() {
   const M = race.mask, cs = 6, gw = Math.ceil(M.w / cs), gh = Math.ceil(M.h / cs), S = new Int32Array((gw + 1) * (gh + 1)), occ = new Uint8Array(gw * gh);
   for (let y = 0; y < M.h; y++) for (let x = 0; x < M.w; x++) if (M.obst[y * M.w + x]) occ[Math.floor(y / cs) * gw + Math.floor(x / cs)] = 1;
   for (let y = 0; y < Math.ceil((62 - VY) / VS / cs); y++) for (let x = Math.floor((SW - 62 - VX) / VS / cs); x < gw; x++) if (y < gh && x >= 0) occ[y * gw + x] = 1;   // Vollbild-Knopf
-  if (NET.code) for (let y = 0; y < Math.ceil((24 - VY) / VS / cs); y++) for (let x = 0; x < Math.ceil((100 - VX) / VS / cs); x++) if (y < gh && x < gw && y >= 0 && x >= 0) occ[y * gw + x] = 1;   // Code oben links
+  reserveTL(occ, gw, gh, cs);   // Code und QR-Code oben links
   for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) S[(y + 1) * (gw + 1) + x + 1] = occ[y * gw + x] + S[y * (gw + 1) + x + 1] + S[(y + 1) * (gw + 1) + x] - S[y * (gw + 1) + x];
   const sum = (x0, y0, x1, y1) => S[y1 * (gw + 1) + x1] - S[y0 * (gw + 1) + x1] - S[y1 * (gw + 1) + x0] + S[y0 * (gw + 1) + x0];
   const fit = q => { const w = q * 1.15, h = q * 1.05 + 74, ed = 6; if (w + 2 * ed > W || h + 2 * ed > H) return null; let best = null;
@@ -3043,7 +3061,30 @@ function showCode() {
   const n = NET.clients.size;
   codeTag.innerHTML = `<i class="${NET.status}"></i>${NET.code}${n ? ` <span>· ${n} 📱</span>` : ''}`;
   codeTag.title = NET.status === 'on' ? 'Mit diesem Code treten Handys bei' : NET.status === 'err' ? 'Keine Verbindung zum Vermittlungsserver – neuer Versuch läuft' : 'Verbinde …';
+  if (NET.qrFor !== NET.code && window.qrcode) {   // kleiner QR-Code mit Beitrittslink (enthält zusätzlich nur den Code)
+    NET.qrFor = NET.code; NET.qrW = drawQR(codeQR, joinUrl(), 2);
+    document.body.style.setProperty('--qrw', NET.qrW + 'px'); codeQR.classList.remove('hidden');
+    if (race && !race.client) { race.occ = null; race.hud = hudLayout(race.cars.length); placeRaceBtn(); }
+  }
 }
+const codeQR = document.getElementById('codeQR'), qrBig = document.getElementById('qrBig');
+function joinUrl() {
+  const u = new URL(location.href), pe = new URLSearchParams(location.search).get('peer');
+  u.search = ''; u.hash = ''; u.searchParams.set('join', NET.code); if (pe) u.searchParams.set('peer', pe);   // eigener Vermittlungsserver muss mit
+  return u.toString();
+}
+// QR-Code zeichnen (schwarz auf weiß mit Ruhezone); liefert die Breite in CSS-Pixeln
+function drawQR(c, text, mod) {
+  const q = qrcode(0, 'L'); q.addData(text); q.make();
+  const n = q.getModuleCount(), qz = 2, w = (n + 2 * qz) * mod, d = Math.max(1, Math.round(window.devicePixelRatio || 1));
+  c.width = w * d; c.height = w * d; c.style.width = c.style.height = w + 'px';
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000';
+  for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) g.fillRect((k + qz) * mod * d, (r + qz) * mod * d, mod * d, mod * d);
+  return w;
+}
+codeQR.addEventListener('click', e => { e.stopPropagation(); const m = Math.max(4, Math.floor(Math.min(SW, SH) * 0.7 / 45));
+  drawQR(qrBig.querySelector('canvas'), joinUrl(), m); qrBig.querySelector('p').textContent = 'Code ' + NET.code + ' – mit der Handy-Kamera scannen. Antippen schließt.'; qrBig.classList.remove('hidden'); });
+qrBig.addEventListener('click', () => qrBig.classList.add('hidden'));
 function showPending() {
   const on = NET.role === 'host' && race && !race.client && NET.pending.length;
   pendBar.classList.toggle('hidden', !on);
@@ -3088,6 +3129,7 @@ function clientConnect() {
     NET.everOpen = true; NET.dc = openRt(conn, clientRt);
     sendCtl(conn, { t: 'join', cid: NET.cid, name: NET.name, v: 1 });
     const pc = conn.peerConnection; if (pc) pc.addEventListener('iceconnectionstatechange', () => { if (conn === NET.conn && ['failed', 'closed'].includes(pc.iceConnectionState)) clientLost(); });
+    if (pc) setTimeout(async () => { NET.path = await netPath(pc); if (!race && NET.lobby) clientScreen('lobby'); }, 1200);
   });
   conn.on('data', d => recvCtl(NET, d, clientMsg));
   conn.on('close', () => { if (conn === NET.conn) clientLost(); });
@@ -3340,11 +3382,66 @@ function clientScreen(kind, text) {
       cpanel.querySelector('.sw').style.background = me ? me.color : '#555';
       cpanel.querySelector('.plist').innerHTML = L.players.map(p => `<li class="${p.me ? 'me' : ''}${p.off ? ' off' : ''}"><i style="background:${p.color}"></i>${esc(p.name)}${p.me ? ' <small>(du)</small>' : ''}${p.phone ? ' 📱' : ''}${p.off ? ' <small>getrennt</small>' : ''}</li>`).join('')
         + L.pending.map(n => `<li class="off"><i></i>${esc(n)} <small>wartet</small></li>`).join('');
-      cpanel.querySelector('.info').textContent = `${L.laps} ${L.laps === 1 ? 'Runde' : 'Runden'} · ${L.bots} ${L.bots === 1 ? 'Bot' : 'Bots'}`;
+      cpanel.querySelector('.info').textContent = `${L.laps} ${L.laps === 1 ? 'Runde' : 'Runden'} · ${L.bots} ${L.bots === 1 ? 'Bot' : 'Bots'}` + (NET.path ? ` · Verbindung ${NET.path}` : '');
       cpanel.querySelector('.wait').textContent = L.st === 'lobby' ? (L.track ? 'Warte auf den Start …' : 'Warte, bis die Strecke gebaut ist …') : 'Rennen läuft – du fährst im nächsten Rennen mit';
     }
   }
 }
+
+// Verbindungsweg anzeigen: direkt im WLAN, direkt übers Internet oder über einen Relay-Server (TURN)
+async function netPath(pc) {
+  try {
+    const st = await pc.getStats(); let pair = null;
+    st.forEach(r => { if (r.type === 'transport' && r.selectedCandidatePairId) pair = st.get(r.selectedCandidatePairId); });
+    if (!pair) st.forEach(r => { if (r.type === 'candidate-pair' && r.state === 'succeeded' && (r.nominated || r.selected)) pair = pair || r; });
+    if (!pair) return '';
+    const l = st.get(pair.localCandidateId), r = st.get(pair.remoteCandidateId), t = [l && l.candidateType, r && r.candidateType];
+    return t.includes('relay') ? 'über Relay-Server (Internet)' : t[0] === 'host' && t[1] === 'host' ? 'direkt im WLAN' : 'direkt über das Internet';
+  } catch (e) { return ''; }
+}
+// QR-Code scannen: eingebaute Erkennung (BarcodeDetector), sonst jsQR (wird erst bei Bedarf geladen)
+const SCAN = { stream: null, det: null, raf: 0, busy: false, on: false };
+const loadScript = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.append(s); });
+function codeFromText(t) {   // Beitrittslink oder reiner Code → [Code, Vermittlungsserver aus dem Link oder null]
+  t = String(t || '').trim();
+  try { const q = new URL(t).searchParams, j = q.get('join'); if (j && /^[A-Za-z]{6}$/.test(j)) return [j.toUpperCase(), q.get('peer') || '']; } catch (e) {}
+  return /^[A-Za-z]{6}$/.test(t) ? [t.toUpperCase(), null] : null;
+}
+async function startScan(onCode, onErr) {
+  const box = document.getElementById('scan'), video = box.querySelector('video');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { onErr('Die Kamera ist hier nicht verfügbar (nur über eine https-Adresse). Bitte den Code eintippen.'); return; }
+  box.classList.remove('hidden'); SCAN.on = true;
+  try {
+    SCAN.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 } }, audio: false });
+    if (!SCAN.on) { stopScan(); return; }
+    video.srcObject = SCAN.stream; await video.play();
+  } catch (e) { stopScan(); onErr(e && e.name === 'NotAllowedError' ? 'Kamerazugriff wurde abgelehnt. Erlaube ihn in den Browser-Einstellungen oder tippe den Code ein.' : 'Die Kamera ließ sich nicht starten. Bitte den Code eintippen.'); return; }
+  SCAN.det = null;
+  try { if ('BarcodeDetector' in window && (await BarcodeDetector.getSupportedFormats()).includes('qr_code')) SCAN.det = new BarcodeDetector({ formats: ['qr_code'] }); } catch (e) {}
+  if (!SCAN.det && !window.jsQR) try { await loadScript('jsQR.min.js'); } catch (e) { stopScan(); onErr('Die QR-Erkennung konnte nicht geladen werden. Bitte den Code eintippen.'); return; }
+  const cnv = document.createElement('canvas'), g = cnv.getContext('2d', { willReadFrequently: true });
+  let last = 0;
+  const tick = async now => {
+    if (!SCAN.on) return; SCAN.raf = requestAnimationFrame(tick);
+    if (SCAN.busy || now - last < 120 || video.readyState < 2) return; last = now; SCAN.busy = true;
+    try {
+      let text = '';
+      if (SCAN.det) { const r = await SCAN.det.detect(video); text = r && r[0] ? r[0].rawValue : ''; }
+      else { const k = Math.min(1, 720 / Math.max(video.videoWidth, video.videoHeight)); cnv.width = Math.round(video.videoWidth * k); cnv.height = Math.round(video.videoHeight * k);
+        g.drawImage(video, 0, 0, cnv.width, cnv.height); const im = g.getImageData(0, 0, cnv.width, cnv.height), r = window.jsQR(im.data, cnv.width, cnv.height, { inversionAttempts: 'attemptBoth' }); text = r ? r.data : ''; }
+      const c = codeFromText(text);
+      if (c) { stopScan(); try { navigator.vibrate && navigator.vibrate(40); } catch (e) {} onCode(c[0], c[1]); }
+    } catch (e) { if (SCAN.det) SCAN.det = null; if (!window.jsQR) try { await loadScript('jsQR.min.js'); } catch (err) {} }
+    SCAN.busy = false;
+  };
+  SCAN.raf = requestAnimationFrame(tick);
+}
+function stopScan() {
+  SCAN.on = false; SCAN.busy = false; cancelAnimationFrame(SCAN.raf);
+  if (SCAN.stream) SCAN.stream.getTracks().forEach(t => t.stop()); SCAN.stream = null;
+  const box = document.getElementById('scan'); box.classList.add('hidden'); box.querySelector('video').srcObject = null;
+}
+document.querySelector('#scan button').addEventListener('click', stopScan);
 
 // --- Startmenü: Neues Spiel / Spiel beitreten ---
 function homeInit() {
@@ -3359,6 +3456,10 @@ function homeInit() {
   document.getElementById('hNew').onclick = () => { home.remove(); netHost(); updateStartBtn(); updateRaceBtn(); draw(); };
   document.getElementById('hJoin').onclick = () => showForm(true);
   document.getElementById('hBack').onclick = () => showForm(false);
+  document.getElementById('hScan').onclick = () => { err.textContent = ''; startScan((c, pe) => {
+    if (pe != null && pe !== (new URLSearchParams(location.search).get('peer') || '')) {   // Spiel nutzt einen anderen Vermittlungsserver: Link übernehmen
+      try { localStorage.setItem(JOIN_KEY, JSON.stringify({ code: c, name: name.value.trim() })); } catch (e) {}
+      const u = new URL(location.href); u.search = ''; u.searchParams.set('join', c); if (pe) u.searchParams.set('peer', pe); location.href = u.toString(); return; } code.value = c; err.textContent = ''; if (name.value) form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit', { cancelable: true })); else name.focus(); }, t => { err.textContent = t; }); };
   code.addEventListener('input', () => { const p = code.selectionStart; code.value = code.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 6); try { code.setSelectionRange(p, p); } catch (e) {} err.textContent = ''; if (code.value.length === 6 && !name.value) name.focus(); });
   for (const el of [code, name]) el.addEventListener('keydown', e => e.stopPropagation());
   form.addEventListener('submit', e => {

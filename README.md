@@ -98,6 +98,10 @@ von oben im Comic-Stil** generiert.
     - Vollwertiger Controller: Vibration bei eigenen Ereignissen (Stoß, Drift, Boost, Überholen, Runde, Ziel, Startampel), eigener Motorklang und eigene Ereignis-Sounds (Ton-Knopf am Handy), Bildschirm bleibt an (Wake Lock). Tastatur am Handy/Laptop geht auch (Pfeile/WASD/Leertaste).
     - **Immer auf dem aktuellen Stand:** Der Host ist die einzige Wahrheit; Handys zeigen nur seinen Zustand. Bricht die Verbindung ab, verbindet sich das Handy selbst neu (auch nach Neuladen des Hosts) und bekommt sein Auto zurück. Ein Handy, das 20 s weg ist, verschwindet aus der Lobby-Liste.
     - Höchstens 12 Fahrer (Farben), davon höchstens 6 lokale.
+    - **QR-Code:** Unter dem Code steht beim Host ein kleiner QR-Code (≈ 74 px, Fehlerkorrektur L). Er enthält nur den Beitrittslink `…/index.html?join=CODE` (und `&peer=…`, falls der Host einen eigenen Vermittlungsserver nutzt). Antippen vergrößert ihn; erneutes Antippen schließt. Die Rennanzeige, das Siegerbild und der „Rennen“-Knopf halten die Ecke frei.
+    - **Scannen am Handy:** Im Beitreten-Formular gibt es „📷 QR-Code scannen“: Kamera (Rückseite) im Vollbild mit gelbem Rahmen, erkannt wird ein Beitrittslink oder ein reiner 6-Buchstaben-Code. Erkennung mit der eingebauten `BarcodeDetector`-API (Android/Chrome); fehlt sie (z. B. iPhone), wird `jsQR.min.js` erst dann nachgeladen. Ist ein Name eingetragen, tritt das Handy sofort bei, sonst springt der Fokus ins Namensfeld. Nennt der Link einen anderen Vermittlungsserver, wird die Seite mit diesem Link neu geladen. Der Scan über die normale Handy-Kamera-App öffnet den Link ebenfalls direkt. Fehlermeldungen auf Deutsch: Kamera abgelehnt, keine Kamera, kein https.
+    - **Verbindungsweg** steht am Handy im Wartebildschirm: „direkt im WLAN“, „direkt über das Internet“ oder „über Relay-Server (Internet)“ (aus `getStats`, ausgewähltes ICE-Kandidatenpaar).
+    - **Nicht im selben WLAN:** PeerJS nutzt standardmäßig Google-STUN (`stun.l.google.com:19302`, direkte Verbindung durch die meisten Router) und als Rückfall die kostenlosen TURN-Relays von PeerJS (`eu-0`/`us-0.turn.peerjs.com:3478`). Das funktioniert ohne weitere Einstellungen, aber mit mehr Verzögerung; die Interpolation passt sich an.
 22. **Vollbild-Knopf** dauerhaft ganz oben rechts (`#fsBtn`), in allen Modi: Bearbeitung, Projektion und Rennen. Er schaltet hin und her, das Symbol zeigt den Zustand. In der Projektion ist er fast durchsichtig (28 %) und wird bei Hover/Fokus voll sichtbar. Rennanzeige und Siegerbild halten die Ecke frei.
     - Verweigert der Browser das Vollbild, erscheint eine Erklärung mit Grund und Ausweg statt stiller Untätigkeit:
       - **iPhone:** Apple erlaubt Vollbild nur für Videos, in allen iPhone-Browsern und auch in der Desktop-Ansicht.
@@ -140,6 +144,8 @@ von oben im Comic-Stil** generiert.
 | 2026-12-14 | Mehrspieler: Host-autoritativ, Handys senden nur Eingaben und interpolieren Zustandsbilder | Alle Geräte zeigen jederzeit denselben Spielstand; keine abweichenden Simulationen, kein Abgleich nötig |
 | 2026-12-14 | Vermittlung über PeerJS (Bibliothek als `peerjs.min.js` im Repo, öffentlicher PeerJS-Server; eigener Server per `?peer=host:port`) | Kein eigener Server nötig, funktioniert mit GitHub Pages. Nach dem Verbindungsaufbau laufen die Daten direkt im WLAN (WebRTC) |
 | 2026-12-14 | Zwei Datenkanäle je Handy: zuverlässig (Lobby, Start, Ereignisse) und eigener Kanal ohne Wiederholung/Reihenfolge (Eingaben, Zustandsbilder) | Ein verlorenes Paket hält nichts auf (kein Stau); das nächste Bild ersetzt es sowieso. PeerJS selbst kann das nicht (sein „unreliable“ wiederholt trotzdem) |
+| 2026-12-14 | QR-Code mit `qrcode-generator` 2.0.4 (MIT, `qrcode.min.js`, sofort geladen, 20 KB) und Scanner mit `BarcodeDetector` bzw. `jsQR` 1.4.0 (Apache-2.0, `jsQR.min.js`, 130 KB, nur bei Bedarf geladen) | Klein, ohne Abhängigkeiten, offline; das große jsQR braucht nur ein Handy ohne eingebaute Erkennung |
+| 2026-12-14 | Kein eigener TURN-Server: Rückfall über die Standard-STUN/TURN-Server von PeerJS | Kostenlos und schon eingebaut. Alternative bei Bedarf: Metered „Open Relay“ (kostenloses Kontingent, eigener API-Schlüssel nötig) über `config.iceServers` in `peerOpts()` |
 | 2026-12-10 | Testbar am Handy über ein claude.ai-Artifact: https://claude.ai/artifact/9EKjEW1z5QpnULU2NFeeoe | Das Repo ist privat, daher ist GitHub Pages nicht ohne Weiteres möglich. Das Artifact ist für den Eigentümer eingeloggt abrufbar. |
 
 ## Architektur / Technik
@@ -338,6 +344,7 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
   - Handy: `buildRace()` (gemeinsam mit dem Host, aus `startRace` herausgelöst) baut denselben Rennzustand aus den Host-Daten. `clientInterp()` rendert etwa 1,7 Bildabstände (≈ 35 ms) hinter dem Host und interpoliert zwischen zwei Zustandsbildern. Der Uhrenversatz ist die kleinste gemessene Laufzeit der letzten 120 Bilder. Ohne neues Bild wird bis 100 ms weitergerechnet. Partikel (`carPuff`) und Effekte (`fxStep`, `raceEvent`) laufen lokal.
   - Kamera `clientCam()`: Sichtbreite = Autolänge × (8,5 + 11 × Tempoanteil), Vorausblick 0,3 s, geglättet. Das Streckenbild liegt in einer hochaufgelösten Ebene (`worldLayer`, Pixelbudget 12 Mio., bei ≤ 4 GB Gerätespeicher 6 Mio.). Davon wird je Bild nur der sichtbare Ausschnitt gezeichnet.
   - Testen ohne Internet: `npx peerjs --port 9000 --host 127.0.0.1` und die Seite mit `?peer=127.0.0.1:9000` öffnen. In Playwright Chromium mit `--disable-features=WebRtcHideLocalIpsWithMdns` starten.
+  - QR und Scan: `joinUrl()` baut den Link, `drawQR(canvas, text, modulPx)` zeichnet (2 px je Modul, 2 Module Ruhezone, DPR-scharf) in `#codeQR` bzw. `#qrBig`; `NET.qrW` = Breite, davon hängen `reserveTL()` (freie Ecke für Rennanzeige/Siegerbild) und die CSS-Variable `--qrw` (Lage des „Rennen“-Knopfs) ab. `startScan(onCode, onErr)`/`stopScan()` mit Overlay `#scan`, `codeFromText()` liefert `[Code, peer|null]`. `netPath(pc)` ermittelt den Verbindungsweg (`NET.path`).
 - **Debug/Test:** `window.ObstacleRacer` stellt `state`, `generateTrack`, `attempt`, `params`, `prepare`, `syncPiece`, `countCurves`, `draw`, `save`, `FAIL` (Zähler der Ablehnungsgründe), `pieceGeom`, `passEnds`, `snapPiece`, `reverseRace` und `findJoins` bereit. Für das Rennen kommen `race`, `startRace`, `endRace`, `raceStep(dt)` (Simulation ohne Echtzeit) und `renderRace` dazu.
 
 ## Aktueller Stand
@@ -402,6 +409,7 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
   - Beitreten per Code, Spieler erscheint in der Lobby, Rennstart erreicht das Handy, Gas und Lenken per Touch steuern das Auto auf dem Host.
   - Zustandsbilder im Abstand von 16,7 ms; die Handy-Position weicht nur wenige Pixel (≈ 35 ms Puffer) vom Host ab.
   - Kicken, Umbenennen, Beitritt während des Rennens („pending“ beim Host, Zuschauen am Handy, danach in der Liste), Verbindungsabbruch mit automatischem Wiederverbinden (Auto bleibt), Neuladen des Hosts (Handy kommt von selbst zurück), Ergebnisbild am Handy.
+  - Version 6.1: QR-Code am Host (mit jsQR aus dem Bild dekodiert = Beitrittslink), vergrößerte Ansicht, Scan am Handy mit simulierter Kamera (QR erkannt, Peer-Server aus dem Link übernommen, Beitritt klappt), abgelehnte Kamera zeigt Meldung, Verbindungsweg „direkt im WLAN“ angezeigt.
   - Ältere Tests (Rennen, Abkürzungssperre, Vollbild, Einpassen, Streckenbau) laufen weiter; sie müssen jetzt zuerst „Neues Spiel starten“ antippen.
   - Bei kleiner Runde mit Schwierigkeit „Schwer“ passen nur wenige Kurven auf die Fläche.
   - Ist der beste Versuch ein Fehlschlag, kann seine rote Linie selbst verschlungen aussehen. Sie zeigt nur, wo es zu eng ist.
@@ -413,7 +421,8 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
 - [ ] Mehrspieler mit echten Handys im WLAN testen (Android/Chrome, iPhone/Safari): Verbindungsaufbau, Verzögerung, Vibration (iPhone kann nicht vibrieren), Bildrate am Handy
 - [ ] Vermittlung braucht Internet (öffentlicher PeerJS-Server). Ohne Internet: eigenen PeerServer im LAN betreiben und `?peer=IP:9000` nutzen (bei https-Seiten braucht er dann TLS)
 - [ ] Optional: Vorhersage des eigenen Autos am Handy (Eingabe sofort zeigen, dann an den Host angleichen), falls ~50 ms Verzögerung im WLAN stören
-- [ ] Optional: QR-Code mit Beitritts-Link (`?join=CODE`) am Host anzeigen
+- [ ] QR-Scan an echten Handys testen (Android mit BarcodeDetector, iPhone mit jsQR); Kamera braucht https (GitHub Pages/Artifact ja, `http://` im LAN nein)
+- [ ] Prüfen, ob die Strecke unter dem QR-Code oben links verlaufen kann (der Streckengenerator kennt die Ecke nicht); ggf. dort Rand freihalten
 - [ ] Klären, ob die claude.ai-Artifact-Ansicht Vollbild freigibt (sonst Hosting außerhalb, z. B. GitHub Pages, für echtes Vollbild)
 - [ ] Sound am echten Beamer/Lautsprecher abhören und Pegel (Musik/Motoren/Ereignisse) feinjustieren
 - [ ] Optional: Undo/Redo für Objektänderungen
