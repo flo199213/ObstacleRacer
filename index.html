@@ -144,7 +144,7 @@ function contentBox() {
   const add = (x, y) => { if (x < x0) x0 = x; if (y < y0) y0 = y; if (x > x1) x1 = x; if (y > y1) y1 = y; };
   for (const o of state.objects) for (const [x, y] of worldPoly(o)) add(x, y);
   const t = state.track; if (t) { const m = (t.hw0 || 0) + (t.kerbW || 0); for (const [x, y] of t.pts) { add(x - m, y - m); add(x + m, y + m); } }
-  for (const st of state.guide || []) for (const [x, y] of st) add(x, y);
+  for (const st of state.guide || []) if (st.length > 1) for (const [x, y] of st) add(x, y);   // Einzelpunkte zählen nicht (unsichtbar, auch beim Bauen ignoriert)
   return x0 <= x1 ? { x0, y0, x1, y1 } : null;
 }
 function fitView() {
@@ -942,6 +942,9 @@ function params() {
            gap: Math.max(4, hw * 0.28), sp: Math.max(4, hw / 6.3), grassMax: hw * 0.64 };
 }
 function buildField() {
+  // Der Bildschirmrand ist kein echtes Hindernis: Fahrbahn + Curb dürfen bis an ihn heran (wie bei der Teile-Prüfung).
+  // Deshalb zählt er um den Sicherheitsabstand weiter entfernt, den der Streckenbau zu Hindernissen hält.
+  const P = params(), BORD = P.hw * 0.15 + P.margin;
   const m = Math.min(W, H), cs = Math.max(4, Math.round(m / 110));
   const gw = Math.ceil(W / cs) + 1, gh = Math.ceil(H / cs) + 1, f = new Float32Array(gw * gh);
   const polys = state.objects.filter(o => !o.piece).map(o => {
@@ -950,7 +953,7 @@ function buildField() {
     return { p, x0, y0, x1, y1 };
   });
   for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
-    const x = i * cs, y = j * cs; let d = Math.min(x, y, W - x, H - y);
+    const x = i * cs, y = j * cs; let d = Math.min(x, y, W - x, H - y) + BORD;
     for (const q of polys) {
       const bx = Math.max(q.x0 - x, 0, x - q.x1), by = Math.max(q.y0 - y, 0, y - q.y1);
       if (Math.hypot(bx, by) >= d) continue;
@@ -960,7 +963,7 @@ function buildField() {
     f[j * gw + i] = d;
   }
   const at = (x, y) => {
-    if (x < 0 || y < 0 || x > W || y > H) return Math.min(x, y, W - x, H - y);
+    if (x < 0 || y < 0 || x > W || y > H) return Math.min(x, y, W - x, H - y) + BORD;
     const fx = x / cs, fy = y / cs, i = Math.min(gw - 2, Math.floor(fx)), j = Math.min(gh - 2, Math.floor(fy)), u = fx - i, v = fy - j, k = j * gw + i;
     return (f[k] * (1 - u) + f[k + 1] * u) * (1 - v) + (f[k + gw] * (1 - u) + f[k + gw + 1] * u) * v;
   };
@@ -1471,8 +1474,14 @@ function attempt(P, prep, S) {
   };
   // Elastic Band
   const want = P.hw * 1.15 + P.kerb + P.margin, need = 2 * (P.hw + P.kerb + P.margin) + P.gap, arcMin = Math.PI * (P.hw + P.kerb) * 1.1;
+  // Direkt an den Enden fester Teile gilt nur „Fahrbahn + Curb frei“ (wie bei der Teile-Prüfung);
+  // der Sicherheitsabstand zu Hindernissen wächst über etwa eine Kurvenlänge auf den vollen Wert.
+  const RELAX_N = Math.max(12, Math.round(Rmin * Math.PI / 2 / sp) + LEAD), relaxF = i => {
+    if (segs.length < 2) return 0; const sg = segs[curA.ref[2 * i]]; if (sg.pin) return 0;
+    const k = curA.ref[2 * i + 1], kk = Math.min(k, sg.pts.length - 1 - k); return kk < RELAX_N ? 1 - kk / RELAX_N : 0; };
+  const wantAt = i => want - relaxF(i) * (P.hw * 0.15 + P.margin);
   for (let it = 0; it < 80; it++) {
-    const A = assemble(segs), n = A.pts.length; if (n < 24) return fail('short');
+    const A = assemble(segs), n = A.pts.length; if (n < 24) return fail('short'); curA = A;
     const cl = new Float32Array(n).fill(Infinity), gr = new Array(n);
     for (let i = 0; i < n; i++) if (!A.pin[i]) { const p = A.pts[i]; cl[i] = F.at(p[0], p[1]); gr[i] = F.grad(p[0], p[1]); }
     const runDir = new Array(n).fill(null);
@@ -1497,9 +1506,10 @@ function attempt(P, prep, S) {
       if (A.pin[i] || segs[A.ref[2 * i]].short) continue;
       const p = A.pts[i], K = rr && rr[i] < rLim ? 3 : 1, a = A.pts[mod(i - K, n)], b = A.pts[(i + K) % n], wS = rr && rr[i] < rLim ? 0.5 : 0.4;
       let x = p[0] + ((a[0] + b[0]) / 2 - p[0]) * wS, y = p[1] + ((a[1] + b[1]) / 2 - p[1]) * wS;
-      if (cl[i] < want) {
+      const wi = wantAt(i);
+      if (cl[i] < wi) {
         let d = runDir[i]; if (!d) { const gl = Math.hypot(gr[i][0], gr[i][1]) || 1; d = [gr[i][0] / gl, gr[i][1] / gl]; }
-        const push = Math.min(want - cl[i], sp) * 0.7; x += d[0] * push; y += d[1] * push;
+        const push = Math.min(wi - cl[i], sp) * 0.7; x += d[0] * push; y += d[1] * push;
       }
       const si = A.ref[2 * i], k = A.ref[2 * i + 1];
       const rl = Math.hypot(rep[i][0], rep[i][1]), rm = Math.min(rl, sp) / (rl || 1);
@@ -1531,15 +1541,16 @@ function attempt(P, prep, S) {
       const rl = Math.hypot(rp[i][0], rp[i][1]), rm = grow ? 0 : Math.min(rl, sp) / (rl || 1);
       let x = p[0] + dx * w + rp[i][0] * rm, y = p[1] + dy * w + rp[i][1] * rm;
       const c = segs[si].short ? Infinity : F.at(x, y);
-      if (c < want) { const g = F.grad(x, y), gl = Math.hypot(g[0], g[1]) || 1, push = Math.min(want - c, sp) * 0.8; x += g[0] / gl * push; y += g[1] / gl * push; }
+      const wi = wantAt(i);
+      if (c < wi) { const g = F.grad(x, y), gl = Math.hypot(g[0], g[1]) || 1, push = Math.min(wi - c, sp) * 0.8; x += g[0] / gl * push; y += g[1] / gl * push; }
       segs[si].pts[k] = tangentPull(si, k, x, y, true);
     }
     resampleSegs(true);
   }
   // Breite: Standardbreite, nur wo nötig schmaler
-  const A = assemble(segs), pts = A.pts, n = pts.length; if (n < 24) return fail('short');
+  const A = assemble(segs), pts = A.pts, n = pts.length; if (n < 24) return fail('short'); curA = A;
   const cl = pts.map(p => F.at(p[0], p[1])), r2 = radii(pts, true, 2), r4 = radii(pts, true, 4), rad = r2.map((r, i) => Math.min(r, r4[i]));
-  let hw = pts.map((p, i) => { if (A.pin[i]) return P.hw; const o = cl[i] - P.kerb - P.margin, c = Math.min(rad[i] * SMOOTH, rad[i] - 0.45 * P.hw) - P.kerb; return Math.min(P.hw, o, c); });
+  let hw = pts.map((p, i) => { if (A.pin[i]) return P.hw; const o = Math.min(cl[i] - P.kerb - P.margin * (1 - relaxF(i)), Math.min(p[0], p[1], W - p[0], H - p[1]) - P.kerb), c = Math.min(rad[i] * SMOOTH, rad[i] - 0.45 * P.hw) - P.kerb; return Math.min(P.hw, o, c); });
   pairsLoop(A, 2 * (P.hw + P.kerb) + P.gap, arcMin, sp, (i, j, d) => {
     if (A.pin[i] && A.pin[j]) return;
     if (A.pin[i]) hw[j] = Math.min(hw[j], d - P.hw - 2 * P.kerb - P.gap);

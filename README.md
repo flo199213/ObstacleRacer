@@ -191,7 +191,10 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
      Teile sind gepinnt, die Verbindungen dazwischen sind frei. Eine Verbindung startet als Catmull-Rom-Kurve mit Führungspunkten in Verlängerung der Teile (0,5 u).
   4. „Elastic Band“ mit 80 Iterationen. Es bewegt nur freie Punkte. Dabei wirken diese Kräfte:
      - Laplace-Glättung, an engen Kurven verstärkt mit größerem Abstand
-     - Abstoßung von Hindernissen auf 1,15-fache Standardbreite
+     - Abstoßung von Hindernissen auf 1,15-fache Standardbreite (+ Curb + Sicherheitsabstand). Zwei Ausnahmen, damit der Bau zur Teile-Prüfung passt (die verlangt nur „Fahrbahn + Curb frei“):
+       - **Bildschirmrand:** Im Distanzfeld (`buildField`) zählt der Rand um `BORD` = 0,15·hw + Sicherheitsabstand weiter entfernt. Die Fahrbahn darf also bis an den Rand heran. Die Breite wird zusätzlich auf den echten Randabstand − Curb begrenzt.
+       - **An Enden fester Teile:** `relaxF`/`wantAt` lassen den Zusatzabstand (0,15·hw + Sicherheitsabstand) über `RELAX_N` Punkte (Länge einer 90°-Kurve + `LEAD`) von 0 auf den vollen Wert wachsen. Dasselbe gilt für den Sicherheitsabstand in der Breitenberechnung.
+       - Vorher scheiterte jeder Versuch („eng“), wenn ein Teil so dicht an Rand oder Hindernis lag, wie die Prüfung erlaubt.
      - Selbstabstoßung, wobei Paare innerhalb der Brücke ausgenommen sind
      - Abstoßung von Geisterpunkten
      - ab Iteration 40 (bei direkten Verbindungen ab Iteration 4) Mindestradius-Kraft `curvePush`: Punkte im Bogenabstand k müssen mindestens die Sehne eines Kreises mit `Rmin` = (hw + Curb)/`SMOOTH`·1,08 auseinander liegen
@@ -322,6 +325,7 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
     - Beamer 1280×720: 3 Bots fahren 2 Runden in etwa 21 s, Boxenstopps finden statt, keine Fehler
     - Spielerauto mit Tastatur: fährt, prallt an der Bande ab, nimmt Schaden und lässt sich von der Bande wegdrehen
     - Handy 449×830 mit Brücke und 4 Bots: Anzeige liegt im freien Bereich (Stufe `mini`), Autos fahren über und unter der Brücke
+    - Version 5.6 (Teile dicht an Rand/Hindernis): Start/Ziel senkrecht, Curb 0,5 px vor dem rechten Rand (412×856, Maßstab 100 %): vorher 0 von 31 Versuchen gültig, jetzt etwa 30–50 %. Mit Maßstab 43 %: 0 von 52 → 43 von 50. Direkt an einem Hindernis: 0 → 26 von 38. Die fertige Strecke ragt nicht über den Rand und nicht ins Hindernis. Einzelpunkt-Striche der Handzeichnung zählen nicht mehr für die Flächengröße.
     - Version 5.5 (Fläche = Bildschirm, wenn alles passt): Gespeicherte Fläche 412×1100 auf 412×917 mit „Kurze Gerade“ an sichtbarer x 392: vorher rot, jetzt ok. Inhalt, der nicht passt, wird weiter eingepasst; Klick und Ziehen treffen.
     - Version 5.4 (Ansicht): Ein Layout von 1280×720 auf einem 800×380-Schirm passt vollständig und zentriert (Maßstab 0,53). Antippen und Ziehen treffen exakt, ein Rennen läuft, Regressionstests ohne Fehler.
     - Version 5.3 (Sound):
