@@ -133,6 +133,17 @@ const cv = document.getElementById('cv');
 let ctx = cv.getContext('2d');
 const STORE = 'obstacleracer.v1';
 let W = 0, H = 0, DPR = 1;
+// Ansicht: W×H ist die „Welt“ (Bezugsgröße, in der Objekte und Strecke angelegt wurden). Sie wird proportional
+// und zentriert in den tatsächlichen Bildschirm SW×SH eingepasst (Maßstab VS, Versatz VX/VY).
+let SW = 0, SH = 0, VS = 1, VX = 0, VY = 0;
+const baseT = (g = ctx) => g.setTransform(DPR * VS, 0, 0, DPR * VS, DPR * VX, DPR * VY);
+const toScreen = p => ({ x: VX + p.x * VS, y: VY + p.y * VS });
+function fitView() {
+  const empty = !state.objects.length && !state.track && !(state.guide && state.guide.length);
+  if (empty || !state.view || !(state.view.w > 0)) state.view = { w: SW, h: SH };   // leer: Welt folgt dem Bildschirm
+  W = state.view.w; H = state.view.h;
+  VS = Math.min(SW / W, SH / H) || 1; VX = (SW - W * VS) / 2; VY = (SH - H * VS) / 2;
+}
 const RACE_DEF = { laps: 3, bots: 2, damage: true, tires: true, pitTime: 4, smokeTime: 5, sound: true, players: [{ name: 'Spieler 1', color: 0, ctrl: 'k1' }] };
 const state = { objects: [], track: null, mode: 'edit', selected: null, drawFree: null, guide: [], drawGuide: false, settings: { size: 'medium', diff: 'medium', scale: 1 }, failTrack: null, race: JSON.parse(JSON.stringify(RACE_DEF)) };
 let nextId = 1;
@@ -320,7 +331,8 @@ function minFilterSmooth(a, R) {
 
 /* ---------- Speichern ---------- */
 function save() {
-  try { localStorage.setItem(STORE, JSON.stringify({ objects: state.objects, track: state.track, mode: state.mode, settings: state.settings, guide: state.guide, race: state.race })); } catch (e) {}
+  fitView();   // leer geworden → Welt = Bildschirm
+  try { localStorage.setItem(STORE, JSON.stringify({ objects: state.objects, track: state.track, mode: state.mode, settings: state.settings, guide: state.guide, race: state.race, view: state.view })); } catch (e) {}
 }
 function load() {
   try {
@@ -331,6 +343,7 @@ function load() {
       state.guide = Array.isArray(d.guide) ? d.guide.filter(st => Array.isArray(st) && st.length > 1) : [];
       state.mode = d.mode === 'proj' ? 'proj' : 'edit';
       if (d.settings && SIZE[d.settings.size] && DIFF[d.settings.diff]) state.settings = { scale: 1, ...d.settings };
+      if (d.view && d.view.w > 0 && d.view.h > 0) state.view = { w: d.view.w, h: d.view.h };
       if (d.race && typeof d.race === 'object') { state.race = { ...JSON.parse(JSON.stringify(RACE_DEF)), ...d.race }; if (!Array.isArray(state.race.players)) state.race.players = []; }
       nextId = state.objects.reduce((m, o) => Math.max(m, o.id || 0), 0) + 1;
     }
@@ -340,9 +353,11 @@ function load() {
 /* ---------- Canvas ---------- */
 function resize() {
   DPR = Math.min(window.devicePixelRatio || 1, 3);
-  W = window.innerWidth; H = window.innerHeight;
-  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
-  cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  const de = document.documentElement;
+  SW = Math.max(1, de.clientWidth || window.innerWidth); SH = Math.max(1, de.clientHeight || window.innerHeight);
+  fitView();
+  cv.width = Math.round(SW * DPR); cv.height = Math.round(SH * DPR);
+  cv.style.width = SW + 'px'; cv.style.height = SH + 'px';
   patterns = null;
   state.objects.forEach(o => o.piece && syncPiece(o));
   if (race) buildLayers();
@@ -367,8 +382,8 @@ function getPatterns() {
 
 function draw() {
   if (race && !raceBuilding) { raceFrameNow(); return; }
-  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height);   // inkl. Rand außerhalb der Welt
+  baseT();
   const P = params(), edit = state.mode === 'edit';
   if (state.track) drawTrack(state.track);
   else for (const o of state.objects) if (o.piece) drawPieceAlone(o, P);
@@ -545,7 +560,7 @@ function normalizeFree(o) {
 const pointers = new Map();
 let gesture = null, lpTimer = null, lpFired = false, dirty = false;
 const LONGPRESS = 550, MOVE_TOL = 10;
-function pos(e) { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+function pos(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left - VX) / VS, y: (e.clientY - r.top - VY) / VS }; }
 function cancelLP() { if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; } }
 function startLP(fn) { cancelLP(); lpFired = false; lpTimer = setTimeout(() => { lpTimer = null; lpFired = true; gesture = null; try { navigator.vibrate && navigator.vibrate(15); } catch (e) {} fn(); }, LONGPRESS); }
 function touched(o) { dirty = true; state.failTrack = null; if (o && o.piece && state.track) state.track = null; }
@@ -670,8 +685,9 @@ let menuEl = null, backdropEl = null, addTab = 'obst';
 function closeMenu() { if (menuEl) { menuEl.remove(); backdropEl.remove(); menuEl = backdropEl = null; } updateStartBtn(); }
 function placeMenu(p) {
   const r = menuEl.getBoundingClientRect();
-  menuEl.style.left = clamp(p.x + 8, 8, Math.max(8, W - r.width - 8)) + 'px';
-  menuEl.style.top = clamp(p.y + 8, 8, Math.max(8, H - r.height - 8)) + 'px';
+  const q = p.scr ? p : toScreen(p);   // Menüs liegen in Bildschirmkoordinaten
+  menuEl.style.left = clamp(q.x + 8, 8, Math.max(8, SW - r.width - 8)) + 'px';
+  menuEl.style.top = clamp(q.y + 8, 8, Math.max(8, SH - r.height - 8)) + 'px';
 }
 function showMenu(p, build) {
   closeMenu();
@@ -1780,7 +1796,9 @@ function updateHudBtns() {
 }
 sndBtn.addEventListener('click', e => { e.stopPropagation(); state.race.sound = state.race.sound === false; save(); sndMute(); updateHudBtns(); sndBtn.blur(); });
 fsBtn.addEventListener('click', e => { e.stopPropagation(); toggleFS(); fsBtn.blur(); });
-['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, updateHudBtns));
+// nach dem Wechsel liefern manche Browser die neue Größe erst verzögert → mehrfach nachmessen
+['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, () => { updateHudBtns(); [60, 250, 600].forEach(t => setTimeout(resize, t)); }));
+if (window.visualViewport) visualViewport.addEventListener('resize', () => { const de = document.documentElement; if (de.clientWidth !== SW || de.clientHeight !== SH) resize(); });
 
 /* --- Sound: alles per Web Audio synthetisiert ---
    Ebenen: Musik (Hauptebene) > Ereignisse > Motoren (Textur, feste Obergrenze über den Motor-Bus). */
@@ -1992,7 +2010,7 @@ window.addEventListener('gamepaddisconnected', () => { if (lobbyRender) lobbyRen
 function openLobby() {
   if (!state.track) return;
   const R = state.race;
-  showMenu({ x: 4, y: 58 }, m => {
+  showMenu({ x: 4, y: 58, scr: true }, m => {
     m.classList.add('lobby');
     const body = document.createElement('div'); m.append(body);
     const render = () => {
@@ -2059,7 +2077,7 @@ function openLobby() {
       go.disabled = !R.players.length && !R.bots; if (go.disabled) go.style.opacity = '.4';
       go.onclick = e => { e.stopPropagation(); startRace(); };
       body.append(go);
-      placeMenu({ x: 4, y: 58 });
+      placeMenu({ x: 4, y: 58, scr: true });
     };
     lobbyRender = render; render();
   });
@@ -2100,7 +2118,7 @@ const surfAt = (x, y) => { const M = race.mask; if (x < 0 || y < 0 || x >= M.w |
 function occGrid() {
   const M = race.mask, cs = 6, gw = Math.ceil(M.w / cs), gh = Math.ceil(M.h / cs), occ = new Uint8Array(gw * gh);
   for (let y = 0; y < M.h; y++) for (let x = 0; x < M.w; x++) { const i = y * M.w + x; if (M.surf[i] || M.obst[i]) occ[Math.floor(y / cs) * gw + Math.floor(x / cs)] = 1; }
-  for (let y = 0; y < Math.ceil(62 / cs); y++) for (let x = Math.floor((W - 62) / cs); x < gw; x++) if (y < gh && x >= 0) occ[y * gw + x] = 1;   // Vollbild-Knopf
+  for (let y = 0; y < Math.ceil((62 - VY) / VS / cs); y++) for (let x = Math.floor((SW - 62 - VX) / VS / cs); x < gw; x++) if (y < gh && x >= 0) occ[y * gw + x] = 1;   // Vollbild-Knopf
   // alles Sichtbare des Streckenbildes (Garagen, Schilder, Brücke …) zählt ebenfalls als belegt
   for (const L of [race.bg, race.br]) {
     const d = L.getContext('2d').getImageData(0, 0, L.width, L.height).data, k = L.width / Math.max(1, W);
@@ -2131,7 +2149,7 @@ function findFree(w, h, soft) {
 function hudLayout(nCars) {
   const m = Math.min(W, H), base = clamp(m * 0.028, 11, 26), pad = f => f * 0.5;
   const mk = (mode, k) => {
-    const fs = Math.max(8, base * k), bs = clamp(fs * 2, 30, 44), hh = Math.max(fs * 2.6, bs + pad(fs) * 2), rowH = fs * 1.6;
+    const fs = Math.max(8, base * k), bs = clamp(fs * 2, 30, 44) / clamp(VS, 0.7, 1), hh = Math.max(fs * 2.6, bs + pad(fs) * 2), rowH = fs * 1.6;
     const nb = 2, gap = Math.max(4, bs * 0.15), bw = nb * bs + (nb - 1) * gap;   // Knöpfe: Ton, Beenden (Vollbild sitzt fest oben rechts)
     let w, h, cols = 1;
     if (mode === 'full') { w = Math.max(fs * 14, fs * 12.4 + bw); h = hh + rowH * nCars + fs * 0.5; }
@@ -2151,13 +2169,14 @@ function placeRaceBtn() {
   const h = race && race.hud; if (!h) { raceBtn.style.cssText = sndBtn.style.cssText = ''; return; }
   const x0 = h.mode === 'btn' ? h.x + 2 : h.x + h.w - h.bw - h.fs * 0.5, y = h.mode === 'btn' ? h.y + 2 : h.y + (h.hh - h.bs) / 2;
   const btns = [sndBtn, raceBtn];
-  btns.forEach((b, i) => { b.style.cssText = `left:${x0 + i * (h.bs + h.gap)}px;top:${y}px;width:${h.bs}px;height:${h.bs}px;min-height:0;padding:0;font-size:${Math.round(h.bs * 0.5)}px;box-shadow:2px 2px 0 #ffd23f`; });
+  btns.forEach((b, i) => { const q = toScreen({ x: x0 + i * (h.bs + h.gap), y }), sz = h.bs * VS;
+    b.style.cssText = `left:${q.x}px;top:${q.y}px;width:${sz}px;height:${sz}px;min-height:0;padding:0;font-size:${Math.round(sz * 0.5)}px;box-shadow:2px 2px 0 #ffd23f`; });
   updateHudBtns();
 }
 function buildLayers() {
   const t = state.track, hw0 = t.hw0 || Math.max(...t.hw), m = Math.min(t.W, t.H);
   race.bg = makeLayer(() => { state.mode = 'proj'; state.selected = null; draw(); }, 'bg');
-  race.br = makeLayer(() => { ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, W, H); const D = { lw: Math.max(2, m / 260), m, kerbW: t.kerbW, sp: t.sp };
+  race.br = makeLayer(() => { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); baseT(); const D = { lw: Math.max(2, m / 260), m, kerbW: t.kerbW, sp: t.sp };
     for (const d of t.decor || []) if (d.type === 'bridge') drawBridge(d, D, hw0); }, 'br');
   race.mask = buildMask(t); race.occ = null;
   const mk = document.createElement('canvas'); mk.width = cv.width; mk.height = cv.height; if (race.marks) mk.getContext('2d').drawImage(race.marks, 0, 0, mk.width, mk.height); race.marks = mk;
@@ -2321,7 +2340,7 @@ function finishRace() {
     const again = document.createElement('button'); again.textContent = 'Nochmal!'; again.onclick = () => { row.remove(); cancelAnimationFrame(raceRaf); race = null; startRace(); };
     const fin = document.createElement('button'); fin.textContent = 'Fertig'; fin.onclick = () => endRace();
     row.append(again, fin); document.body.append(row);
-    const B = RC.winBox, k = clamp(B.q / 300, 0.6, 1); row.style.cssText = `left:${B.x + (B.w - 5) / 2}px;top:${B.y + B.h - 5 - 14 - 56 * k}px;bottom:auto;transform:translateX(-50%) scale(${k});transform-origin:50% 0`;
+    const B = RC.winBox, k = clamp(B.q / 300, 0.6, 1), q = toScreen({ x: B.x + (B.w - 5) / 2, y: B.y + B.h - 5 - 14 - 56 * k }); row.style.cssText = `left:${q.x}px;top:${q.y}px;bottom:auto;transform:translateX(-50%) scale(${k * VS});transform-origin:50% 0`;
   }, 1400);
 }
 function botInput(c, dt) {
@@ -2416,7 +2435,7 @@ function stepCar(c, inp, dt) {
 function skidMark(c, prev, a) {
   const RC = race, f = [Math.cos(c.a), Math.sin(c.a)], r = [-f[1], f[0]], g = RC.marks.getContext('2d');
   const cur = [[c.x - f[0] * RC.carL * 0.3 + r[0] * RC.carW * 0.42, c.y - f[1] * RC.carL * 0.3 + r[1] * RC.carW * 0.42], [c.x - f[0] * RC.carL * 0.3 - r[0] * RC.carW * 0.42, c.y - f[1] * RC.carL * 0.3 - r[1] * RC.carW * 0.42]];
-  g.setTransform(DPR, 0, 0, DPR, 0, 0); g.lineCap = 'round'; g.strokeStyle = `rgba(10,10,14,${(0.22 * a).toFixed(3)})`; g.lineWidth = RC.carW * 0.2;
+  baseT(g); g.lineCap = 'round'; g.strokeStyle = `rgba(10,10,14,${(0.22 * a).toFixed(3)})`; g.lineWidth = RC.carW * 0.2;
   g.beginPath(); for (let k = 0; k < 2; k++) { g.moveTo(...prev[k]); g.lineTo(...cur[k]); } g.stroke();
 }
 // befahrbar für dieses Auto: Straße/Rasen/Box UND im Korridor des eigenen Streckenabschnitts
@@ -2568,7 +2587,7 @@ function burst(cx, cy, r1, r2, k, rot) { ctx.beginPath(); for (let i = 0; i < k 
 function winnerBox() {
   const M = race.mask, cs = 6, gw = Math.ceil(M.w / cs), gh = Math.ceil(M.h / cs), S = new Int32Array((gw + 1) * (gh + 1)), occ = new Uint8Array(gw * gh);
   for (let y = 0; y < M.h; y++) for (let x = 0; x < M.w; x++) if (M.obst[y * M.w + x]) occ[Math.floor(y / cs) * gw + Math.floor(x / cs)] = 1;
-  for (let y = 0; y < Math.ceil(62 / cs); y++) for (let x = Math.floor((W - 62) / cs); x < gw; x++) if (y < gh && x >= 0) occ[y * gw + x] = 1;   // Vollbild-Knopf
+  for (let y = 0; y < Math.ceil((62 - VY) / VS / cs); y++) for (let x = Math.floor((SW - 62 - VX) / VS / cs); x < gw; x++) if (y < gh && x >= 0) occ[y * gw + x] = 1;   // Vollbild-Knopf
   for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) S[(y + 1) * (gw + 1) + x + 1] = occ[y * gw + x] + S[y * (gw + 1) + x + 1] + S[(y + 1) * (gw + 1) + x] - S[y * (gw + 1) + x];
   const sum = (x0, y0, x1, y1) => S[y1 * (gw + 1) + x1] - S[y0 * (gw + 1) + x1] - S[y1 * (gw + 1) + x0] + S[y0 * (gw + 1) + x0];
   const fit = q => { const w = q * 1.15, h = q * 1.05 + 74, ed = 6; if (w + 2 * ed > W || h + 2 * ed > H) return null; let best = null;
@@ -2633,11 +2652,11 @@ function drawWinner() {
 function renderRace() {
   const RC = race, time = RC.clock;
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(RC.bg, 0, 0); ctx.drawImage(RC.marks, 0, 0);
-  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  baseT();
   const lw = RC.lw, L = RC.carL, Wd = RC.carW;
   const under = RC.cars.filter(c => RC.under[c.idx]), over = RC.cars.filter(c => !RC.under[c.idx]);
   for (const c of under) drawCar(c, L, Wd, lw, time);
-  if (RC.br) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(RC.br, 0, 0); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); }
+  if (RC.br) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(RC.br, 0, 0); baseT(); }
   for (const c of over) drawCar(c, L, Wd, lw, time);
   for (const p of RC.parts) { const a = 1 - p.t / p.life; ctx.fillStyle = `rgba(${p.col[0]},${p.col[1]},${p.col[2]},${(a * 0.7).toFixed(3)})`; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, TAU); ctx.fill(); }
   for (const c of RC.cars) if (c.pit > 0) drawPitRing(c, 1 - c.pit / (c.pitT || 1), lw);
