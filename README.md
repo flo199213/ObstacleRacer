@@ -50,7 +50,7 @@ von oben im Comic-Stil** generiert.
     So lassen sich Fehler direkt beim Einrichten finden.
 11. **Rasen darf überlappen:** Der Rasen fester Teile darf über den Bildschirmrand oder über Hindernisse ragen. Frei liegen müssen nur Asphalt und Curbs. Beim Generieren wird der Rasen dort gekürzt.
     Das geschieht **je Seite getrennt**: Liegt nur auf einer Seite ein Hindernis, bleibt der Rasen auf der anderen Seite voll.
-12. **Maßstab:** In den Strecken-Einstellungen gibt es einen Regler von 50 bis 160 %. Er skaliert Streckenbreite und Streckenteile relativ zur Bildschirmgröße.
+12. **Maßstab:** In den Strecken-Einstellungen gibt es einen Regler von 50 bis 160 %. Er skaliert Streckenbreite und Streckenteile relativ zur Bildschirmgröße. Der Regler geht bis 15 % herunter, damit die Strecke auch bei wandfüllender Beamer-Projektion nicht zu groß wird.
 13. **Keine Knicke:** Die Strecke muss überall glatt aussehen, auch an der Innenkante, an den Übergängen zu festen Teilen und wo sich die Breite ändert.
 14. **Unmöglich = rot gestrichelt:** Ist es irgendwo zu eng oder nicht machbar, wird das immer rot gestrichelt angezeigt:
     - live bei den Teilen (Punkt 10)
@@ -75,15 +75,17 @@ von oben im Comic-Stil** generiert.
       - **Regeln:** Schaden an/aus, Reifen an/aus, Boxenstopp-Dauer (1–20 s), Totalschaden-Dauer (1–30 s). **Ohne Boxengasse auf der Strecke sind Schaden und Reifen immer aus** (die Lobby zeigt das an).
     - Beim Start erscheint die Anzeige (Zeit, Gesamtrunden, Platzierung mit Fahrer und Runde x/N) mit dem ✕-Knopf zum Beenden. Sie liegt auf einer Fläche ohne Hindernis und ohne Strecke; Anzeige und Knopf dürfen nichts von der Strecke überdecken. Passt sie nicht, wird sie schrittweise reduziert: kleinere Schrift → ohne Namen (Farbe + Runde, in Spalten) → nur Zeit und Runde des Führenden → nur der ✕-Knopf. Danach kommt ein Countdown mit Startampel.
     - Autos fahren nur auf Straße und Rasen. Sonst prallen sie an der Bande ab, ebenso an der Mauer der Boxengasse.
+    - Liegen Streckenabschnitte nah beieinander, kann man **nicht über den Rasen auf den anderen Abschnitt** wechseln: Zwischen ihnen steht eine unsichtbare Bande. An der **Brücke** kann man weder von oben auf die untere Strecke noch von unten auf die Brücke abkürzen.
+    - Fahrgefühl im Stil klassischer Top-down-Racer (Vorbild „Micro Machines“ und „Corner Cutters“): sofortiges Anfahren, direktes Einlenken, leichtes Driften bei Vollgas mit Bremsspuren, federnde Banden und Zusammenstöße, bei denen sich die Autos wegdrehen.
     - Auf dem Rasen sind die Autos langsamer, haben weniger Haftung, und die Reifen nutzen sich schneller ab.
-    - Mit guten Reifen liegen die Autos satt auf der Straße und rutschen nicht. Abgefahrene Reifen machen nicht langsamer, sondern lassen das Auto in Kurven rutschen.
+    - Mit guten Reifen liegen die Autos satt auf der Straße und driften nur bei Vollgas mit vollem Einschlag leicht. Abgefahrene Reifen machen nicht langsamer, sondern lassen das Auto in Kurven stark rutschen.
     - Zustand am Auto selbst:
       - Abgefahrene Reifen (< 25 %): das ganze Auto blinkt (schneller unter 10 %).
       - Schaden: Das Dach ist eine Schadensanzeige (gelb, orange, rot), dazu Risse und eine dunklere Karosserie. Rauch gibt es nur bei Schaden (leicht ab 60 %, dicht bei Totalschaden).
     - **Totalschaden:** Das Auto bleibt stehen und raucht für die eingestellte Zeit. Danach fährt es mit 60 % Schaden weiter.
     - **Boxenstopp:** Anhalten in der Boxengasse setzt Schaden und Reifen zurück und dauert die eingestellte Zeit. Ein Fortschrittsring wird angezeigt.
     - **Bots** fahren selbstständig, auch an die Box, wenn Schaden oder Reifen schlecht sind.
-    - **Rennende:** wenn alle menschlichen Fahrer im Ziel sind (ohne Menschen: alle Autos), spätestens 25 s nach dem Sieger. Der Sieger wird mit einer Comic-Animation gezeigt: Strahlen, Starburst, „SIEG!“, Zeit, Plätze 2/3, Konfetti. Danach folgen die Buttons „Nochmal!“ und „Fertig“.
+    - **Rennende:** wenn alle menschlichen Fahrer im Ziel sind (ohne Menschen: alle Autos), spätestens 25 s nach dem Sieger. Der Sieger wird mit einer Comic-Animation gezeigt: Strahlen, Starburst, „SIEG!“, Zeit, Plätze 2/3, Konfetti. Danach folgen die Buttons „Nochmal!“ und „Fertig“. Das Siegerbild ist ein Comic-Feld in der größten Fläche **ohne Hindernisse** (über der Strecke ist erlaubt); nichts davon liegt auf einem Hindernis. Überdeckt es die Rennanzeige, wird diese ausgeblendet.
     - Während des Rennens sitzt der Button als „✕“ in der Anzeige; Escape beendet das Rennen ebenfalls.
 
 ## Entscheidungen
@@ -261,14 +263,19 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
   - Ebenen: `buildLayers()` rendert die Strecke offscreen in zwei Bilder, `bg` ohne Brückendeck und `br` nur das Deck. Dafür wird das globale `ctx` kurz umgehängt (`raceBuilding`). Autos unter der Brücke (`under[idx]`) werden zwischen beiden Ebenen gezeichnet. Autos auf verschiedenen Ebenen stoßen nicht zusammen.
   - Maske `buildMask()`: Rotkanal 0 = Bande, 1 = Rasen, 2 = Asphalt, 3 = Boxengasse; die Boxenmauer ist ein schwarzer Strich. Der Grünkanal markiert Hindernisse. `surfAt(x,y)` liest sie aus.
   - Anzeige: `occGrid()` baut ein 6-px-Belegungsraster aus Maske (Strecke, Rasen, Hindernisse) und allen sichtbaren Pixeln der Streckenebenen (Garagen, Schilder, Brücke). `findFree()` sucht darüber eine freie Fläche, bevorzugt am Rand. `hudLayout()` probiert die Stufen `full` → `compact` → `mini` (je Schrift 100–60 %) → `btn`. Nur wenn selbst der Knopf nicht passt, wird `mini` an die Stelle mit der geringsten Überdeckung gelegt (halbtransparent). `placeRaceBtn()` legt den DOM-Knopf `#raceBtn` rechts in den Kopf der Anzeige.
-  - Physik `stepCar()`:
+  - **Korridore** (gegen Abkürzungen): `startRace()` berechnet je Streckenpunkt und Seite `limP`/`limN`. Das ist die erlaubte seitliche Entfernung: Fahrbahn + Curb + eigener Rasen, aber nur bis zu der Stelle, an der ein anderer Streckenabschnitt näher liegt. Als „anderer Abschnitt“ gilt ein Punkt, dessen Index um mehr als `K = 2,6·hw0/sp` entfernt ist; gesucht wird über ein Raster. Mindestens bleibt die Fahrbahnbreite. An der Brücke ergibt das genau die Fahrbahnbreite für beide Ebenen. `passable(c,x,y)` = Maske befahrbar UND (Boxengasse ODER innerhalb des Korridors des nächsten Punkts im Fenster −20…+30 um `c.idx`). `carFree` und die Bandennormale nutzen `passable`.
+  - Physik `stepCar()` (Arcade, Vorbild Micro Machines / Corner Cutters):
     - Höchsttempo `vmax = 6,5·hw0` pro Sekunde, auf Rasen 55 %, mit Schaden bis −35 % (Reifen beeinflussen das Tempo nicht)
-    - Haftung: Rasen 0,7; Reifen volle Haftung bis 35 % Restprofil, darunter quadratisch fallend bis 0,18
-    - Seitenführung als begrenzte Querkraft `10·vmax·grip²` pro Sekunde: Mit voller Haftung kein Rutschen, mit leeren Reifen deutliches Rutschen in Kurven
-    - Lenkeingabe geglättet (`c.st`), Lenkrate 3,1
-    - Bandenstoß: Normale aus 16 Proben, Rückprall 1,35, Schaden 0,3·Aufprall (ab 12 % vmax)
+    - Beschleunigung 1,7·vmax/s (Rasen 60 %), Bremse 3·vmax/s, rückwärts bis 0,4·vmax
+    - Lenken über eine Drehrate: Ziel 4,2 rad/s × Lenkeingabe, voll ab 12 % vmax, bei Höchsttempo −18 %. `c.w` folgt dem Ziel mit Rate 12/s; Stöße addieren Drehimpuls.
+    - Haftung: Rasen 0,6; Reifen volle Haftung bis 35 % Restprofil, darunter quadratisch fallend bis 0,22
+    - Seitenführung als begrenzte Querkraft `5,2·vmax·grip` pro Sekunde: leichter Drift bei Vollgas mit vollem Einschlag, mit leeren Reifen starkes Rutschen. `c.slip` = Querschlupf/vmax.
+    - Bremsspuren: bei Schlupf > 0,16 oder Vollbremsung auf Asphalt; sie werden auf die Ebene `race.marks` gezeichnet (`skidMark`) und bleiben das ganze Rennen.
+    - Bandenstoß: Normale aus 16 Proben, Rückprall 1,55, Restgeschwindigkeit 85 %, Drehimpuls 6·Aufprall, Schaden 0,3·(Aufprall − 0,1) ab 18 % vmax
+    - Auto gegen Auto: Impuls 0,85·Relativgeschwindigkeit, Drehimpuls 4·Aufprall, Schaden ab 30 % vmax
     - An der Bande kann man mit Gas/Bremse auch im Stand lenken.
-    - Reifenverschleiß ∝ Strecke (Rasen ×3,2, Lenken bis ×1,5), etwa 4 Runden bis leer
+    - Reifenverschleiß ∝ Strecke (Rasen ×3,2, Lenken bis ×1,5, Driften zusätzlich), etwa 4 Runden bis leer
+  - Siegerbild: `winnerBox()` sucht per Binärsuche das größte Feld (Breite 1,15·q, Höhe 1,05·q + Knopfzeile) ohne Hindernispixel, möglichst mittig. `drawWinner()` zeichnet alles in dieses Feld (Clip), Konfetti in Feldkoordinaten. Die Knöpfe `.endrow` werden unten im Feld platziert und mitskaliert.
   - `botInput()`: Zielpunkt voraus auf der Mittellinie mit seitlichem Versatz, Zieltempo aus den kommenden Kurvenradien, Box bei Schaden > 0,7 oder Reifen < 0,25, rückwärts bei Festfahren.
   - Steuerung `readCtrl()`:
     - k1: WASD; k2: Pfeiltasten
@@ -284,6 +291,10 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
     - Beamer 1280×720: 3 Bots fahren 2 Runden in etwa 21 s, Boxenstopps finden statt, keine Fehler
     - Spielerauto mit Tastatur: fährt, prallt an der Bande ab, nimmt Schaden und lässt sich von der Bande wegdrehen
     - Handy 449×830 mit Brücke und 4 Bots: Anzeige liegt im freien Bereich (Stufe `mini`), Autos fahren über und unter der Brücke
+    - Version 5.2:
+      - Abkürzungstest auf dem Handy-Layout mit Brücke: 58 Querfahrten mit Vollgas auf nahe Nachbarabschnitte. Ohne Sperre erreichten 24 den fremden Abschnitt, mit Sperre keine.
+      - Maßstab 15–35 % auf 1280×720 und 1920×1080 erzeugt Strecken in höchstens ca. 2,2 s.
+      - Bots fahren 2 Runden in ca. 17–21 s, Siegerbild liegt hindernisfrei.
     - Version 5.1: Anzeige auf dem Beamer liegt frei (nicht mehr über den Boxengaragen); ohne Boxengasse sind Schaden und Reifen aus; Querschlupf mit vollen Reifen 0, mit leeren Reifen ca. 0,66·vmax
   - Nicht getestet: echte Gamepads (die Belegung folgt dem Standard-Mapping); Handys haben keine Tastatur, dort ist also nur ein Bot-Rennen oder ein Gamepad sinnvoll
 - Version 4:

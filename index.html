@@ -760,7 +760,7 @@ function openSettings(p) {
     seg('Größe der Runde', 'size', SIZE_LBL);
     seg('Schwierigkeit (Anzahl der Kurven)', 'diff', DIFF_LBL);
     const l = document.createElement('div'); l.className = 'lbl';
-    const r = document.createElement('input'); r.type = 'range'; r.className = 'rng'; r.min = 50; r.max = 160; r.step = 5;
+    const r = document.createElement('input'); r.type = 'range'; r.className = 'rng'; r.min = 15; r.max = 160; r.step = 5;
     r.value = Math.round((state.settings.scale || 1) * 100); r.setAttribute('aria-label', 'Maßstab der Strecke');
     const lab = () => { l.textContent = `Maßstab: Streckenbreite und Streckenteile ${r.value} %`; };
     lab();
@@ -1946,6 +1946,7 @@ function buildLayers() {
   race.br = makeLayer(() => { ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, W, H); const D = { lw: Math.max(2, m / 260), m, kerbW: t.kerbW, sp: t.sp };
     for (const d of t.decor || []) if (d.type === 'bridge') drawBridge(d, D, hw0); }, 'br');
   race.mask = buildMask(t); race.occ = null;
+  const mk = document.createElement('canvas'); mk.width = cv.width; mk.height = cv.height; if (race.marks) mk.getContext('2d').drawImage(race.marks, 0, 0, mk.width, mk.height); race.marks = mk;
   race.hud = hudLayout(race.cars.length); placeRaceBtn();
 }
 function startRace() {
@@ -1975,8 +1976,26 @@ function startRace() {
     if (mod(ib - ia, n) > n / 2) lane.reverse();
     return { lane, entry: nearIdx(lane[0]), c: d.label, r: hw0 * 2.2 };
   });
+  // Korridor je Streckenpunkt und Seite: eigene Fahrbahn + eigener Rasen, aber nur bis dorthin, wo ein anderer
+  // Streckenabschnitt näher liegt (Rasen zwischen zwei Abschnitten bzw. Brücke ist für die Abkürzung gesperrt)
+  const K = Math.max(6, Math.ceil(hw0 * 2.6 / t.sp)), gw2 = t.gw2 || t.gw, limP = new Float32Array(n), limN = new Float32Array(n);
+  const G = 2 * hw0, gx = Math.ceil(W / G) + 1, gy = Math.ceil(H / G) + 1, cell = Array.from({ length: gx * gy }, () => []);
+  t.pts.forEach((p, i) => { const cx = clamp(Math.floor(p[0] / G), 0, gx - 1), cy = clamp(Math.floor(p[1] / G), 0, gy - 1); cell[cy * gx + cx].push(i); });
+  const nearest = q => { const cx = Math.floor(q[0] / G), cy = Math.floor(q[1] / G); let bi = -1, bd = Infinity;
+    for (let r = 1; r < Math.max(gx, gy); r++) { for (let yy = cy - r; yy <= cy + r; yy++) for (let xx = cx - r; xx <= cx + r; xx++) { if (xx < 0 || yy < 0 || xx >= gx || yy >= gy) continue;
+        for (const j of cell[yy * gx + xx]) { const d = (t.pts[j][0] - q[0]) ** 2 + (t.pts[j][1] - q[1]) ** 2; if (d < bd) { bd = d; bi = j; } } }
+      if (bi >= 0 && Math.sqrt(bd) < (r - 0.5) * G) break; }
+    return bi; };
+  for (let i = 0; i < n; i++) for (const sg of [1, -1]) {
+    const road = t.hw[i] + t.kerbW, full = road + (sg > 0 ? t.gw[i] : gw2[i]); let lim = full;
+    for (let d = road * 0.5; d <= full + 0.01; d += Math.max(2, t.sp * 0.5)) {
+      const q = [t.pts[i][0] + N[i][0] * d * sg, t.pts[i][1] + N[i][1] * d * sg], j = nearest(q);
+      let dj = Math.abs(j - i); dj = Math.min(dj, n - dj); if (dj > K) { lim = Math.max(road, d - t.sp * 0.5); break; }
+    }
+    (sg > 0 ? limP : limN)[i] = lim;
+  }
   const vmax = hw0 * 6.5, carL = hw0 * 0.95, carW = hw0 * 0.5;
-  race = { t, n, hw0, m, N, tan, rad, lapLen, under, pits: pitsL, vmax, carL, carW, lw: Math.max(1.5, m / 320),
+  race = { t, n, hw0, m, N, tan, rad, lapLen, under, pits: pitsL, vmax, carL, carW, lw: Math.max(1.5, m / 320), limP, limN,
     dmgOn: R.damage && pitsL.length > 0, tireOn: R.tires && pitsL.length > 0,   // ohne Boxengasse keine Reparatur möglich → aus
     clock: 0, phase: 'count', cars: [], parts: [], conf: [], last: null, finishOrder: [], endT: 0 };
   // Startaufstellung hinter der Ziellinie, abwechselnd links/rechts
@@ -2054,20 +2073,23 @@ function raceUpdate(dt) {
     const humans = RC.cars.filter(c => !c.bot), pool = humans.length ? humans : RC.cars;
     if (pool.every(c => c.done) || rt - RC.firstT > 25) finishRace();
   }
-  if (RC.phase === 'done') { for (const q of RC.conf) { q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 160 * dt * (RC.m / 700); q.a += q.va * dt; } }
+  if (RC.phase === 'done') { for (const q of RC.conf) { q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 0.25 * dt; q.a += q.va * dt; } }
 }
 function finishRace() {
   const RC = race; RC.phase = 'done'; RC.endT = RC.clock;
   RC.order = RC.cars.slice().sort((a, b) => (b.done - a.done) || (a.done ? a.finishT - b.finishT : b.prog - a.prog));
   const S = RC.m;
-  for (let i = 0; i < 140; i++) RC.conf.push({ x: rnd(0, W), y: rnd(-H * 0.6, -10), vx: rnd(-40, 40) * S / 700, vy: rnd(40, 160) * S / 700, a: rnd(0, TAU), va: rnd(-8, 8), t: 0,
-    col: [RC.order[0].color, '#ffd23f', '#fff', '#ff4d6d', '#4dabf7'][i % 5], w: S * rnd(0.008, 0.016), h: S * rnd(0.004, 0.008) });
+  RC.winBox = winnerBox(); const Q = RC.winBox.q, B = RC.winBox, h = RC.hud;
+  if (h.x < B.x + B.w && B.x < h.x + h.w && h.y < B.y + B.h && B.y < h.y + h.h) { RC.hudHidden = true; raceBtn.classList.add('hidden'); }
+  for (let i = 0; i < 110; i++) RC.conf.push({ x: rnd(0, 1), y: rnd(-0.6, -0.02), vx: rnd(-0.05, 0.05), vy: rnd(0.08, 0.3), a: rnd(0, TAU), va: rnd(-8, 8), t: 0,
+    col: [RC.order[0].color, '#ffd23f', '#fff', '#ff4d6d', '#4dabf7'][i % 5], w: Q * rnd(0.014, 0.026), h: Q * rnd(0.007, 0.013) });
   setTimeout(() => {
     if (!race || race !== RC) return;
     const row = document.createElement('div'); row.className = 'endrow';
     const again = document.createElement('button'); again.textContent = 'Nochmal!'; again.onclick = () => { row.remove(); cancelAnimationFrame(raceRaf); race = null; startRace(); };
     const fin = document.createElement('button'); fin.textContent = 'Fertig'; fin.onclick = () => endRace();
     row.append(again, fin); document.body.append(row);
+    const B = RC.winBox, k = clamp(B.q / 300, 0.6, 1); row.style.cssText = `left:${B.x + (B.w - 5) / 2}px;top:${B.y + B.h - 5 - 14 - 56 * k}px;bottom:auto;transform:translateX(-50%) scale(${k});transform-origin:50% 0`;
   }, 1400);
 }
 function botInput(c, dt) {
@@ -2087,7 +2109,7 @@ function botInput(c, dt) {
     const la = clamp(sp * 0.42, hw0 * 1.4, hw0 * 5), k = Math.max(2, Math.round(la / t.sp)), j = (c.idx + k) % n;
     const off = Math.sin(RC.clock * 0.35 + c.seed) * t.hw[j] * 0.35, nn = RC.N[j];
     tgt = [t.pts[j][0] + nn[0] * off, t.pts[j][1] + nn[1] * off];
-    const K = Math.round(hw0 * 9 / t.sp), lat = (RC.vmax * 0.5) ** 2 / (hw0 * 1.3); vt = RC.vmax * c.skill;
+    const K = Math.round(hw0 * 9 / t.sp), lat = (RC.vmax * 0.6) ** 2 / (hw0 * 1.3); vt = RC.vmax * c.skill;
     for (let q = 2; q < K; q++) { const r = RC.rad[(c.idx + q) % n]; const v = Math.sqrt(lat * r) * c.skill * (1 + q / K * 0.6); if (v < vt) vt = v; }
     if (surfAt(c.x, c.y) === 1) vt = Math.min(vt, RC.vmax * 0.5);
   }
@@ -2098,51 +2120,77 @@ function botInput(c, dt) {
   const fwd = V.dot([c.vx, c.vy], [Math.cos(c.a), Math.sin(c.a)]);
   return { thr: fwd < vt ? 1 : 0, brk: fwd > vt * 1.08 + 2 ? 1 : 0, steer: clamp(da * 2.4, -1, 1) };
 }
+// Arcade-Fahrphysik im Stil klassischer Top-down-Racer (Micro Machines / Corner Cutters):
+// sofortiges Anfahren, direktes Einlenken über Drehrate, leichtes Übersteuern/Driften bei hohem Tempo,
+// federnde Banden und Zusammenstöße mit Drehimpuls, Bremsspuren.
 function stepCar(c, inp, dt) {
-  const RC = race, R = state.race, vmax = RC.vmax;
+  const RC = race, vmax = RC.vmax;
   const surf = surfAt(c.x, c.y), grass = surf === 1;
   const dmgF = race.dmgOn ? 1 - 0.35 * Math.min(1, c.dmg) : 1, tireF = race.tireOn ? c.tire : 1;
-  // Reifen bremsen nicht, sie nehmen nur Haftung: bis ~35 % Restprofil volle Haftung, darunter rutschen die Autos in Kurven
-  const tg = clamp(tireF / 0.35, 0, 1), top = vmax * (grass ? 0.55 : 1) * dmgF * (c.bot ? c.skill : 1), grip = (grass ? 0.7 : 1) * (0.18 + 0.82 * tg * tg);
+  // Reifen bremsen nicht, sie nehmen nur Haftung: bis ~35 % Restprofil volle Haftung, darunter rutschen die Autos stark
+  const tg = clamp(tireF / 0.35, 0, 1), top = vmax * (grass ? 0.55 : 1) * dmgF * (c.bot ? c.skill : 1), grip = (grass ? 0.6 : 1) * (0.22 + 0.78 * tg * tg);
   let f = [Math.cos(c.a), Math.sin(c.a)];
   let vf = c.vx * f[0] + c.vy * f[1];
-  // Lenken (abhängig von Tempo und Haftung)
-  // an der Bande (Tempo ~0) mit Gas/Bremse trotzdem etwas drehen können
-  const sf = Math.max(clamp(Math.abs(vf) / (vmax * 0.3), 0, 1) * (1 - 0.3 * clamp(Math.abs(vf) / vmax, 0, 1)), inp.thr || inp.brk ? 0.4 : 0);
-  const sdir = Math.abs(vf) > vmax * 0.05 ? Math.sign(vf) : inp.brk && !inp.thr ? -1 : 1;
-  c.st = (c.st || 0) + (inp.steer - (c.st || 0)) * Math.min(1, 14 * dt);   // Lenkung leicht geglättet (Tastatur)
-  c.a += c.st * 3.1 * sf * sdir * dt;
+  // Lenken: Drehrate, schon bei wenig Tempo voll da; im Stand mit Gas/Bremse etwas drehbar
+  c.st = (c.st || 0) + (inp.steer - (c.st || 0)) * Math.min(1, 16 * dt);
+  const spd = Math.abs(vf), sf = Math.max(clamp(spd / (vmax * 0.12), 0, 1) * (1 - 0.18 * clamp(spd / vmax, 0, 1)), inp.thr || inp.brk ? 0.45 : 0);
+  const sdir = spd > vmax * 0.04 ? Math.sign(vf) : inp.brk && !inp.thr ? -1 : 1;
+  const wT = c.st * 4.2 * sf * sdir * (0.75 + 0.25 * grip);
+  c.w = (c.w || 0) + (wT - (c.w || 0)) * Math.min(1, 12 * dt);   // Drehimpuls (Stöße) klingt schnell ab
+  c.a += c.w * dt;
   f = [Math.cos(c.a), Math.sin(c.a)]; const r = [-f[1], f[0]];
   vf = c.vx * f[0] + c.vy * f[1]; let vl = c.vx * r[0] + c.vy * r[1];
-  const acc = vmax * 0.9 * (grass ? 0.7 : 1);
-  if (inp.thr) vf += acc * inp.thr * dt;
-  if (inp.brk) { if (vf > 2) vf = Math.max(0, vf - vmax * 2.2 * inp.brk * dt); else vf = Math.max(-vmax * 0.35, vf - acc * 0.6 * inp.brk * dt); }
-  if (!inp.thr && !inp.brk) vf *= 1 - Math.min(1, (c.done ? 1.4 : grass ? 1.6 : 0.6) * dt);
-  if (vf > top) vf -= (vf - top) * Math.min(1, 2.5 * dt);
-  // Seitenführung: begrenzte Querkraft. Volle Haftung hält das Auto in der Spur, abgefahrene Reifen/Rasen lassen es rutschen.
-  const latMax = vmax * 10 * grip * grip * dt; vl -= Math.sign(vl) * Math.min(Math.abs(vl), latMax); vl *= Math.exp(-2 * grip * dt);
+  const acc = vmax * 1.7 * (grass ? 0.6 : 1);
+  if (inp.thr && !c.done) vf += acc * inp.thr * dt * (vf < 0 ? 2.5 : 1);
+  if (inp.brk && !c.done) { if (vf > 2) vf = Math.max(0, vf - vmax * 3 * inp.brk * dt); else vf = Math.max(-vmax * 0.4, vf - acc * 0.7 * inp.brk * dt); }
+  if (!inp.thr && !inp.brk || c.done) vf *= 1 - Math.min(1, (c.done ? 1.4 : grass ? 1.8 : 0.7) * dt);
+  if (vf > top) vf -= (vf - top) * Math.min(1, 3 * dt);
+  // Seitenführung: begrenzte Querkraft. Mit vollen Reifen nur leichtes Driften bei Vollgas und vollem Einschlag.
+  const latMax = vmax * 5.2 * grip * dt; vl -= Math.sign(vl) * Math.min(Math.abs(vl), latMax); vl *= Math.exp(-1.5 * grip * dt);
+  c.slip = Math.abs(vl) / vmax;
   c.vx = f[0] * vf + r[0] * vl; c.vy = f[1] * vf + r[1] * vl;
   // Reifenverschleiß
   const dist = Math.hypot(c.vx, c.vy) * dt;
-  if (race.tireOn && dist > 0) c.tire = Math.max(0, c.tire - dist * (grass ? 3.2 : 1) * (1 + 0.5 * Math.abs(c.st) * clamp(Math.abs(vf) / vmax, 0, 1)) / (RC.lapLen * 4));
+  if (race.tireOn && dist > 0) c.tire = Math.max(0, c.tire - dist * (grass ? 3.2 : 1) * (1 + 0.5 * Math.abs(c.st) * clamp(Math.abs(vf) / vmax, 0, 1) + 2 * c.slip) / (RC.lapLen * 4));
+  // Bremsspuren beim Driften / Vollbremsen auf Asphalt
+  const skid = surf === 2 && (c.slip > 0.16 || (inp.brk && vf > vmax * 0.45));
+  if (skid && c.lastSkid) skidMark(c, c.lastSkid, Math.min(1, c.slip * 2 + 0.25));
+  c.lastSkid = skid ? [[c.x - f[0] * RC.carL * 0.3 + r[0] * RC.carW * 0.42, c.y - f[1] * RC.carL * 0.3 + r[1] * RC.carW * 0.42], [c.x - f[0] * RC.carL * 0.3 - r[0] * RC.carW * 0.42, c.y - f[1] * RC.carL * 0.3 - r[1] * RC.carW * 0.42]] : null;
   // Bewegen mit Bande
   const nx = c.x + c.vx * dt, ny = c.y + c.vy * dt;
-  if (carFree(nx, ny, c.a)) { c.x = nx; c.y = ny; return; }
+  if (carFree(c, nx, ny, c.a)) { c.x = nx; c.y = ny; return; }
   // Normale der Bande aus der Umgebung schätzen
   let sx = 0, sy = 0; const rr = RC.carL * 0.7;
-  for (let k = 0; k < 16; k++) { const a = k / 16 * TAU, dx = Math.cos(a), dy = Math.sin(a); if (!surfAt(nx + dx * rr, ny + dy * rr)) { sx += dx; sy += dy; } }
+  for (let k = 0; k < 16; k++) { const a = k / 16 * TAU, dx = Math.cos(a), dy = Math.sin(a); if (!passable(c, nx + dx * rr, ny + dy * rr)) { sx += dx; sy += dy; } }
   const nl = Math.hypot(sx, sy); let nrm = nl > 0 ? [-sx / nl, -sy / nl] : V.norm([-c.vx, -c.vy]);
   const vn = c.vx * nrm[0] + c.vy * nrm[1];
   if (vn < 0) {
-    c.vx -= nrm[0] * vn * 1.35; c.vy -= nrm[1] * vn * 1.35; c.vx *= 0.8; c.vy *= 0.8;
-    const imp = -vn / vmax; if (race.dmgOn && imp > 0.12) c.dmg = Math.min(1, c.dmg + imp * 0.3);
+    c.vx -= nrm[0] * vn * 1.55; c.vy -= nrm[1] * vn * 1.55; c.vx *= 0.85; c.vy *= 0.85;   // federnde Bande
+    const imp = -vn / vmax;
+    c.w = (c.w || 0) + Math.sign(V.cross(nrm, f) || 1) * imp * 6;                     // schräg angefahren → Auto dreht sich weg
+    if (race.dmgOn && imp > 0.18) c.dmg = Math.min(1, c.dmg + (imp - 0.1) * 0.3);
     if (imp > 0.25) for (let k = 0; k < 4; k++) RC.parts.push({ x: nx, y: ny, vx: rnd(-30, 30), vy: rnd(-30, 30), r: RC.carW * 0.18, life: 0.35, t: 0, col: [255, 210, 63] });
   }
-  if (!carFree(c.x, c.y, c.a)) { c.x += nrm[0] * 1.2; c.y += nrm[1] * 1.2; }
+  c.lastSkid = null;
+  if (!carFree(c, c.x, c.y, c.a)) { c.x += nrm[0] * 1.2; c.y += nrm[1] * 1.2; }
 }
-function carFree(x, y, a) {
+function skidMark(c, prev, a) {
+  const RC = race, f = [Math.cos(c.a), Math.sin(c.a)], r = [-f[1], f[0]], g = RC.marks.getContext('2d');
+  const cur = [[c.x - f[0] * RC.carL * 0.3 + r[0] * RC.carW * 0.42, c.y - f[1] * RC.carL * 0.3 + r[1] * RC.carW * 0.42], [c.x - f[0] * RC.carL * 0.3 - r[0] * RC.carW * 0.42, c.y - f[1] * RC.carL * 0.3 - r[1] * RC.carW * 0.42]];
+  g.setTransform(DPR, 0, 0, DPR, 0, 0); g.lineCap = 'round'; g.strokeStyle = `rgba(10,10,14,${(0.32 * a).toFixed(3)})`; g.lineWidth = RC.carW * 0.2;
+  g.beginPath(); for (let k = 0; k < 2; k++) { g.moveTo(...prev[k]); g.lineTo(...cur[k]); } g.stroke();
+}
+// befahrbar für dieses Auto: Straße/Rasen/Box UND im Korridor des eigenen Streckenabschnitts
+function passable(c, x, y) {
+  const s = surfAt(x, y); if (!s) return false; if (s === 3) return true;
+  const RC = race, P = RC.t.pts; let bi = c.idx, bd = Infinity;
+  for (let k = -20; k <= 30; k++) { const j = mod(c.idx + k, RC.n), d = (P[j][0] - x) ** 2 + (P[j][1] - y) ** 2; if (d < bd) { bd = d; bi = j; } }
+  const d = (x - P[bi][0]) * RC.N[bi][0] + (y - P[bi][1]) * RC.N[bi][1];
+  return d >= 0 ? d <= RC.limP[bi] : -d <= RC.limN[bi];
+}
+function carFree(c, x, y, a) {
   const RC = race, f = [Math.cos(a), Math.sin(a)], r = [-f[1], f[0]], hl = RC.carL * 0.48, hw = RC.carW * 0.48;
-  for (const [u, v] of [[hl, hw], [hl, -hw], [-hl, hw], [-hl, -hw], [hl, 0], [-hl, 0]]) if (!surfAt(x + f[0] * u + r[0] * v, y + f[1] * u + r[1] * v)) return false;
+  for (const [u, v] of [[hl, hw], [hl, -hw], [-hl, hw], [-hl, -hw], [hl, 0], [-hl, 0]]) if (!passable(c, x + f[0] * u + r[0] * v, y + f[1] * u + r[1] * v)) return false;
   return true;
 }
 function collideCars() {
@@ -2151,11 +2199,12 @@ function collideCars() {
     const a = cs[i], b = cs[j]; if (RC.under[a.idx] !== RC.under[b.idx]) continue;   // Brücke: unterschiedliche Ebenen
     const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy); if (d >= rc * 2 || d < 1e-6) continue;
     const nx = dx / d, ny = dy / d, ov = (rc * 2 - d) / 2;
-    if (carFree(a.x - nx * ov, a.y - ny * ov, a.a)) { a.x -= nx * ov; a.y -= ny * ov; }
-    if (carFree(b.x + nx * ov, b.y + ny * ov, b.a)) { b.x += nx * ov; b.y += ny * ov; }
+    if (carFree(a, a.x - nx * ov, a.y - ny * ov, a.a)) { a.x -= nx * ov; a.y -= ny * ov; }
+    if (carFree(b, b.x + nx * ov, b.y + ny * ov, b.a)) { b.x += nx * ov; b.y += ny * ov; }
     const rel = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
-    if (rel < 0) { const k = -rel * 0.6; a.vx -= nx * k; a.vy -= ny * k; b.vx += nx * k; b.vy += ny * k;
-      if (race.dmgOn && -rel > RC.vmax * 0.2) { const dd = -rel / RC.vmax * 0.18; a.dmg = Math.min(1, a.dmg + dd); b.dmg = Math.min(1, b.dmg + dd); } }
+    if (rel < 0) { const k = -rel * 0.85; a.vx -= nx * k; a.vy -= ny * k; b.vx += nx * k; b.vy += ny * k;
+      const sp = -rel / RC.vmax; a.w = (a.w || 0) + Math.sign(V.cross([Math.cos(a.a), Math.sin(a.a)], [nx, ny]) || 1) * sp * 4; b.w = (b.w || 0) - Math.sign(V.cross([Math.cos(b.a), Math.sin(b.a)], [nx, ny]) || 1) * sp * 4;
+      if (race.dmgOn && -rel > RC.vmax * 0.3) { const dd = (-rel / RC.vmax - 0.2) * 0.12; a.dmg = Math.min(1, a.dmg + dd); b.dmg = Math.min(1, b.dmg + dd); } }
   }
 }
 
@@ -2209,7 +2258,7 @@ function drawPitRing(c, frac, lw) {
 const fmtT = s => { s = Math.max(0, s); const mm = Math.floor(s / 60), ss = s - mm * 60; return `${String(mm).padStart(2, '0')}:${ss.toFixed(1).padStart(4, '0')}`; };
 function drawHud() {
   const RC = race, R = state.race, h = RC.hud, fs = h.fs, rt = RC.phase === 'count' ? 0 : (RC.phase === 'done' ? RC.endT : RC.clock) - COUNT;
-  if (h.mode === 'btn') return;   // nur der Knopf passt hin
+  if (h.mode === 'btn' || RC.hudHidden) return;   // nur der Knopf passt hin / vom Siegerbild verdeckt
   ctx.save();
   const bg = h.free ? '#16161a' : 'rgba(22,22,26,0.85)';
   rrect(h.x + fs * 0.25, h.y + fs * 0.25, h.w, h.h, fs * 0.6); ctx.fillStyle = '#ffd23f'; ctx.fill();
@@ -2271,12 +2320,31 @@ function drawCountdown() {
   ctx.restore();
 }
 function burst(cx, cy, r1, r2, k, rot) { ctx.beginPath(); for (let i = 0; i < k * 2; i++) { const a = rot + i / (k * 2) * TAU, r = i % 2 ? r2 : r1; ctx.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); } ctx.closePath(); }
+// größtes hindernisfreies Feld für das Siegerbild (Seitenverhältnis 1 : 1,1 plus Knopfzeile)
+function winnerBox() {
+  const M = race.mask, cs = 6, gw = Math.ceil(M.w / cs), gh = Math.ceil(M.h / cs), S = new Int32Array((gw + 1) * (gh + 1)), occ = new Uint8Array(gw * gh);
+  for (let y = 0; y < M.h; y++) for (let x = 0; x < M.w; x++) if (M.obst[y * M.w + x]) occ[Math.floor(y / cs) * gw + Math.floor(x / cs)] = 1;
+  for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) S[(y + 1) * (gw + 1) + x + 1] = occ[y * gw + x] + S[y * (gw + 1) + x + 1] + S[(y + 1) * (gw + 1) + x] - S[y * (gw + 1) + x];
+  const sum = (x0, y0, x1, y1) => S[y1 * (gw + 1) + x1] - S[y0 * (gw + 1) + x1] - S[y1 * (gw + 1) + x0] + S[y0 * (gw + 1) + x0];
+  const fit = q => { const w = q * 1.15, h = q * 1.05 + 74, ed = 6; if (w + 2 * ed > W || h + 2 * ed > H) return null; let best = null;
+    for (let y = ed; y + h + ed <= H; y += 6) for (let x = ed; x + w + ed <= W; x += 6) {
+      if (sum(Math.floor(x / cs), Math.floor(y / cs), Math.min(gw, Math.ceil((x + w) / cs)), Math.min(gh, Math.ceil((y + h) / cs)))) continue;
+      const sc = Math.hypot(x + w / 2 - W / 2, y + h / 2 - H / 2); if (!best || sc < best.sc) best = { x, y, w, h, q, sc }; }
+    return best; };
+  let lo = 40, hi = Math.min(W / 1.15, H - 74), best = fit(lo);
+  for (let k = 0; k < 14 && best; k++) { const mid = (lo + hi) / 2, b = fit(mid); if (b) { best = b; lo = mid; } else hi = mid; }
+  return best || { x: 6, y: 6, w: W - 12, h: H - 12, q: Math.min(W, H - 74) * 0.8 };
+}
 function drawWinner() {
-  const RC = race, tt = RC.clock - RC.endT, S = Math.min(W, H), win = RC.order[0], cx = W / 2, cy = H * 0.38;
+  const RC = race, tt = RC.clock - RC.endT, B = RC.winBox || (RC.winBox = winnerBox()), S = B.q, win = RC.order[0], cx = B.x + B.w / 2, cy = B.y + S * 0.5;
   ctx.save();
-  ctx.fillStyle = `rgba(0,0,0,${Math.min(0.6, tt * 1.4)})`; ctx.fillRect(0, 0, W, H);
+  // Comic-Feld: alles bleibt innerhalb des hindernisfreien Bereichs
+  const pr = S * 0.05, pin = Math.min(1, tt * 4);
+  rrect(B.x + 5, B.y + 5, B.w - 5, B.h - 5, pr); ctx.fillStyle = '#ffd23f'; ctx.globalAlpha = pin; ctx.fill();
+  rrect(B.x, B.y, B.w - 5, B.h - 5, pr); ctx.fillStyle = '#16161a'; ctx.fill(); ctx.globalAlpha = 1;
+  ctx.save(); rrect(B.x, B.y, B.w - 5, B.h - 5, pr); ctx.clip();
   // Strahlen
-  const rays = 20, R0 = Math.hypot(W, H);
+  const rays = 20, R0 = Math.hypot(B.w, B.h);
   ctx.globalAlpha = Math.min(1, tt * 2) * 0.9;
   for (let i = 0; i < rays; i++) { const a = tt * 0.35 + i / rays * TAU; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R0, a, a + TAU / rays / 2); ctx.closePath(); ctx.fillStyle = i % 2 ? '#16161a' : win.color; ctx.fill(); }
   ctx.globalAlpha = 1;
@@ -2301,8 +2369,9 @@ function drawWinner() {
   ctx.restore();
   const p2 = clamp((tt - 0.5) / 0.35, 0, 1);
   ctx.save(); ctx.globalAlpha = p2; ctx.translate(cx, cy + br * 0.98); ctx.rotate(0.04);
-  ctx.font = `${Math.round(S * 0.075)}px Bangers, Impact, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const nm = win.name + '  ·  ' + fmtT(win.finishT);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const nm = win.name + '  ·  ' + fmtT(win.finishT); let nf = S * 0.075; ctx.font = `${Math.round(nf)}px Bangers, Impact, sans-serif`;
+  const mw = ctx.measureText(nm).width; if (mw > B.w * 0.8) { nf *= B.w * 0.8 / mw; ctx.font = `${Math.round(nf)}px Bangers, Impact, sans-serif`; }
   const tw = ctx.measureText(nm).width + S * 0.06, th = S * 0.1;
   rrect(-tw / 2 + S * 0.01, -th / 2 + S * 0.012, tw, th, th * 0.3); ctx.fillStyle = '#111'; ctx.fill();
   rrect(-tw / 2, -th / 2, tw, th, th * 0.3); ctx.fillStyle = win.color; ctx.fill(); ctx.strokeStyle = '#111'; ctx.lineWidth = S * 0.008; ctx.stroke();
@@ -2311,12 +2380,14 @@ function drawWinner() {
   if (rest) { ctx.font = `${Math.round(S * 0.04)}px Bangers, Impact, sans-serif`; ctx.lineWidth = S * 0.008; ctx.strokeText(rest, 0, th * 0.95); ctx.fillStyle = '#ffd23f'; ctx.fillText(rest, 0, th * 0.95); }
   ctx.restore();
   // Konfetti
-  for (const q of RC.conf) { if (q.y > H + 20) continue; ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.a); ctx.fillStyle = q.col; ctx.fillRect(-q.w / 2, -q.h / 2, q.w, q.h * (0.4 + 0.6 * Math.abs(Math.sin(q.a * 2)))); ctx.restore(); }
+  for (const q of RC.conf) { const x = B.x + q.x * B.w, y = B.y + q.y * B.h; if (q.y > 1.05) continue; ctx.save(); ctx.translate(x, y); ctx.rotate(q.a); ctx.fillStyle = q.col; ctx.fillRect(-q.w / 2, -q.h / 2, q.w, q.h * (0.4 + 0.6 * Math.abs(Math.sin(q.a * 2)))); ctx.restore(); }
+  ctx.restore();
+  rrect(B.x, B.y, B.w - 5, B.h - 5, pr); ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(3, S * 0.012); ctx.globalAlpha = pin; ctx.stroke();
   ctx.restore();
 }
 function renderRace() {
   const RC = race, time = RC.clock;
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(RC.bg, 0, 0);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(RC.bg, 0, 0); ctx.drawImage(RC.marks, 0, 0);
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   const lw = RC.lw, L = RC.carL, Wd = RC.carW;
   const under = RC.cars.filter(c => RC.under[c.idx]), over = RC.cars.filter(c => !RC.under[c.idx]);
