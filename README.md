@@ -86,7 +86,16 @@ von oben im Comic-Stil** generiert.
     - **Boxenstopp:** Anhalten in der Boxengasse setzt Schaden und Reifen zurück und dauert die eingestellte Zeit. Ein Fortschrittsring wird angezeigt.
     - **Bots** fahren selbstständig, auch an die Box, wenn Schaden oder Reifen schlecht sind.
     - **Rennende:** wenn alle menschlichen Fahrer im Ziel sind (ohne Menschen: alle Autos), spätestens 25 s nach dem Sieger. Der Sieger wird mit einer Comic-Animation gezeigt: Strahlen, Starburst, „SIEG!“, Zeit, Plätze 2/3, Konfetti. Danach folgen die Buttons „Nochmal!“ und „Fertig“. Das Siegerbild ist ein Comic-Feld in der größten Fläche **ohne Hindernisse** (über der Strecke ist erlaubt); nichts davon liegt auf einem Hindernis. Überdeckt es die Rennanzeige, wird diese ausgeblendet.
-    - Während des Rennens sitzt der Button als „✕“ in der Anzeige; Escape beendet das Rennen ebenfalls.
+    - Während des Rennens sitzen drei Knöpfe im Kopf der Anzeige: **Vollbild/Vollbild beenden** (fordert den Browser per Fullscreen-API zum Wechsel auf; fehlt, wenn der Browser das nicht kann, z. B. iPhone), **Ton an/aus** (wird gespeichert) und **✕ Beenden**. Escape beendet das Rennen ebenfalls.
+    - **Drift-Boost:** Wer länger als ca. 0,55 s driftet, bekommt danach 0,9 s Boost (+25 % Höchsttempo, +50 % Beschleunigung, Auspuffflamme in Autofarbe).
+21. **Sound-Konzept** (alles per Web Audio synthetisiert, keine Audiodateien):
+    - **Musik ist die Hauptebene:** dynamische Musik (Am–F–C–G, 136 BPM). Mit der Intensität kommen Schichten dazu: Kick und Bass immer, dann Hi-Hats, Snare, Arpeggio, Stabs. Die Intensität steigt, je enger das Feld beieinander liegt; in der letzten Runde (des Führenden) steigt sie stark, und das Tempo geht auf 152 BPM.
+    - **Motoren nur als Textur darunter:** Alle Autos nutzen denselben Motorklang. Die Tonhöhe folgt dem Tempo, die Lautstärke dem Betrag der Tempoänderung (Gas geben und Bremsen laut, konstantes Fahren fast still). Alle Motoren zusammen laufen über einen Bus mit fester Obergrenze.
+    - **Priorisierung:** Höchstens 2–3 Motoren sind laut, nämlich Zweikämpfe (geringer Abstand), Überholer und der Führende, menschliche Fahrer leicht bevorzugt. Alle anderen werden geduckt (12 %).
+    - **Ereignis-Sounds** (kurz, prägnant, im Stereobild an der Position des Autos): Drift, Kollision, Boost, Überholen, Rundenabschluss, letzte Runde, Zieleinlauf, Sieger-Fanfare, Startampel-Töne.
+    - **Jedes Ereignis ist gleichzeitig am Auto sichtbar:** Drift → Partikel in Autofarbe + Bremsspuren; Kollision → Funken + Splitter in Autofarbe; Boost → Auspuffflamme + Ring; Überholen → Ring + „▲“; Runde → Ring + „R x/N“; letzte Runde → „LETZTE RUNDE!“; Ziel → Konfetti-Explosion + 🏁. Kräftiges Beschleunigen zeigt eine kleine Auspuffflamme.
+    - **Persönliches Feedback** über die Vibration des eigenen Gamepads (Gas, Driften/Grip-Verlust, Rasen, Stöße), unabhängig vom Ton-Knopf. Den Controller-Lautsprecher (z. B. DualSense) können Browser nicht ansprechen, das geht daher nicht.
+
 
 ## Entscheidungen
 | Datum | Entscheidung | Begründung |
@@ -269,13 +278,21 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
     - Beschleunigung 1,7·vmax/s (Rasen 60 %), Bremse 3·vmax/s, rückwärts bis 0,4·vmax
     - Lenken über eine Drehrate: Ziel 4,2 rad/s × Lenkeingabe, voll ab 12 % vmax, bei Höchsttempo −18 %. `c.w` folgt dem Ziel mit Rate 12/s; Stöße addieren Drehimpuls.
     - Haftung: Rasen 0,6; Reifen volle Haftung bis 35 % Restprofil, darunter quadratisch fallend bis 0,22
-    - Seitenführung als begrenzte Querkraft `5,2·vmax·grip` pro Sekunde: leichter Drift bei Vollgas mit vollem Einschlag, mit leeren Reifen starkes Rutschen. `c.slip` = Querschlupf/vmax.
-    - Bremsspuren: bei Schlupf > 0,16 oder Vollbremsung auf Asphalt; sie werden auf die Ebene `race.marks` gezeichnet (`skidMark`) und bleiben das ganze Rennen.
+    - Seitenführung als begrenzte Querkraft `2,9·vmax·grip` pro Sekunde: Drift ab ca. 83 % Tempo mit vollem Einschlag, mit leeren Reifen starkes Rutschen. `c.slip` = Querschlupf/vmax.
+    - Drift = Asphalt, Schlupf > 0,14, Tempo > 0,35·vmax; Boost nach Drift > 0,55 s.
+    - Bremsspuren: bei Schlupf > 0,2 oder Vollbremsung auf Asphalt; sie werden auf die Ebene `race.marks` gezeichnet (`skidMark`) und bleiben das ganze Rennen.
     - Bandenstoß: Normale aus 16 Proben, Rückprall 1,55, Restgeschwindigkeit 85 %, Drehimpuls 6·Aufprall, Schaden 0,3·(Aufprall − 0,1) ab 18 % vmax
     - Auto gegen Auto: Impuls 0,85·Relativgeschwindigkeit, Drehimpuls 4·Aufprall, Schaden ab 30 % vmax
     - An der Bande kann man mit Gas/Bremse auch im Stand lenken.
     - Reifenverschleiß ∝ Strecke (Rasen ×3,2, Lenken bis ×1,5, Driften zusätzlich), etwa 4 Runden bis leer
   - Siegerbild: `winnerBox()` sucht per Binärsuche das größte Feld (Breite 1,15·q, Höhe 1,05·q + Knopfzeile) ohne Hindernispixel, möglichst mittig. `drawWinner()` zeichnet alles in dieses Feld (Clip), Konfetti in Feldkoordinaten. Die Knöpfe `.endrow` werden unten im Feld platziert und mitskaliert.
+  - **Sound** (`SND`, `MUS`): `sndInit()` erzeugt den AudioContext beim Klick auf „Rennen starten!“ (Browser verlangen eine Nutzergeste). Kette: Quellen → Busse `music` 0,5 / `sfx` 0,55 / `eng` 0,16 (Motor-Obergrenze) → `master` (0 bei Ton aus) → Kompressor.
+    - `raceEvent(type, c, mag)` ist der zentrale Ereignispunkt. Er erzeugt sofort die sichtbaren Effekte (`RC.parts`, `RC.fx` mit Ringen und Pops), legt das Ereignis in `RC.ev` ab und zählt es in `RC.stats`. Abklingzeiten je Auto: Drift 0,8 s, Treffer 0,15 s, Überholen 0,8 s.
+    - `sndUpdate(dt)` läuft je Bild in `raceLoop` (nicht in `raceStep`, daher still in Tests). Es spielt die Ereignisse (`playEvent`), stellt die Musikintensität (`MUS.I`, Nähe aufeinanderfolgender Autos im Fortschritt + letzte Runde) und die Motorstimmen ein (`engVoice`: Sägezahn + Sub, Tiefpass, Panner). Fehler im Ton werden abgefangen und halten das Rennen nicht an.
+    - Motorlautstärke: geglättete tatsächliche Tempoänderung (`c.sndAc`), Attack schnell, Release langsam; Summe auf 1,3 normiert.
+    - `haptics(dt)`: alle 0,1 s `vibrationActuator.playEffect('dual-rumble')` je Gamepad-Spieler; schwach = Gas + Schlupf + Rasen, stark = Stöße (`c.hitR`).
+    - Musik-Sequenzer `musStart/musTick/musStep`: setInterval 25 ms mit 0,12 s Vorlauf. Start bei „LOS“, Stopp bei Rennende.
+  - Effekte: `drawFx()` (Ringe, Text-Pops über dem Auto), Auspuffflamme in `drawCar` (`c.boost`, `c.accN`). Bremsspuren verblassen alle 0,5 s um 4 %.
   - `botInput()`: Zielpunkt voraus auf der Mittellinie mit seitlichem Versatz, Zieltempo aus den kommenden Kurvenradien, Box bei Schaden > 0,7 oder Reifen < 0,25, rückwärts bei Festfahren.
   - Steuerung `readCtrl()`:
     - k1: WASD; k2: Pfeiltasten
@@ -291,6 +308,11 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
     - Beamer 1280×720: 3 Bots fahren 2 Runden in etwa 21 s, Boxenstopps finden statt, keine Fehler
     - Spielerauto mit Tastatur: fährt, prallt an der Bande ab, nimmt Schaden und lässt sich von der Bande wegdrehen
     - Handy 449×830 mit Brücke und 4 Bots: Anzeige liegt im freien Bereich (Stufe `mini`), Autos fahren über und unter der Brücke
+    - Version 5.3 (Sound):
+      - Echtzeittest mit AudioContext: Startampel-Töne, Musik ab „LOS“, Ereignisse werden gespielt, Ton-Knopf schaltet `master` auf 0, keine Fehler.
+      - Motorpegel beim Mitschwimmen nahe 0, laut nur bei Tempowechseln.
+      - Bot-Rennen mit 6 Bots über 3 Runden: ca. 27 Drifts, 8–16 Boosts, 13–18 Überholmanöver, alle Runden- und Zielereignisse.
+      - Nicht getestet: echtes Hörerlebnis (Lautstärkeverhältnisse) und Gamepad-Vibration an echter Hardware.
     - Version 5.2:
       - Abkürzungstest auf dem Handy-Layout mit Brücke: 58 Querfahrten mit Vollgas auf nahe Nachbarabschnitte. Ohne Sperre erreichten 24 den fremden Abschnitt, mit Sperre keine.
       - Maßstab 15–35 % auf 1280×720 und 1920×1080 erzeugt Strecken in höchstens ca. 2,2 s.
@@ -342,6 +364,7 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
 - [ ] Test am echten Handy und mit dem Beamer, Feedback zu Bedienung und Optik einholen
 - [ ] Rennen am Beamer mit echten Spielern und Gamepads testen, Fahrgefühl (Tempo, Haftung, Schaden) feinjustieren
 - [ ] Optional: Touch-Steuerung für das Handy
+- [ ] Sound am echten Beamer/Lautsprecher abhören und Pegel (Musik/Motoren/Ereignisse) feinjustieren
 - [ ] Verhalten bei geänderter Bildschirmgröße bzw. Auflösung (Objekte und Strecke skalieren?)
 - [ ] Optional: Undo/Redo für Objektänderungen
 - [ ] Optional: Länge von Geraden bzw. Radius von Kurven einstellbar machen
