@@ -49,6 +49,7 @@ body.proj #cv{cursor:none}
 .box h2{font:400 32px/1.05 Bangers,Impact,sans-serif;letter-spacing:.5px;margin:0 0 8px;color:#e8312f}
 .box p,.box li{margin:0 0 8px;font-size:16px}
 .box ul{padding-left:20px;margin:0 0 10px}
+.box .tech{font-size:13px;opacity:.6}
 .box .row{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px}
 .box button{min-height:44px;padding:10px 18px;font:700 16px inherit;font-family:inherit;border:3px solid #111;border-radius:10px;background:#ffd23f;color:#111;cursor:pointer}
 .box.busy{box-shadow:8px 8px 0 #ffd23f;text-align:center}
@@ -72,6 +73,10 @@ body.proj #cv{cursor:none}
 .racebtn{position:fixed;left:10px;top:10px;z-index:7;font:400 22px/1 Bangers,Impact,sans-serif;letter-spacing:.5px;padding:9px 14px;min-height:44px;
   background:#ffd23f;color:#111;border:3px solid #fff;border-radius:12px;box-shadow:4px 4px 0 #e8312f;cursor:pointer}
 .hbtn{display:flex;align-items:center;justify-content:center;padding:0}
+/* Vollbild-Knopf: dauerhaft oben rechts, in der Projektion unaufdringlich */
+.racebtn.fsbtn{left:auto;right:10px;top:10px;width:44px;height:44px;min-height:0;z-index:11;font-size:20px;box-shadow:3px 3px 0 #ffd23f;transition:opacity .2s}
+body.proj .racebtn.fsbtn{opacity:.28}
+body.proj .racebtn.fsbtn:hover,body.proj .racebtn.fsbtn:focus-visible{opacity:1}
 .racebtn.stop{background:#16161a;color:#fff;border-color:#fff;box-shadow:4px 4px 0 #ffd23f;font-size:18px}
 .lobby{width:min(400px,calc(100vw - 16px))}
 .lobby .sec{font:400 19px/1 Bangers,Impact,sans-serif;letter-spacing:.5px;color:#ffd23f;margin:10px 10px 6px;display:flex;align-items:center;gap:8px}
@@ -108,7 +113,7 @@ body.proj #cv{cursor:none}
 <button id="startBtn" class="start hidden">Jetzt loslegen</button>
 <button id="raceBtn" class="racebtn hidden" aria-label="Rennen">🏁 Rennen</button>
 <button id="sndBtn" class="racebtn stop hbtn hidden" aria-label="Ton aus"></button>
-<button id="fsBtn" class="racebtn stop hbtn hidden" aria-label="Vollbild"></button>
+<button id="fsBtn" class="racebtn stop hbtn fsbtn" aria-label="Vollbild"></button>
 <div id="guidebar" class="bar hidden">
   <span>Gewünschte Strecke mit dem Finger nachzeichnen</span>
   <button id="gbUndo">Zurück</button>
@@ -847,10 +852,26 @@ function openChangeMenu(o, p) {
 function removeObj(o) { state.failTrack = null; state.objects = state.objects.filter(x => x !== o); if (state.selected === o) state.selected = null; if (o.piece) state.track = null; save(); draw(); }
 function setMode(md) { state.mode = md; document.body.classList.toggle('proj', md === 'proj'); if (md === 'proj') state.selected = null; save(); draw(); }
 function toggleFS() {
-  try {
-    if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-    else { const el = document.documentElement, f = el.requestFullscreen || el.webkitRequestFullscreen; const r = f && f.call(el); if (r && r.catch) r.catch(() => {}); }
-  } catch (e) {}
+  const d = document, el = d.documentElement;
+  if (d.fullscreenElement || d.webkitFullscreenElement) { try { const r = (d.exitFullscreen || d.webkitExitFullscreen).call(d); if (r && r.catch) r.catch(() => {}); } catch (e) {} return; }
+  const f = el.requestFullscreen || el.webkitRequestFullscreen, ok = d.fullscreenEnabled || d.webkitFullscreenEnabled;
+  if (!f || !ok) { fsHelp(!f ? 'API fehlt' : 'fullscreenEnabled = false'); return; }
+  try { const r = f.call(el, { navigationUI: 'hide' }); if (r && r.catch) r.catch(err => fsHelp((err && err.name) || 'abgelehnt')); }
+  catch (e) { fsHelp(e.name || 'Fehler'); }
+}
+// Erklärung, warum der Browser kein Vollbild erlaubt, und was stattdessen hilft
+function fsHelp(why) {
+  const ua = navigator.userAgent, touchMac = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;
+  const phone = /iPhone|iPod/.test(ua) || (touchMac && Math.min(screen.width, screen.height) < 500);
+  let framed = true; try { framed = window.self !== window.top; } catch (e) {}
+  const p = [];
+  if (phone) p.push('Auf dem iPhone erlaubt Apple Vollbild nur für Videos, nicht für Webseiten. Das gilt für Safari und alle anderen iPhone-Browser, auch in der Desktop-Ansicht.',
+    'Tipp: Handy quer halten. Für den Beamer am besten einen Laptop oder ein Android-Gerät mit Chrome oder Edge verwenden.');
+  else if (framed) p.push('Die Seite läuft eingebettet in einem Rahmen (z. B. in der Claude-App, neben dem Chat oder auf der Artifact-Seite). Dieser Rahmen gibt Vollbild nicht frei, das kann die Seite selbst nicht ändern.',
+    'Tipp: Am Computer das Browser-Vollbild nutzen: F11 (Windows/Linux) bzw. Ctrl+Cmd+F (Mac). In der Claude-App den Link stattdessen im Browser öffnen.');
+  else p.push('Der Browser hat den Wechsel ins Vollbild abgelehnt.', 'Tipp: Am Computer F11 (Windows/Linux) bzw. Ctrl+Cmd+F (Mac) drücken.');
+  showBox('<h2>Kein Vollbild möglich</h2>' + p.map(() => '<p></p>').join('') + '<p class="tech"></p><div class="row"><button>OK</button></div>');
+  boxEl.querySelectorAll('p').forEach((e, i) => e.textContent = i < p.length ? p[i] : `Technisch: ${why}${framed ? ', eingebettet' : ''}${phone ? ', iPhone' : ''}`);
 }
 
 /* ---------- Dialoge ---------- */
@@ -1752,7 +1773,7 @@ const ICON_FS_IN = '<svg viewBox="0 0 24 24" width="60%" height="60%" fill="none
 const ICON_FS_OUT = '<svg viewBox="0 0 24 24" width="60%" height="60%" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg>';
 function updateHudBtns() {
   const on = !!race && !race.hudHidden;
-  sndBtn.classList.toggle('hidden', !on); fsBtn.classList.toggle('hidden', !on || !fsOK());
+  sndBtn.classList.toggle('hidden', !on);
   const snd = state.race.sound !== false;
   sndBtn.innerHTML = snd ? ICON_SND_ON : ICON_SND_OFF; sndBtn.setAttribute('aria-label', snd ? 'Ton aus' : 'Ton an');
   fsBtn.innerHTML = isFS() ? ICON_FS_OUT : ICON_FS_IN; fsBtn.setAttribute('aria-label', isFS() ? 'Vollbild beenden' : 'Vollbild');
@@ -2079,6 +2100,7 @@ const surfAt = (x, y) => { const M = race.mask; if (x < 0 || y < 0 || x >= M.w |
 function occGrid() {
   const M = race.mask, cs = 6, gw = Math.ceil(M.w / cs), gh = Math.ceil(M.h / cs), occ = new Uint8Array(gw * gh);
   for (let y = 0; y < M.h; y++) for (let x = 0; x < M.w; x++) { const i = y * M.w + x; if (M.surf[i] || M.obst[i]) occ[Math.floor(y / cs) * gw + Math.floor(x / cs)] = 1; }
+  for (let y = 0; y < Math.ceil(62 / cs); y++) for (let x = Math.floor((W - 62) / cs); x < gw; x++) if (y < gh && x >= 0) occ[y * gw + x] = 1;   // Vollbild-Knopf
   // alles Sichtbare des Streckenbildes (Garagen, Schilder, Brücke …) zählt ebenfalls als belegt
   for (const L of [race.bg, race.br]) {
     const d = L.getContext('2d').getImageData(0, 0, L.width, L.height).data, k = L.width / Math.max(1, W);
@@ -2110,7 +2132,7 @@ function hudLayout(nCars) {
   const m = Math.min(W, H), base = clamp(m * 0.028, 11, 26), pad = f => f * 0.5;
   const mk = (mode, k) => {
     const fs = Math.max(8, base * k), bs = clamp(fs * 2, 30, 44), hh = Math.max(fs * 2.6, bs + pad(fs) * 2), rowH = fs * 1.6;
-    const nb = fsOK() ? 3 : 2, gap = Math.max(4, bs * 0.15), bw = nb * bs + (nb - 1) * gap;   // Knöpfe: Vollbild, Ton, Beenden
+    const nb = 2, gap = Math.max(4, bs * 0.15), bw = nb * bs + (nb - 1) * gap;   // Knöpfe: Ton, Beenden (Vollbild sitzt fest oben rechts)
     let w, h, cols = 1;
     if (mode === 'full') { w = Math.max(fs * 14, fs * 12.4 + bw); h = hh + rowH * nCars + fs * 0.5; }
     else if (mode === 'compact') { cols = Math.min(nCars, 3); const rows = Math.ceil(nCars / cols); w = Math.max(cols * fs * 5.4 + fs * 0.8, fs * 7 + bw); h = hh + rowH * rows + fs * 0.4; }
@@ -2126,9 +2148,9 @@ function hudLayout(nCars) {
   return { ...L, x: p[0], y: p[1], free: false };
 }
 function placeRaceBtn() {
-  const h = race && race.hud; if (!h) { raceBtn.style.cssText = sndBtn.style.cssText = fsBtn.style.cssText = ''; return; }
+  const h = race && race.hud; if (!h) { raceBtn.style.cssText = sndBtn.style.cssText = ''; return; }
   const x0 = h.mode === 'btn' ? h.x + 2 : h.x + h.w - h.bw - h.fs * 0.5, y = h.mode === 'btn' ? h.y + 2 : h.y + (h.hh - h.bs) / 2;
-  const btns = fsOK() ? [fsBtn, sndBtn, raceBtn] : [sndBtn, raceBtn];
+  const btns = [sndBtn, raceBtn];
   btns.forEach((b, i) => { b.style.cssText = `left:${x0 + i * (h.bs + h.gap)}px;top:${y}px;width:${h.bs}px;height:${h.bs}px;min-height:0;padding:0;font-size:${Math.round(h.bs * 0.5)}px;box-shadow:2px 2px 0 #ffd23f`; });
   updateHudBtns();
 }
@@ -2546,6 +2568,7 @@ function burst(cx, cy, r1, r2, k, rot) { ctx.beginPath(); for (let i = 0; i < k 
 function winnerBox() {
   const M = race.mask, cs = 6, gw = Math.ceil(M.w / cs), gh = Math.ceil(M.h / cs), S = new Int32Array((gw + 1) * (gh + 1)), occ = new Uint8Array(gw * gh);
   for (let y = 0; y < M.h; y++) for (let x = 0; x < M.w; x++) if (M.obst[y * M.w + x]) occ[Math.floor(y / cs) * gw + Math.floor(x / cs)] = 1;
+  for (let y = 0; y < Math.ceil(62 / cs); y++) for (let x = Math.floor((W - 62) / cs); x < gw; x++) if (y < gh && x >= 0) occ[y * gw + x] = 1;   // Vollbild-Knopf
   for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) S[(y + 1) * (gw + 1) + x + 1] = occ[y * gw + x] + S[y * (gw + 1) + x + 1] + S[(y + 1) * (gw + 1) + x] - S[y * (gw + 1) + x];
   const sum = (x0, y0, x1, y1) => S[y1 * (gw + 1) + x1] - S[y0 * (gw + 1) + x1] - S[y1 * (gw + 1) + x0] + S[y0 * (gw + 1) + x0];
   const fit = q => { const w = q * 1.15, h = q * 1.05 + 74, ed = 6; if (w + 2 * ed > W || h + 2 * ed > H) return null; let best = null;

@@ -86,8 +86,14 @@ von oben im Comic-Stil** generiert.
     - **Boxenstopp:** Anhalten in der Boxengasse setzt Schaden und Reifen zurück und dauert die eingestellte Zeit. Ein Fortschrittsring wird angezeigt.
     - **Bots** fahren selbstständig, auch an die Box, wenn Schaden oder Reifen schlecht sind.
     - **Rennende:** wenn alle menschlichen Fahrer im Ziel sind (ohne Menschen: alle Autos), spätestens 25 s nach dem Sieger. Der Sieger wird mit einer Comic-Animation gezeigt: Strahlen, Starburst, „SIEG!“, Zeit, Plätze 2/3, Konfetti. Danach folgen die Buttons „Nochmal!“ und „Fertig“. Das Siegerbild ist ein Comic-Feld in der größten Fläche **ohne Hindernisse** (über der Strecke ist erlaubt); nichts davon liegt auf einem Hindernis. Überdeckt es die Rennanzeige, wird diese ausgeblendet.
-    - Während des Rennens sitzen drei Knöpfe im Kopf der Anzeige: **Vollbild/Vollbild beenden** (fordert den Browser per Fullscreen-API zum Wechsel auf; fehlt, wenn der Browser das nicht kann, z. B. iPhone), **Ton an/aus** (wird gespeichert) und **✕ Beenden**. Escape beendet das Rennen ebenfalls.
+    - Während des Rennens sitzen zwei Knöpfe im Kopf der Anzeige: **Ton an/aus** (wird gespeichert) und **✕ Beenden**. Escape beendet das Rennen ebenfalls.
     - **Drift-Boost:** Wer länger als ca. 0,55 s driftet, bekommt danach 0,9 s Boost (+25 % Höchsttempo, +50 % Beschleunigung, Auspuffflamme in Autofarbe).
+22. **Vollbild-Knopf** dauerhaft ganz oben rechts (`#fsBtn`), in allen Modi: Bearbeitung, Projektion und Rennen. Er schaltet hin und her, das Symbol zeigt den Zustand. In der Projektion ist er fast durchsichtig (28 %) und wird bei Hover/Fokus voll sichtbar. Rennanzeige und Siegerbild halten die Ecke frei.
+    - Verweigert der Browser das Vollbild, erscheint eine Erklärung mit Grund und Ausweg statt stiller Untätigkeit:
+      - **iPhone:** Apple erlaubt Vollbild nur für Videos, in allen iPhone-Browsern und auch in der Desktop-Ansicht.
+      - **Eingebettet:** Ein Rahmen ohne Vollbild-Freigabe, z. B. in der Claude-App oder der Artifact-Ansicht (fremde Domain). Ausweg: Browser-Vollbild mit F11 bzw. Ctrl+Cmd+F.
+      - Sonst: allgemeine Ablehnung.
+      - Dazu eine Zeile „Technisch: …“ zur Diagnose.
 21. **Sound-Konzept** (alles per Web Audio synthetisiert, keine Audiodateien):
     - **Musik ist die Hauptebene:** dynamische Musik (Am–F–C–G, 136 BPM). Mit der Intensität kommen Schichten dazu: Kick und Bass immer, dann Hi-Hats, Snare, Arpeggio, Stabs. Die Intensität steigt, je enger das Feld beieinander liegt; in der letzten Runde (des Führenden) steigt sie stark, und das Tempo geht auf 152 BPM.
     - **Motoren nur als Textur darunter:** Alle Autos nutzen denselben Motorklang. Die Tonhöhe folgt dem Tempo, die Lautstärke dem Betrag der Tempoänderung (Gas geben und Bremsen laut, konstantes Fahren fast still). Alle Motoren zusammen laufen über einen Bus mit fester Obergrenze.
@@ -292,6 +298,7 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
     - Motorlautstärke: geglättete tatsächliche Tempoänderung (`c.sndAc`), Attack schnell, Release langsam; Summe auf 1,3 normiert.
     - `haptics(dt)`: alle 0,1 s `vibrationActuator.playEffect('dual-rumble')` je Gamepad-Spieler; schwach = Gas + Schlupf + Rasen, stark = Stöße (`c.hitR`).
     - Musik-Sequenzer `musStart/musTick/musStep`: setInterval 25 ms mit 0,12 s Vorlauf. Start bei „LOS“, Stopp bei Rennende.
+  - Vollbild: `toggleFS()` ruft `requestFullscreen({navigationUI:'hide'})` bzw. die webkit-Variante auf; Fehler oder `fullscreenEnabled = false` → `fsHelp(why)`. Getestet: oberste Ebene wechselt hin und zurück; ein fremd eingebetteter Rahmen ohne `allow="fullscreen"` zeigt die Erklärung (gleiche Herkunft ist in Chromium automatisch erlaubt).
   - Effekte: `drawFx()` (Ringe, Text-Pops über dem Auto), Auspuffflamme in `drawCar` (`c.boost`, `c.accN`). Bremsspuren verblassen alle 0,5 s um 4 %.
   - `botInput()`: Zielpunkt voraus auf der Mittellinie mit seitlichem Versatz, Zieltempo aus den kommenden Kurvenradien, Box bei Schaden > 0,7 oder Reifen < 0,25, rückwärts bei Festfahren.
   - Steuerung `readCtrl()`:
@@ -364,6 +371,7 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
 - [ ] Test am echten Handy und mit dem Beamer, Feedback zu Bedienung und Optik einholen
 - [ ] Rennen am Beamer mit echten Spielern und Gamepads testen, Fahrgefühl (Tempo, Haftung, Schaden) feinjustieren
 - [ ] Optional: Touch-Steuerung für das Handy
+- [ ] Klären, ob die claude.ai-Artifact-Ansicht Vollbild freigibt (sonst Hosting außerhalb, z. B. GitHub Pages, für echtes Vollbild)
 - [ ] Sound am echten Beamer/Lautsprecher abhören und Pegel (Musik/Motoren/Ereignisse) feinjustieren
 - [ ] Verhalten bei geänderter Bildschirmgröße bzw. Auflösung (Objekte und Strecke skalieren?)
 - [ ] Optional: Undo/Redo für Objektänderungen
