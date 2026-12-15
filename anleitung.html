@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>ObstacleRacer – Anleitung</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Bangers&display=swap');
+:root{--y:#ffd23f;--r:#e8312f;--g:#3aa845;--bg:#000;--fg:#f5f5f7;--mut:#86868b;--card:#111114;--line:rgba(255,255,255,.08);
+  --sans:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Segoe UI",Inter,Roboto,"Helvetica Neue",Arial,sans-serif}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit}
+canvas{display:block}
+/* Navigation */
+.nav{position:fixed;top:0;left:0;right:0;z-index:50;height:52px;display:flex;align-items:center;gap:18px;padding:0 max(18px,env(safe-area-inset-left));
+  background:rgba(0,0,0,.66);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-bottom:1px solid var(--line)}
+.brand{font:400 22px/1 Bangers,Impact,sans-serif;letter-spacing:1px;color:var(--y);text-decoration:none;white-space:nowrap}
+.brand span{color:#fff}
+.nav .links{display:flex;gap:18px;overflow-x:auto;scrollbar-width:none;flex:1;mask-image:linear-gradient(90deg,#000 85%,transparent)}
+.nav .links::-webkit-scrollbar{display:none}
+.nav .links a{font-size:13px;color:#d2d2d7;text-decoration:none;white-space:nowrap;padding:6px 0;transition:color .2s}
+.nav .links a.on,.nav .links a:hover{color:#fff}
+.pill{display:inline-flex;align-items:center;gap:6px;background:var(--y);color:#111;text-decoration:none;font-weight:600;font-size:13px;padding:7px 14px;border-radius:999px;white-space:nowrap;transition:transform .15s,background .2s}
+.pill:hover{transform:scale(1.04)}
+.pill.big{font-size:19px;padding:15px 30px}
+.pill.ghost{background:transparent;color:var(--y);border:1px solid rgba(255,210,63,.5)}
+/* Typografie */
+.eyebrow{font-size:clamp(15px,1.6vw,19px);font-weight:600;color:var(--y);margin:0 0 10px}
+h1,h2{font-weight:700;letter-spacing:-.025em;margin:0;line-height:1.05}
+h1{font-size:clamp(48px,9vw,112px)}
+h2{font-size:clamp(36px,6vw,72px)}
+h3{font-size:clamp(20px,2.2vw,26px);font-weight:700;letter-spacing:-.01em;margin:0 0 8px}
+.lead{font-size:clamp(19px,2.2vw,26px);line-height:1.35;color:var(--mut);font-weight:500;max-width:780px;margin:18px 0 0}
+.lead b,.lead strong{color:var(--fg);font-weight:600}
+.grad{background:linear-gradient(100deg,#ffd23f 0%,#ff8a3d 45%,#e8312f 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.grad2{background:linear-gradient(100deg,#7cf29a,#3aa845 50%,#22d3c5);-webkit-background-clip:text;background-clip:text;color:transparent}
+.grad3{background:linear-gradient(100deg,#9ad0ff,#4dabf7 50%,#845ef7);-webkit-background-clip:text;background-clip:text;color:transparent}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+section{position:relative}
+.pad{padding:clamp(90px,14vh,160px) 0}
+.center{text-align:center}.center .lead{margin-left:auto;margin-right:auto}
+/* Einblenden beim Scrollen */
+.rv{opacity:0;transform:translateY(40px);transition:opacity .9s cubic-bezier(.2,.7,.2,1),transform .9s cubic-bezier(.2,.7,.2,1)}
+.rv.in{opacity:1;transform:none}
+.rv.d1{transition-delay:.08s}.rv.d2{transition-delay:.16s}.rv.d3{transition-delay:.24s}.rv.d4{transition-delay:.32s}.rv.d5{transition-delay:.4s}
+/* Sticky-Szenen */
+.sticky{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden}
+.scene{position:absolute;inset:0;width:100%;height:100%}
+.stages{position:absolute;inset:0;pointer-events:none}
+.stage{position:absolute;left:0;right:0;padding:0 24px;text-align:center;opacity:0;transition:none;will-change:opacity,transform}
+.stage.top{top:calc(52px + 7vh)}
+.stage .lead{margin-left:auto;margin-right:auto}
+.stage .lead{text-shadow:0 2px 18px #000,0 0 6px rgba(0,0,0,.8)}
+.stage.bottom{bottom:7vh}
+.hint{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);color:var(--mut);font-size:13px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.hint i{width:22px;height:34px;border:2px solid #555;border-radius:12px;position:relative}
+.hint i::after{content:"";position:absolute;left:50%;top:6px;width:4px;height:7px;margin-left:-2px;border-radius:2px;background:#aaa;animation:wheel 1.6s infinite}
+@keyframes wheel{0%{opacity:0;transform:translateY(0)}30%{opacity:1}100%{opacity:0;transform:translateY(12px)}}
+/* Karten */
+.grid{display:grid;gap:18px}
+.g4{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.card{background:var(--card);border-radius:28px;padding:30px 26px;border:1px solid var(--line);overflow:hidden;position:relative}
+.card p{color:var(--mut);margin:0;line-height:1.5;font-size:16px}
+.card p b{color:var(--fg)}
+.num{font:400 64px/1 Bangers,Impact,sans-serif;color:var(--y);margin-bottom:12px;display:block}
+.ico{font-size:40px;margin-bottom:12px;display:block}
+.kbd{display:inline-block;min-width:22px;padding:1px 6px;border-radius:6px;background:#26262b;border:1px solid #3a3a40;border-bottom-width:3px;font:600 13px/1.4 var(--sans);color:#fff;text-align:center}
+/* Zweispaltig */
+.split{display:grid;grid-template-columns:1fr 1.15fr;gap:clamp(28px,5vw,70px);align-items:center}
+@media (max-width:860px){.split{grid-template-columns:1fr}}
+.stage-box{background:radial-gradient(120% 90% at 50% 0%,#1b1b20,#0b0b0d);border-radius:32px;border:1px solid var(--line);overflow:hidden;position:relative;aspect-ratio:4/3;touch-action:none}
+.stage-box canvas{width:100%;height:100%}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.chip{border:1px solid #3a3a40;background:#151518;color:#e5e5ea;border-radius:999px;padding:8px 14px;font:500 14px var(--sans);cursor:pointer;transition:all .2s}
+.chip:hover{border-color:#666}
+.chip.on{background:#f5f5f7;color:#111;border-color:#f5f5f7}
+.chip.act{background:var(--y);color:#111;border-color:var(--y);font-weight:600}
+.feat{list-style:none;padding:0;margin:22px 0 0;display:flex;flex-direction:column;gap:14px}
+.feat li{display:flex;gap:12px;color:var(--mut);line-height:1.45;font-size:16px}
+.feat li b{color:var(--fg)}
+.feat li::before{content:"";flex:0 0 8px;height:8px;margin-top:8px;border-radius:50%;background:var(--y)}
+.tip{font-size:13px;color:#6e6e73;margin-top:12px}
+/* Teile */
+.pieces{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px;margin-top:48px}
+.piece{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:10px 10px 14px;text-align:center;cursor:pointer;transition:transform .3s cubic-bezier(.2,.7,.2,1),border-color .3s,background .3s}
+.piece:hover,.piece.on{transform:translateY(-4px) scale(1.03);border-color:rgba(255,210,63,.6);background:#17171b}
+.piece canvas{width:100%;aspect-ratio:10/7}
+.piece b{display:block;font-size:14px;margin-top:4px}
+.piece small{display:block;color:var(--mut);font-size:12px;margin-top:2px;min-height:2.4em;line-height:1.2}
+/* Generator-Steuerung */
+.glass{background:rgba(22,22,26,.72);backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%);border:1px solid rgba(255,255,255,.1);border-radius:22px}
+.genui{position:absolute;left:50%;bottom:max(22px,3vh);transform:translateX(-50%);padding:12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;width:max-content;max-width:calc(100% - 24px);opacity:0;transition:opacity .5s}
+.genui.show{opacity:1}
+.genui .seg{display:flex;background:#0d0d10;border-radius:999px;padding:3px}
+.genui .seg button{border:0;background:transparent;color:#bbb;font:500 13px var(--sans);padding:7px 12px;border-radius:999px;cursor:pointer}
+.genui .seg button.on{background:#f5f5f7;color:#111}
+.genui .lbl{font-size:11px;color:#8e8e93;text-transform:uppercase;letter-spacing:.06em;margin:0 2px 0 6px}
+.dice{border:0;background:var(--y);color:#111;font:600 14px var(--sans);padding:9px 16px;border-radius:999px;cursor:pointer}
+.dice:active{transform:scale(.96)}
+.dice.alt{background:#2a2a30;color:#fff}
+/* Rennen */
+.race-box{position:relative;border-radius:32px;overflow:hidden;border:1px solid var(--line);aspect-ratio:16/9;background:#050505;margin-top:54px}
+.race-box canvas{width:100%;height:100%}
+.hud{position:absolute;right:14px;bottom:14px;background:#fff;color:#111;border:3px solid #111;border-radius:12px;box-shadow:4px 4px 0 #ffd23f;padding:8px 12px;font:600 13px/1.5 var(--sans);min-width:150px}
+.hud .t{font:400 22px/1 Bangers,Impact,sans-serif;color:#e8312f;letter-spacing:1px;margin-bottom:4px}
+.hud .row{display:flex;align-items:center;gap:6px}
+.hud .sw{width:14px;height:9px;border-radius:2px;border:1px solid #111}
+.hud .row span:last-child{margin-left:auto;font-style:italic}
+@media (max-width:600px){.hud{transform:scale(.72);transform-origin:right bottom}}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:40px;text-align:center}
+.stat b{display:block;font-size:clamp(44px,7vw,84px);font-weight:700;letter-spacing:-.03em}
+.stat span{color:var(--mut);font-size:15px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px;margin-top:48px}
+.tile{background:var(--card);border-radius:28px;border:1px solid var(--line);overflow:hidden}
+.tile canvas{width:100%;aspect-ratio:16/10;background:#0a0a0c}
+.tile div{padding:18px 22px 24px}
+.tile p{color:var(--mut);margin:0;line-height:1.45;font-size:15px}
+/* Handy */
+.phone-wrap{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;align-items:center;padding:52px 6vw 0;gap:4vw}
+@media (max-width:860px){.phone-wrap{grid-template-columns:1fr;grid-template-rows:auto 1fr;padding-top:calc(52px + 3vh);gap:2vh;justify-items:center}}
+.ptext{display:grid;width:100%}
+.ptext .st{grid-area:1/1;opacity:0}
+.phone-wrap>div:first-child{width:100%}
+@media (max-width:860px){.ptext{text-align:center}.ptext .lead{font-size:16px;margin:10px auto 0}.ptext h2{font-size:32px}}
+.phone{position:relative;justify-self:center;height:min(78vh,640px);aspect-ratio:9/19.5;border-radius:48px;background:#1c1c1e;padding:11px;
+  box-shadow:0 0 0 2px #3a3a3c,0 40px 90px rgba(255,210,63,.12),0 30px 60px rgba(0,0,0,.6)}
+@media (max-width:860px){.phone{height:min(54vh,520px)}}
+.phone::before{content:"";position:absolute;top:20px;left:50%;width:30%;height:22px;margin-left:-15%;border-radius:12px;background:#000;z-index:2}
+.phone canvas{width:100%;height:100%;border-radius:38px;background:#000}
+.dots{display:flex;gap:8px;margin-top:22px}
+.dots i{width:8px;height:8px;border-radius:50%;background:#3a3a3c;transition:all .3s}
+.dots i.on{background:var(--y);width:24px;border-radius:4px}
+@media (max-width:860px){.dots{justify-content:center}}
+/* Steuerung */
+.keys{display:grid;grid-template-columns:repeat(3,46px);gap:6px;justify-content:center;margin:6px 0 18px}
+.key{height:46px;border-radius:10px;background:#1f1f24;border:1px solid #3a3a40;border-bottom-width:4px;display:flex;align-items:center;justify-content:center;font:600 16px var(--sans);transition:all .08s;color:#e5e5ea}
+.key.on{background:var(--y);color:#111;border-color:#b08b00;transform:translateY(2px);border-bottom-width:2px}
+.key.blank{visibility:hidden}
+.padimg{display:flex;justify-content:center;margin:6px 0 18px}
+.ctrl-card{text-align:center}
+.ctrl-card p{font-size:15px}
+.legend{display:flex;flex-direction:column;gap:6px;margin-top:8px;text-align:left;color:var(--mut);font-size:14px}
+.legend span b{color:#fff;display:inline-block;min-width:92px}
+/* FAQ */
+details{border-bottom:1px solid #2a2a2e;padding:22px 0}
+summary{list-style:none;cursor:pointer;font-size:clamp(18px,2vw,22px);font-weight:600;display:flex;justify-content:space-between;gap:20px;align-items:center}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-weight:300;font-size:30px;color:var(--y);transition:transform .3s;line-height:1}
+details[open] summary::after{transform:rotate(45deg)}
+details p{color:var(--mut);line-height:1.55;margin:12px 0 0;font-size:16px;max-width:820px}
+/* Abschluss */
+.cta{padding:clamp(120px,20vh,220px) 0;text-align:center;background:radial-gradient(60% 60% at 50% 60%,rgba(255,210,63,.13),transparent 70%)}
+.cta .btns{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:40px}
+.logo{display:inline-flex;flex-direction:column;align-items:center;line-height:.86;transform:rotate(-4deg)}
+.logo span{font:400 clamp(60px,12vw,130px)/.9 Bangers,Impact,sans-serif;letter-spacing:2px;color:#ffd23f;-webkit-text-stroke:3px #111;text-shadow:5px 5px 0 #e8312f,9px 9px 0 #fff}
+.logo span+span{color:#fff;text-shadow:5px 5px 0 #e8312f,9px 9px 0 #ffd23f;margin-left:22%}
+footer{border-top:1px solid #1d1d1f;color:#6e6e73;font-size:12px;padding:26px 24px 40px;text-align:center;line-height:1.6}
+@media (prefers-reduced-motion:reduce){.rv{opacity:1;transform:none;transition:none}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <a class="brand" href="#top">Obstacle<span>Racer</span></a>
+  <div class="links">
+    <a href="#start">Start</a><a href="#objekte">Hindernisse</a><a href="#teile">Streckenteile</a><a href="#strecke">Strecke</a>
+    <a href="#rennen">Rennen</a><a href="#handy">Handy</a><a href="#steuerung">Steuerung</a><a href="#tipps">Tipps</a>
+  </div>
+  <a class="pill" href="index.html">Spielen ▸</a>
+</nav>
+
+<!-- 1. Hero: Fläche → Gegenstände → Silhouetten → Strecke → Rennen -->
+<section id="top" class="hero" style="height:420vh">
+  <div class="sticky">
+    <canvas class="scene" id="heroCv"></canvas>
+    <div class="stages">
+      <div class="stage top" data-a="0" data-b=".2">
+        <p class="eyebrow">Die Anleitung</p>
+        <h1>Obstacle<span class="grad">Racer</span></h1>
+        <p class="lead">Ein Beamer, ein paar Gegenstände – und dein Boden wird zur <b>Comic-Rennstrecke.</b></p>
+      </div>
+      <div class="stage top" data-a=".22" data-b=".42">
+        <h2>Echte Dinge.<br><span class="grad">Echte Hindernisse.</span></h2>
+        <p class="lead">Leg Bücher, Kisten oder Tassen auf die Projektionsfläche.</p>
+      </div>
+      <div class="stage top" data-a=".44" data-b=".62">
+        <h2>Sie bleiben <span class="grad">schwarz.</span></h2>
+        <p class="lead">Du bildest jeden Gegenstand als Form nach. Dort fällt nie Licht hin.</p>
+      </div>
+      <div class="stage top" data-a=".64" data-b=".82">
+        <h2>Ein Tipp.<br><span class="grad2">Eine neue Strecke.</span></h2>
+        <p class="lead">Die Strecke legt sich automatisch um alles herum – jedes Mal anders.</p>
+      </div>
+      <div class="stage top" data-a=".84" data-b="1.1">
+        <h2>Und dann: <span class="grad">Rennen.</span></h2>
+        <p class="lead">Mit Tastatur, Gamepad oder dem Handy – gegen Freunde und Bots.</p>
+      </div>
+    </div>
+    <div class="hint" id="hint"><i></i>Scrollen</div>
+  </div>
+</section>
+
+<!-- 2. Los geht's -->
+<section id="start" class="pad">
+  <div class="wrap">
+    <p class="eyebrow rv">In vier Schritten startklar</p>
+    <h2 class="rv d1">Aufbauen. Einschalten.<br><span class="grad">Losfahren.</span></h2>
+    <div class="grid g4" style="margin-top:54px">
+      <div class="card rv d1"><span class="num">1</span><h3>Beamer ausrichten</h3><p>Beamer auf Boden, Tisch oder Wand richten und <b>index.html</b> im Browser öffnen. Der Bildschirm bleibt schwarz – kein Licht, wo keins sein soll.</p></div>
+      <div class="card rv d2"><span class="num">2</span><h3>Neues Spiel</h3><p><b>„Neues Spiel starten“</b> antippen. Oben rechts gibt es jederzeit den <b>Vollbild-Knopf</b>.</p></div>
+      <div class="card rv d3"><span class="num">3</span><h3>Lang drücken</h3><p><b>Lang auf eine freie Stelle</b> tippen (ca. ½ s) öffnet das Menü. Am Computer geht auch die <b>rechte Maustaste</b>. Bei leerem Bild hilft „Jetzt loslegen“.</p></div>
+      <div class="card rv d4"><span class="num">4</span><h3>Gegenstände nachbilden</h3><p>Über <b>Hinzufügen</b> Formen auf die echten Gegenstände legen. Dann <b>Strecke generieren</b> – fertig.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 3. Hindernisse interaktiv -->
+<section id="objekte" class="pad" style="padding-top:0">
+  <div class="wrap split">
+    <div>
+      <p class="eyebrow rv">Hindernisse</p>
+      <h2 class="rv d1">Formen, so einfach wie <span class="grad3">Folien.</span></h2>
+      <p class="lead rv d2">Probier es direkt aus: <b>Ziehen</b> verschiebt, die <b>Ecken</b> skalieren, der <b>runde Griff</b> dreht – mit Einrasten alle 15°.</p>
+      <div class="chips rv d3" id="shapeChips"></div>
+      <ul class="feat rv d4">
+        <li><span><b>16 Formen</b> – von Rechteck und Kreis über Stern und L-Form bis Freiform (Punkte tippen oder zeichnen).</span></li>
+        <li><span><b>Zwei Finger</b> skalieren und drehen eine ausgewählte Form.</span></li>
+        <li><span><b>Lang auf eine Form</b> tippen: Duplizieren, Form ändern, Drehung zurücksetzen, Nach vorne, Löschen.</span></li>
+      </ul>
+    </div>
+    <div class="stage-box rv d2"><canvas id="objCv"></canvas></div>
+  </div>
+</section>
+
+<!-- 4. Streckenteile -->
+<section id="teile" class="pad" style="padding-top:40px">
+  <div class="wrap center">
+    <p class="eyebrow rv">Feste Streckenteile</p>
+    <h2 class="rv d1">Du bestimmst die <span class="grad">Highlights.</span></h2>
+    <p class="lead rv d2">Im Menü <b>Hinzufügen → Streckenteile</b> legst du Stücke fest, durch die die Strecke führen muss. Tippe ein Teil an.</p>
+    <div class="pieces" id="pieces"></div>
+    <div class="grid g3" style="margin-top:28px;text-align:left">
+      <div class="card rv d1"><span class="ico">🧲</span><h3>Einrasten</h3><p>Liegen zwei Enden nah beieinander, <b>rasten sie beim Loslassen ein</b> – passend gedreht und verschoben.</p></div>
+      <div class="card rv d2"><span class="ico" style="color:#ff3b30">┅</span><h3>Rot heißt: zu eng</h3><p>Liegt ein Teil zu nah am Rand oder an einem Hindernis, zeigt eine <b>rot gestrichelte Linie</b> schon beim Verschieben, wo es klemmt.</p></div>
+      <div class="card rv d3"><span class="ico">🔁</span><h3>Fahrtrichtung</h3><p>Start/Ziel und Boxengasse haben eine Richtung. Im Objektmenü: <b>„Fahrtrichtung umkehren“</b>.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 5. Strecke generieren (Sticky, interaktiv) -->
+<section id="strecke" style="height:260vh">
+  <div class="sticky">
+    <canvas class="scene" id="genCv"></canvas>
+    <div class="stages">
+      <div class="stage top" data-a="0" data-b=".55">
+        <p class="eyebrow">Streckengenerator</p>
+        <h2>Jede Runde <span class="grad2">einzigartig.</span></h2>
+        <p class="lead">Glatte Kurven, keine Knicke, immer fahrbar. Wo es eng wird, wird die Strecke schmaler.</p>
+      </div>
+      <div class="stage top" data-a=".58" data-b="1.1">
+        <h2>Jetzt <span class="grad2">du.</span></h2>
+        <p class="lead">Größe, Schwierigkeit – und würfeln. Genau wie im Menü <b>Strecken-Einstellungen</b>.</p>
+      </div>
+    </div>
+    <div class="genui glass" id="genUi">
+      <span class="lbl">Größe</span><div class="seg" data-k="size"><button data-v="0.8">Klein</button><button data-v="1" class="on">Mittel</button><button data-v="1.18">Groß</button></div>
+      <span class="lbl">Kurven</span><div class="seg" data-k="diff"><button data-v="0">Leicht</button><button data-v="1" class="on">Mittel</button><button data-v="2">Schwer</button></div>
+      <button class="dice" id="dice">🎲 Neu generieren</button>
+      <button class="dice alt" id="flip">⇄ Richtung</button>
+    </div>
+  </div>
+</section>
+<section class="pad" style="padding-top:60px">
+  <div class="wrap">
+    <div class="grid g3">
+      <div class="card rv d1"><span class="ico">✍️</span><h3>Von Hand zeichnen</h3><p>Menü <b>„Strecke von Hand zeichnen“</b>: Eine <b>geschlossene Linie</b> gibt den Verlauf vor, <b>offene Linien</b> sind Wegstücke, durch die es gehen soll.</p></div>
+      <div class="card rv d2"><span class="ico">📏</span><h3>Maßstab</h3><p>Der Regler (15–160 %) ändert Streckenbreite und Teile. Für <b>wandfüllende Projektion</b> einfach kleiner stellen.</p></div>
+      <div class="card rv d3"><span class="ico">📐</span><h3>Passt immer</h3><p>Drehst du das Gerät oder wechselst ins Vollbild, wird alles <b>proportional eingepasst</b>. Ein gestrichelter Rahmen zeigt dann den Rand der Fläche.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 6. Rennen -->
+<section id="rennen" class="pad" style="padding-top:40px">
+  <div class="wrap">
+    <div class="center">
+      <p class="eyebrow rv">Rennmodus</p>
+      <h2 class="rv d1">Vollgas. <span class="grad">Drift.</span> Sieg.</h2>
+      <p class="lead rv d2">Tippe auf <b>🏁 Rennen</b>. In der Lobby stellst du Fahrer, Farben, Steuerung, Runden, Bots und Regeln ein – dann zählt die Startampel runter.</p>
+    </div>
+    <div class="race-box rv d2"><canvas id="raceCv"></canvas>
+      <div class="hud" id="hud"></div>
+    </div>
+    <div class="stats">
+      <div class="stat rv d1"><b class="grad" data-count="12">0</b><span>Fahrer</span></div>
+      <div class="stat rv d2"><b class="grad2" data-count="8">0</b><span>Bots</span></div>
+      <div class="stat rv d3"><b class="grad3" data-count="20">0</b><span>Runden max.</span></div>
+    </div>
+    <div class="tiles">
+      <div class="tile rv d1"><canvas data-fx="drift"></canvas><div><h3>Drift-Boost</h3><p>Länger als eine halbe Sekunde driften – danach gibt es <b style="color:#fff">kurz Extra-Tempo</b> mit Auspuffflamme.</p></div></div>
+      <div class="tile rv d2"><canvas data-fx="dmg"></canvas><div><h3>Schaden</h3><p>Das Dach zeigt den Schaden: gelb, orange, rot. Bei <b style="color:#fff">Totalschaden</b> raucht das Auto und steht eine Weile.</p></div></div>
+      <div class="tile rv d3"><canvas data-fx="tire"></canvas><div><h3>Reifen</h3><p>Abgefahrene Reifen machen nicht langsamer, aber rutschig. Das Auto <b style="color:#fff">blinkt</b>, wenn es Zeit für die Box ist.</p></div></div>
+      <div class="tile rv d4"><canvas data-fx="pit"></canvas><div><h3>Boxenstopp</h3><p>In der Boxengasse anhalten – der Ring füllt sich, <b style="color:#fff">Schaden und Reifen sind wieder top</b>.</p></div></div>
+    </div>
+    <p class="tip center rv">Schaden und Reifen gibt es nur, wenn die Strecke eine Boxengasse hat. Das Rennen endet, wenn alle menschlichen Fahrer im Ziel sind – mit Comic-Siegerbild.</p>
+  </div>
+</section>
+
+<!-- 7. Handy -->
+<section id="handy" style="height:340vh">
+  <div class="sticky">
+    <div class="phone-wrap">
+      <div>
+        <div class="ptext">
+          <div class="st" data-i="0"><p class="eyebrow">Handy als Controller</p><h2>Dein Handy.<br><span class="grad">Dein Lenkrad.</span></h2><p class="lead">Auf dem Handy dieselbe Seite öffnen und <b>„Spiel beitreten“</b> wählen.</p></div>
+          <div class="st" data-i="1"><p class="eyebrow">Schritt 2</p><h2>Scannen.<br><span class="grad">Fertig.</span></h2><p class="lead">Im Spielbild stehen ein <b>6-stelliger Code</b> und ein kleiner <b>QR-Code</b>. Einfach mit <b>📷 QR-Code scannen</b> erfassen – oder den Code eintippen.</p></div>
+          <div class="st" data-i="2"><p class="eyebrow">Schritt 3</p><h2>Die Kamera<br><span class="grad">fährt mit.</span></h2><p class="lead">Links lenken, rechts <b>Gas</b> und <b>Bremse</b>. Der Zoom passt sich deinem Tempo an. Dazu Vibration und eigener Motorsound.</p></div>
+        </div>
+        <div class="dots" id="pdots"><i></i><i></i><i></i></div>
+      </div>
+      <div class="phone"><canvas id="phoneCv"></canvas></div>
+    </div>
+  </div>
+</section>
+<section class="pad" style="padding-top:40px">
+  <div class="wrap grid g3">
+    <div class="card rv d1"><span class="ico">👥</span><h3>Automatisch dabei</h3><p>Beigetretene Handys erscheinen <b>sofort in der Fahrerliste</b>. Mit ✕ lässt sich ein Spieler entfernen.</p></div>
+    <div class="card rv d2"><span class="ico">⏳</span><h3>Zu spät? Kein Problem.</h3><p>Wer während eines Rennens beitritt, <b>schaut zu</b> und fährt ab dem nächsten Rennen mit.</p></div>
+    <div class="card rv d3"><span class="ico">📶</span><h3>Auch ohne gleiches WLAN</h3><p>Am flüssigsten im selben WLAN. Klappt das nicht, läuft die Verbindung <b>übers Internet</b> – das Handy zeigt, welcher Weg genutzt wird.</p></div>
+  </div>
+</section>
+
+<!-- 8. Steuerung -->
+<section id="steuerung" class="pad" style="padding-top:40px">
+  <div class="wrap">
+    <div class="center">
+      <p class="eyebrow rv">Steuerung</p>
+      <h2 class="rv d1">Bis zu sechs am<br><span class="grad3">selben Gerät.</span></h2>
+      <p class="lead rv d2">Jeder Fahrer wählt in der Lobby seine Steuerung. Drück ruhig mal die Tasten – sie leuchten hier mit.</p>
+    </div>
+    <div class="grid g4" style="margin-top:54px">
+      <div class="card ctrl-card rv d1"><h3>Tastatur 1</h3>
+        <div class="keys"><div class="key blank"></div><div class="key" data-code="KeyW">W</div><div class="key blank"></div><div class="key" data-code="KeyA">A</div><div class="key" data-code="KeyS">S</div><div class="key" data-code="KeyD">D</div></div>
+        <p><b>W</b> Gas · <b>S</b> Bremse<br><b>A / D</b> lenken</p></div>
+      <div class="card ctrl-card rv d2"><h3>Tastatur 2</h3>
+        <div class="keys"><div class="key blank"></div><div class="key" data-code="ArrowUp">↑</div><div class="key blank"></div><div class="key" data-code="ArrowLeft">←</div><div class="key" data-code="ArrowDown">↓</div><div class="key" data-code="ArrowRight">→</div></div>
+        <p><b>↑</b> Gas · <b>↓</b> Bremse<br><b>← / →</b> lenken</p></div>
+      <div class="card ctrl-card rv d3"><h3>Gamepad</h3>
+        <div class="padimg"><svg width="150" height="98" viewBox="0 0 150 98" aria-hidden="true"><path d="M38 14h74c16 0 26 10 30 26l6 34c2 14-12 22-22 14L108 72H42L24 88C14 96 0 88 2 74l6-34c4-16 14-26 30-26z" fill="#1f1f24" stroke="#3a3a40" stroke-width="2"/><circle cx="48" cy="44" r="11" fill="#2c2c33" stroke="#555"/><circle cx="108" cy="36" r="6" fill="#51cf66"/><circle cx="120" cy="48" r="6" fill="#e8312f"/><circle cx="96" cy="48" r="6" fill="#4dabf7"/><circle cx="108" cy="60" r="6" fill="#ffd23f"/><rect x="28" y="4" width="22" height="8" rx="4" fill="#555"/><rect x="100" y="4" width="22" height="8" rx="4" fill="#555"/></svg></div>
+        <div class="legend"><span><b>RT / A</b>Gas</span><span><b>LT / B</b>Bremse</span><span><b>Stick, Kreuz</b>lenken</span></div></div>
+      <div class="card ctrl-card rv d4"><h3>Handy</h3>
+        <div class="padimg"><svg width="150" height="98" viewBox="0 0 150 98" aria-hidden="true"><rect x="4" y="16" width="142" height="70" rx="14" fill="#1f1f24" stroke="#3a3a40" stroke-width="2"/><rect x="14" y="48" width="22" height="28" rx="6" fill="#2c2c33"/><rect x="40" y="48" width="22" height="28" rx="6" fill="#2c2c33"/><path d="M29 62l-6-6v12zM45 56l6 6-6 6z" fill="#fff"/><rect x="88" y="48" width="24" height="28" rx="6" fill="#2c2c33"/><rect x="116" y="40" width="24" height="36" rx="6" fill="#ffd23f"/><path d="M60 34c8-10 22-10 30 0" stroke="#3aa845" stroke-width="7" fill="none" stroke-linecap="round"/></svg></div>
+        <div class="legend"><span><b>◀ ▶</b>lenken (links)</span><span><b>Gas, Bremse</b>rechts</span><span><b>Mehrere Finger</b>gleichzeitig</span></div></div>
+    </div>
+    <p class="tip center rv"><span class="kbd">Esc</span> beendet ein Rennen. Im Rennen gibt es oben in der Anzeige Ton an/aus und ✕.</p>
+  </div>
+</section>
+
+<!-- 9. Tipps -->
+<section id="tipps" class="pad" style="padding-top:40px">
+  <div class="wrap" style="max-width:920px">
+    <p class="eyebrow rv">Gut zu wissen</p>
+    <h2 class="rv d1">Tipps &amp; Antworten.</h2>
+    <div style="margin-top:34px" class="rv d2">
+      <details><summary>Wird mein Aufbau gespeichert?</summary><p>Ja. Hindernisse, Teile, Strecke und Einstellungen bleiben im Browser gespeichert – auch nach dem Neuladen.</p></details>
+      <details><summary>Warum geht Vollbild auf dem iPhone nicht?</summary><p>Apple erlaubt Vollbild auf dem iPhone nur für Videos. Auf Android, Tablets und am Computer klappt es mit dem Knopf oben rechts. Ist die Seite eingebettet, hilft am Computer <span class="kbd">F11</span>.</p></details>
+      <details><summary>Die Strecke ist an der Wand viel zu groß.</summary><p>Im Menü unter <b>Strecken-Einstellungen</b> den Maßstab verkleinern (bis 15 %). Streckenbreite und Teile werden dann passend kleiner.</p></details>
+      <details><summary>„Keine Strecke möglich“ – was tun?</summary><p>Die rot gestrichelte Linie zeigt die engste Stelle. Hindernisse etwas auseinanderschieben, die Größe der Runde verkleinern, eine leichtere Schwierigkeit wählen oder den Maßstab senken.</p></details>
+      <details><summary>Das Handy findet das Spiel nicht.</summary><p>Prüfe den Code (er ist bei jedem neuen Spiel neu). Beide Geräte brauchen Internet für die erste Vermittlung. Die Kamera zum Scannen funktioniert nur, wenn die Seite über <b>https</b> geöffnet ist.</p></details>
+      <details><summary>Code und QR-Code liegen im Weg.</summary><p>Müssen sie nicht: Beide weichen automatisch zur nächsten freien Stelle am Rand aus, und die Strecke lässt ihren Platz frei.</p></details>
+    </div>
+  </div>
+</section>
+
+<!-- 10. Abschluss -->
+<section class="cta">
+  <div class="wrap">
+    <div class="logo rv" aria-label="ObstacleRacer"><span>Obstacle</span><span>Racer</span></div>
+    <h2 class="rv d1" style="margin-top:46px">Bereit für die erste Runde?</h2>
+    <div class="btns rv d2"><a class="pill big" href="index.html">🏁 Jetzt spielen</a><a class="pill big ghost" href="index.html#join" id="joinLink">📱 Mit dem Handy beitreten</a></div>
+  </div>
+</section>
+<footer>ObstacleRacer – Comic-Rennen für Beamer und Browser.<br>Läuft komplett im Browser, ohne Installation.</footer>
+
+<script>
+'use strict';
+(() => {
+const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
+const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2, smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const COLORS = ['#ff4d6d', '#4dabf7', '#ffd43b', '#51cf66', '#cc5de8', '#ff922b'];
+let rng = 1; const rand = () => { rng = (rng * 16807) % 2147483647; return (rng - 1) / 2147483646; };
+
+/* ---------- Canvas-Helfer ---------- */
+function fitCanvas(cv) {
+  const r = cv.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2), w = Math.max(1, Math.round(r.width * d)), h = Math.max(1, Math.round(r.height * d));
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  return { w: r.width, h: r.height, d };
+}
+// Welt (WW×WH) zentriert in den Canvas einpassen
+function worldT(g, cv, WW, WH, cover) {
+  const { w, h, d } = fitCanvas(cv), s = cover ? Math.max(w / WW, h / WH) : Math.min(w / WW, h / WH);
+  g.setTransform(d * s, 0, 0, d * s, d * (w - WW * s) / 2, d * (h - WH * s) / 2);
+  return { s, w, h, d, ox: (w - WW * s) / 2, oy: (h - WH * s) / 2 };
+}
+function clear(g, cv, c = '#000') { g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = c; g.fillRect(0, 0, cv.width, cv.height); }
+const path = (g, pts, closed) => { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); if (closed) g.closePath(); };
+function lengths(pts, closed) { const L = [0]; for (let i = 1; i < pts.length + (closed ? 1 : 0); i++) { const a = pts[i - 1], b = pts[i % pts.length]; L.push(L[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1])); } return L; }
+function at(pts, L, s, closed) {   // Punkt und Richtung bei Bogenlänge s
+  const T = L[L.length - 1]; s = closed ? ((s % T) + T) % T : clamp(s, 0, T);
+  let lo = 0, hi = L.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (L[m] <= s) lo = m; else hi = m; }
+  const a = pts[lo % pts.length], b = pts[(lo + 1) % pts.length], t = (s - L[lo]) / ((L[lo + 1] - L[lo]) || 1);
+  return { x: lerp(a[0], b[0], t), y: lerp(a[1], b[1], t), a: Math.atan2(b[1] - a[1], b[0] - a[0]) };
+}
+function resample(pts, n, closed) { const L = lengths(pts, closed), T = L[L.length - 1], out = []; for (let i = 0; i < n; i++) { const p = at(pts, L, T * i / (closed ? n : n - 1), closed); out.push([p.x, p.y]); } return out; }
+// Straße im Comic-Stil: Rasen, Curbs, Asphalt, Mittellinie
+function road(g, pts, hw, o = {}) {
+  const closed = !!o.closed, k = hw * 0.22, gr = o.grass ?? hw * 0.7, lw = o.lw ?? Math.max(1.2, hw * 0.07);
+  g.save(); g.lineJoin = 'round'; g.lineCap = closed ? 'round' : 'butt';
+  if (gr > 0) {
+    path(g, pts, closed); g.strokeStyle = '#111'; g.lineWidth = 2 * (hw + k + gr) + lw * 2.4; g.stroke();
+    path(g, pts, closed); g.strokeStyle = '#3aa845'; g.lineWidth = 2 * (hw + k + gr); g.stroke();
+    path(g, pts, closed); g.strokeStyle = 'rgba(0,70,15,.35)'; g.setLineDash([1, hw * 0.55]); g.lineWidth = 2 * (hw + k + gr) - 6; g.stroke(); g.setLineDash([]);
+  }
+  path(g, pts, closed); g.strokeStyle = '#111'; g.lineWidth = 2 * (hw + k) + lw * 2; g.stroke();
+  path(g, pts, closed); g.strokeStyle = '#e8312f'; g.lineWidth = 2 * (hw + k); g.stroke();
+  path(g, pts, closed); g.strokeStyle = '#fff'; g.setLineDash([hw * 0.45, hw * 0.45]); g.stroke(); g.setLineDash([]);
+  path(g, pts, closed); g.strokeStyle = '#fff'; g.lineWidth = 2 * hw + lw * 1.6; g.stroke();
+  path(g, pts, closed); g.strokeStyle = '#4a4a53'; g.lineWidth = 2 * hw; g.stroke();
+  path(g, pts, closed); g.strokeStyle = 'rgba(255,255,255,.06)'; g.setLineDash([1, hw * 0.3]); g.lineWidth = 2 * hw - 4; g.stroke();
+  path(g, pts, closed); g.strokeStyle = '#ffd23f'; g.setLineDash([hw * 0.5, hw * 0.5]); g.lineWidth = Math.max(1, hw * 0.08); g.stroke(); g.setLineDash([]);
+  g.restore();
+}
+function checker(g, x, y, a, hw, n = 6) {   // Start/Ziel-Linie quer zur Fahrtrichtung
+  g.save(); g.translate(x, y); g.rotate(a); const c = (2 * hw) / n;
+  for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) { g.fillStyle = (i + j) % 2 ? '#111' : '#fff'; g.fillRect(-c + j * c, -hw + i * c, c, c); }
+  g.restore();
+}
+function chevrons(g, pts, L, hw, closed, alpha = 1) {
+  const T = L[L.length - 1], n = Math.max(3, Math.round(T / (hw * 9)));
+  g.save(); g.globalAlpha = alpha; g.strokeStyle = '#fff'; g.lineWidth = hw * 0.16; g.lineCap = 'round'; g.lineJoin = 'round';
+  for (let i = 0; i < n; i++) { const p = at(pts, L, T * (i + 0.5) / n, closed); g.save(); g.translate(p.x, p.y); g.rotate(p.a);
+    for (const dx of [-hw * .18, hw * .18]) { g.beginPath(); g.moveTo(dx - hw * .2, -hw * .3); g.lineTo(dx + hw * .1, 0); g.lineTo(dx - hw * .2, hw * .3); g.stroke(); } g.restore(); }
+  g.restore();
+}
+function car(g, x, y, a, L, col, o = {}) {
+  const W = L * 0.52;
+  g.save(); g.translate(x, y); g.rotate(a);
+  if (o.flame) { g.fillStyle = o.flame; g.beginPath(); g.moveTo(-L * .5, -W * .25); g.lineTo(-L * (.95 + Math.random() * .25), 0); g.lineTo(-L * .5, W * .25); g.fill();
+    g.fillStyle = '#fff'; g.beginPath(); g.moveTo(-L * .5, -W * .12); g.lineTo(-L * .72, 0); g.lineTo(-L * .5, W * .12); g.fill(); }
+  g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.roundRect(-L / 2 + 2, -W / 2 + 3, L, W, W * .35); g.fill();
+  g.fillStyle = '#111'; for (const sx of [-1, 1]) for (const sy of [-1, 1]) g.fillRect(sx * L * .28 - L * .1, sy * W * .5 - W * .12, L * .2, W * .24);
+  g.fillStyle = o.body || col; g.strokeStyle = '#111'; g.lineWidth = Math.max(1, L * .06);
+  g.beginPath(); g.roundRect(-L / 2, -W / 2, L, W, W * .38); g.fill(); g.stroke();
+  g.fillStyle = o.roof || 'rgba(255,255,255,.85)'; g.beginPath(); g.roundRect(-L * .08, -W * .32, L * .3, W * .64, W * .15); g.fill();
+  g.fillStyle = '#1b1b22'; g.beginPath(); g.roundRect(L * .14, -W * .3, L * .14, W * .6, W * .1); g.fill();
+  g.restore();
+}
+// Glatte geschlossene Kurve um (cx, cy) mit zufälligen Harmonischen; meidet Hindernisse
+function genLoop(cfg, obst) {
+  const { cx, cy, rx, ry, hw, diff, W, H } = cfg, N = 220;
+  let best = null, bestScore = -Infinity;
+  for (let tries = 0; tries < 260; tries++) {
+    const hs = [], nh = [2, 3, 4][diff] + 1;
+    for (let k = 2; k <= nh + 1; k++) hs.push({ k, a: (rand() * 2 - 1) * [0.09, 0.12, 0.13][diff] * (1.2 - k * 0.05), p: rand() * TAU });
+    const rot = rand() * TAU, pts = [];
+    for (let i = 0; i < N; i++) { const t = i / N * TAU; let r = 1; for (const h of hs) r += h.a * Math.cos(h.k * t + h.p);
+      pts.push([cx + Math.cos(t + rot) * rx * r, cy + Math.sin(t + rot) * ry * r]); }
+    const sm = smoothPts(pts, 3);
+    // Abstand zu Hindernissen und Rand
+    let minD = Infinity;
+    for (const [x, y] of sm) { minD = Math.min(minD, x, y, W - x, H - y); for (const o of obst) minD = Math.min(minD, Math.hypot(x - o.x, y - o.y) - o.r); }
+    const score = minD - (hw * 1.9);
+    if (score >= 0) return sm;
+    if (score > bestScore) { bestScore = score; best = sm; }
+  }
+  return best;
+}
+function smoothPts(p, it) { let a = p; for (let k = 0; k < it; k++) a = a.map((q, i) => { const b = a[(i - 1 + a.length) % a.length], c = a[(i + 1) % a.length]; return [(b[0] + 2 * q[0] + c[0]) / 4, (b[1] + 2 * q[1] + c[1]) / 4]; }); return a; }
+function shapePoly(type, w, h) {   // Form um (0,0)
+  const P = [], n = (k, r0, r1) => { for (let i = 0; i < k * 2; i++) { const a = -Math.PI / 2 + i * Math.PI / k, r = i % 2 ? r1 : r0; P.push([Math.cos(a) * r * w / 2, Math.sin(a) * r * h / 2]); } };
+  if (type === 'rect') return [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]];
+  if (type === 'circle') { for (let i = 0; i < 48; i++) { const a = i / 48 * TAU; P.push([Math.cos(a) * w / 2, Math.sin(a) * h / 2]); } return P; }
+  if (type === 'star') { n(5, 1, .45); return P; }
+  if (type === 'tri') return [[0, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]];
+  if (type === 'hex') { for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; P.push([Math.cos(a) * w / 2, Math.sin(a) * h / 2]); } return P; }
+  if (type === 'L') return [[-w / 2, -h / 2], [-w / 2 + w * .4, -h / 2], [-w / 2 + w * .4, h / 2 - h * .4], [w / 2, h / 2 - h * .4], [w / 2, h / 2], [-w / 2, h / 2]];
+  if (type === 'cross') { const a = w * .17, b = h * .17; return [[-a, -h / 2], [a, -h / 2], [a, -b], [w / 2, -b], [w / 2, b], [a, b], [a, h / 2], [-a, h / 2], [-a, b], [-w / 2, b], [-w / 2, -b], [-a, -b]]; }
+  return [];
+}
+function blackShape(g, o, edit, k = 1) {
+  g.save(); g.translate(o.x, o.y); g.rotate(o.rot || 0); path(g, shapePoly(o.type, o.w, o.h), true);
+  g.fillStyle = '#000'; g.globalAlpha = k; g.fill();
+  if (edit) { g.setLineDash([8, 6]); g.lineWidth = 2; g.strokeStyle = `rgba(138,143,153,${edit})`; g.stroke(); }
+  g.restore();
+}
+
+/* ---------- Scroll-Fortschritt, Sichtbarkeit, Loop ---------- */
+const scenes = [];
+const progress = el => { const r = el.getBoundingClientRect(), span = r.height - innerHeight; return span > 0 ? clamp(-r.top / span, 0, 1) : clamp(1 - r.bottom / (innerHeight + r.height), 0, 1); };
+const visible = el => { const r = el.getBoundingClientRect(); return r.bottom > -50 && r.top < innerHeight + 50; };
+function stagesFor(root, p) {
+  root.querySelectorAll('.stage').forEach(s => {
+    const a = +s.dataset.a, b = +s.dataset.b, f = 0.05, k = Math.min(a <= 0 ? 1 : smooth(a, a + f, p), 1 - smooth(b - f, b, p));
+    s.style.opacity = k; s.style.transform = `translateY(${(1 - k) * (p < a + f ? 24 : -24)}px) scale(${0.98 + 0.02 * k})`;
+  });
+}
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  for (const s of scenes) if (visible(s.el)) s.draw(now / 1000, progress(s.el), dt);
+  requestAnimationFrame(loop);
+}
+
+/* ---------- 1. Hero ---------- */
+{
+  const el = document.getElementById('top'), cv = document.getElementById('heroCv'), g = cv.getContext('2d'), hint = document.getElementById('hint');
+  const WW = 1000, WH = 640, Y0 = 250, hw = 30;
+  const items = [
+    { type: 'rect', x: 300, y: 340, w: 170, h: 115, rot: .22, col: '#3b5bdb', top: '#5c7cfa', label: 'Buch' },
+    { type: 'circle', x: 690, y: 275, w: 120, h: 120, rot: 0, col: '#e9ecef', top: '#fff', label: 'Tasse' },
+    { type: 'rect', x: 600, y: 470, w: 120, h: 120, rot: -.15, col: '#a0703c', top: '#c08a50', label: 'Karton' },
+  ];
+  rng = 4242;
+  const loopPts = genLoop({ cx: 500, cy: 360, rx: 395, ry: 215, hw, diff: 1, W: WW, H: WH }, items.map(o => ({ x: o.x, y: o.y, r: Math.hypot(o.w, o.h) / 2 + 12 })));
+  const L = lengths(loopPts, true), T = L[L.length - 1];
+  const cars = COLORS.slice(0, 4).map((c, i) => ({ c, s: -i * 70, v: 230 + i * 12, lane: (i % 2 ? 1 : -1) * hw * .35 }));
+  scenes.push({ el, draw(t, p, dt) {
+    clear(g, cv); worldT(g, cv, WW, WH + Y0, false); g.translate(0, Y0);
+    hint.style.opacity = 1 - smooth(0, .05, p);
+    // Licht des Beamers
+    const lit = smooth(.02, .2, p) * (1 - smooth(.86, 1, p) * .4);
+    const gr = g.createRadialGradient(500, 360, 40, 500, 360, 620); gr.addColorStop(0, `rgba(255,248,220,${.16 * lit})`); gr.addColorStop(1, `rgba(255,248,220,${.03 * lit})`);
+    g.fillStyle = gr; g.fillRect(0, 0, WW, WH);
+    g.strokeStyle = `rgba(255,255,255,${.05 * lit})`; g.lineWidth = 1; for (let x = 0; x <= WW; x += 40) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, WH); g.stroke(); } for (let y = 0; y <= WH; y += 40) { g.beginPath(); g.moveTo(0, y); g.lineTo(WW, y); g.stroke(); }
+    // Strecke zeichnet sich
+    const tp = smooth(.62, .82, p);
+    if (tp > 0) { const n = Math.max(2, Math.ceil(loopPts.length * tp)); road(g, tp >= 1 ? loopPts : loopPts.slice(0, n), hw, { closed: tp >= 1 });
+      if (tp >= 1) { checker(g, loopPts[0][0], loopPts[0][1], at(loopPts, L, 0, true).a, hw); chevrons(g, loopPts, L, hw, true, .8); } }
+    // Gegenstände: echt → schwarz
+    const drop = smooth(.18, .34, p), black = smooth(.4, .5, p), edit = smooth(.42, .48, p) * (1 - smooth(.6, .66, p));
+    items.forEach((o, i) => {
+      const k = smooth(.18 + i * .04, .3 + i * .04, p); if (k <= 0) return;
+      const sc = 1.25 - .25 * k;
+      g.save(); g.translate(o.x, o.y); g.scale(sc, sc); g.globalAlpha = k * (1 - black);
+      g.fillStyle = 'rgba(0,0,0,.45)'; g.save(); g.translate(10 * (2 - k), 14 * (2 - k)); g.rotate(o.rot); path(g, shapePoly(o.type, o.w, o.h), true); g.fill(); g.restore();
+      g.rotate(o.rot); path(g, shapePoly(o.type, o.w, o.h), true); g.fillStyle = o.col; g.fill();
+      path(g, shapePoly(o.type, o.w * .86, o.h * .86), true); g.fillStyle = o.top; g.fill();
+      if (o.type === 'circle') { g.beginPath(); g.arc(0, 0, o.w * .3, 0, TAU); g.fillStyle = '#5a3a20'; g.fill(); }
+      g.restore();
+      if (black > 0) blackShape(g, o, edit, black);
+    });
+    // Rennen
+    if (tp >= 1) {
+      const go = smooth(.84, .9, p);
+      for (const c of cars) { if (!REDUCED) c.s += c.v * dt * go * (0.9 + 0.2 * Math.sin(t * .7 + c.v)); const q = at(loopPts, L, c.s, true), nx = -Math.sin(q.a), ny = Math.cos(q.a);
+        car(g, q.x + nx * c.lane, q.y + ny * c.lane, q.a, hw * 1.0, c.c, { flame: go > 0 && Math.sin(t * 3 + c.v) > .85 ? c.c : null }); }
+    }
+  } });
+}
+
+/* ---------- 3. Hindernisse interaktiv ---------- */
+{
+  const cv = document.getElementById('objCv'), g = cv.getContext('2d'), chips = document.getElementById('shapeChips');
+  const WW = 800, WH = 600;
+  const o = { type: 'star', x: 400, y: 300, w: 260, h: 250, rot: 0 }, others = [{ type: 'circle', x: 130, y: 470, w: 120, h: 120, rot: 0 }, { type: 'rect', x: 680, y: 120, w: 150, h: 90, rot: .3 }];
+  const names = { rect: 'Rechteck', circle: 'Kreis', star: 'Stern', tri: 'Dreieck', hex: 'Sechseck', L: 'L-Form', cross: 'Kreuz' };
+  for (const [k, v] of Object.entries(names)) { const b = document.createElement('button'); b.className = 'chip' + (k === o.type ? ' on' : ''); b.textContent = v;
+    b.onclick = () => { o.type = k; chips.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === b)); pulse = 1; }; chips.append(b); }
+  let V = null, drag = null, pulse = 0, angLbl = 0;
+  const toW = e => { const r = cv.getBoundingClientRect(); return [((e.clientX - r.left) - V.ox) / V.s, ((e.clientY - r.top) - V.oy) / V.s]; };
+  const loc = (x, y) => { const c = Math.cos(-o.rot), s = Math.sin(-o.rot), dx = x - o.x, dy = y - o.y; return [dx * c - dy * s, dx * s + dy * c]; };
+  const wld = (lx, ly) => { const c = Math.cos(o.rot), s = Math.sin(o.rot); return [o.x + lx * c - ly * s, o.y + lx * s + ly * c]; };
+  const handles = () => { const hw = o.w / 2, hh = o.h / 2, H = [];
+    for (const [sx, sy] of [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]]) H.push({ k: 'sc', sx, sy, p: wld(sx * hw, sy * hh) });
+    H.push({ k: 'rot', p: wld(0, -hh - 46) }); return H; };
+  cv.addEventListener('pointerdown', e => { if (!V) return; const [x, y] = toW(e); cv.setPointerCapture(e.pointerId);
+    const h = handles().find(h => Math.hypot(h.p[0] - x, h.p[1] - y) < 26 / Math.min(1, V.s) * .9);
+    if (h) drag = { ...h }; else { const [lx, ly] = loc(x, y); if (Math.abs(lx) < o.w / 2 + 10 && Math.abs(ly) < o.h / 2 + 10) drag = { k: 'mv', dx: x - o.x, dy: y - o.y }; } });
+  cv.addEventListener('pointermove', e => { if (!drag || !V) return; const [x, y] = toW(e);
+    if (drag.k === 'mv') { o.x = clamp(x - drag.dx, 40, WW - 40); o.y = clamp(y - drag.dy, 40, WH - 40); }
+    else if (drag.k === 'rot') { let a = Math.atan2(y - o.y, x - o.x) + Math.PI / 2; const st = Math.PI / 12, sn = Math.round(a / st) * st; if (Math.abs(a - sn) < .09) a = sn; o.rot = a; angLbl = 1; }
+    else { const [lx, ly] = loc(x, y); if (drag.sx) o.w = clamp(Math.abs(lx) * 2, 60, 560); if (drag.sy) o.h = clamp(Math.abs(ly) * 2, 60, 520); } });
+  const up = () => { drag = null; }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  scenes.push({ el: cv, draw(t, p, dt) {
+    clear(g, cv, '#0b0b0d'); V = worldT(g, cv, WW, WH, false);
+    g.strokeStyle = 'rgba(255,255,255,.04)'; for (let x = 0; x <= WW; x += 40) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, WH); g.stroke(); } for (let y = 0; y <= WH; y += 40) { g.beginPath(); g.moveTo(0, y); g.lineTo(WW, y); g.stroke(); }
+    for (const q of others) blackShape(g, q, 1);
+    pulse = Math.max(0, pulse - dt * 2.5);
+    g.save(); g.translate(o.x, o.y); g.rotate(o.rot); const sc = 1 + pulse * .06; g.scale(sc, sc);
+    path(g, shapePoly(o.type, o.w, o.h), true); g.fillStyle = '#000'; g.fill(); g.lineWidth = 2.5 / sc; g.strokeStyle = '#38c8ff'; g.stroke();
+    g.strokeStyle = 'rgba(56,200,255,.5)'; g.setLineDash([6, 6]); g.lineWidth = 1.5; g.strokeRect(-o.w / 2, -o.h / 2, o.w, o.h); g.setLineDash([]);
+    g.beginPath(); g.moveTo(0, -o.h / 2); g.lineTo(0, -o.h / 2 - 46); g.strokeStyle = '#38c8ff'; g.stroke();
+    g.restore();
+    for (const h of handles()) { g.beginPath(); g.arc(h.p[0], h.p[1], h.k === 'rot' ? 11 : 9, 0, TAU); g.fillStyle = h.k === 'rot' ? '#38c8ff' : '#fff'; g.fill(); g.lineWidth = 2.5; g.strokeStyle = '#38c8ff'; g.stroke();
+      if (h.k === 'rot') { g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(h.p[0], h.p[1], 5, -.5, 4.2); g.stroke(); } }
+    angLbl = drag && drag.k === 'rot' ? 1 : Math.max(0, angLbl - dt * 1.5);
+    if (angLbl > 0) { let deg = Math.round(((o.rot * 180 / Math.PI) % 360 + 360) % 360); g.globalAlpha = angLbl; g.font = '600 26px ' + getComputedStyle(document.body).fontFamily; g.textAlign = 'center';
+      g.fillStyle = deg % 15 === 0 ? '#ffd23f' : '#fff'; g.fillText(deg + '°' + (deg % 15 === 0 ? '  ✓' : ''), o.x, o.y + 10); g.globalAlpha = 1; }
+    if (!drag && t % 8 < 2.4 && p < 2) { g.font = '500 20px ' + getComputedStyle(document.body).fontFamily; g.textAlign = 'center'; g.fillStyle = 'rgba(255,255,255,.55)'; g.fillText('👆 Ziehen · Ecken · Drehgriff', WW / 2, WH - 24); }
+  } });
+}
+
+/* ---------- 4. Streckenteile ---------- */
+{
+  const host = document.getElementById('pieces'), hw = 15;
+  const line = (x0, y0, x1, y1, n = 20) => Array.from({ length: n + 1 }, (_, i) => [lerp(x0, x1, i / n), lerp(y0, y1, i / n)]);
+  const arc = (cx, cy, r, a0, a1, n = 30) => Array.from({ length: n + 1 }, (_, i) => { const a = lerp(a0, a1, i / n); return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; });
+  const P = [
+    ['Gerade', 'Volle Länge', g => road(g, line(20, 70, 180, 70), hw)],
+    ['Kurze Gerade', 'Halbe Länge', g => road(g, line(60, 70, 140, 70), hw)],
+    ['Kurve 45°', 'Sanfter Bogen', g => road(g, arc(30, 210, 150, -Math.PI / 2, -Math.PI / 4), hw)],
+    ['Kurve 90°', 'Klassische Ecke', g => road(g, arc(45, 125, 100, -Math.PI / 2, 0), hw)],
+    ['Kehre 180°', 'Haarnadel', g => road(g, [...line(40, 35, 110, 35, 8), ...arc(110, 70, 35, -Math.PI / 2, Math.PI / 2).slice(1), ...line(110, 105, 40, 105, 8).slice(1)], hw)],
+    ['S-Kurve', 'Spiegelbar', g => { const p = []; for (let i = 0; i <= 40; i++) { const t = i / 40; p.push([20 + 160 * t, 70 - 32 * Math.sin((t - .5) * Math.PI)]); } road(g, p, hw); }],
+    ['Brücke', 'Strecke kreuzt sich – Achterschleife', g => { road(g, line(100, 0, 100, 140), hw); g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(14, 52, 172, 44);
+      road(g, line(10, 66, 190, 66), hw, { grass: 0 }); g.strokeStyle = '#ddd'; g.lineWidth = 3; for (const y of [66 - hw - 6, 66 + hw + 6]) { g.beginPath(); g.moveTo(40, y); g.lineTo(160, y); g.stroke(); } }],
+    ['Kuppe', 'Optisch: hoch und runter', g => { road(g, line(20, 70, 180, 70), hw); const gr = g.createLinearGradient(60, 0, 140, 0); gr.addColorStop(0, 'rgba(0,0,0,.35)'); gr.addColorStop(.5, 'rgba(255,255,255,.22)'); gr.addColorStop(1, 'rgba(0,0,0,.35)'); g.fillStyle = gr; g.fillRect(60, 70 - hw, 80, 2 * hw); }],
+    ['Start/Ziel', 'Position und Richtung', g => { road(g, line(20, 70, 180, 70), hw); checker(g, 120, 70, 0, hw, 6); g.strokeStyle = '#fff'; g.lineWidth = 2; for (const [x, y] of [[90, 62], [70, 78], [50, 62]]) { g.beginPath(); g.moveTo(x + 6, y - 5); g.lineTo(x, y - 5); g.lineTo(x, y + 5); g.lineTo(x + 6, y + 5); g.stroke(); } }],
+    ['Boxengasse', 'Mit Garagen und Mauer', g => { road(g, line(10, 90, 190, 90), hw); g.fillStyle = '#5a5a63'; g.fillRect(30, 40, 140, 20); g.fillStyle = '#ccc'; g.fillRect(30, 60, 140, 4);
+      for (let i = 0; i < 4; i++) { g.fillStyle = '#2b2b31'; g.fillRect(38 + i * 34, 24, 26, 16); g.fillStyle = COLORS[i]; g.fillRect(41 + i * 34, 27, 20, 4); } }],
+  ];
+  P.forEach(([name, sub, fn], i) => {
+    const d = document.createElement('div'); d.className = 'piece rv d' + (1 + i % 5); d.innerHTML = `<canvas></canvas><b>${name}</b><small>${sub}</small>`; host.append(d);
+    const cv = d.querySelector('canvas'), g = cv.getContext('2d');
+    let hot = 0, tgt = 0; d.addEventListener('pointerenter', () => tgt = 1); d.addEventListener('pointerleave', () => tgt = 0);
+    d.addEventListener('click', () => { host.querySelectorAll('.piece').forEach(x => x !== d && x.classList.remove('on')); d.classList.toggle('on'); });
+    scenes.push({ el: d, draw(t, p, dt) { const on = d.classList.contains('on') ? 1 : tgt; hot += (on - hot) * Math.min(1, dt * 8);
+      clear(g, cv, '#0e0e11'); worldT(g, cv, 200, 140, false); g.save(); g.translate(100, 70); g.scale(1 + hot * .06, 1 + hot * .06); g.translate(-100, -70); fn(g); g.restore();
+      if (hot > .02) { // Auto fährt drüber
+        g.globalAlpha = hot; car(g, 20 + ((t * 70) % 200) - 10, 70, 0, 20, '#ffd43b'); g.globalAlpha = 1; } } });
+  });
+}
+
+/* ---------- 5. Generator ---------- */
+{
+  const el = document.getElementById('strecke'), cv = document.getElementById('genCv'), g = cv.getContext('2d'), ui = document.getElementById('genUi');
+  const WW = 1000, WH = 640, Y0 = 230, obst = [
+    { type: 'rect', x: 560, y: 330, w: 190, h: 120, rot: .1 }, { type: 'circle', x: 75, y: 565, w: 100, h: 100, rot: 0 },
+    { type: 'star', x: 930, y: 570, w: 100, h: 100, rot: .2 }, { type: 'hex', x: 360, y: 350, w: 90, h: 90, rot: 0 }];
+  const ob = obst.map(o => ({ x: o.x, y: o.y, r: Math.hypot(o.w, o.h) / 2 * (o.type === 'rect' ? 1 : .82) + 8 }));
+  const st = { size: 1, diff: 1, dir: 1 };
+  rng = 777;
+  const make = () => { const hw = 26 / Math.sqrt(st.size); return resample(genLoop({ cx: 500, cy: 340, rx: 360 * st.size, ry: 225 * st.size, hw: hw * 1.1, diff: st.diff, W: WW, H: WH }, ob), 240, true); };
+  let cur = make(), from = cur, mt = 1, shown = 0;
+  const align = (a, b) => { let bo = 0, bd = Infinity; for (let o = 0; o < b.length; o += 3) { let d = 0; for (let i = 0; i < a.length; i += 6) { const q = b[(i + o) % b.length]; d += Math.hypot(a[i][0] - q[0], a[i][1] - q[1]); } if (d < bd) { bd = d; bo = o; } } return b.map((_, i) => b[(i + bo) % b.length]); };
+  const regen = () => { from = cur.map((p, i) => p); const nx = make(); cur = align(from, st.dir < 0 ? nx.reverse() : nx); mt = 0; };
+  document.getElementById('dice').onclick = regen;
+  document.getElementById('flip').onclick = () => { st.dir *= -1; from = cur; cur = align(from, cur.slice().reverse()); mt = 0.999; };
+  ui.querySelectorAll('.seg').forEach(seg => seg.querySelectorAll('button').forEach(b => b.onclick = () => { seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); st[seg.dataset.k] = +b.dataset.v; regen(); }));
+  scenes.push({ el, draw(t, p, dt) {
+    clear(g, cv); worldT(g, cv, WW, WH + Y0 + 90, false); g.translate(0, Y0);
+    ui.classList.toggle('show', p > .5);
+    if (mt < 1) mt = Math.min(1, mt + dt * 1.6);
+    const k = ease(mt), pts = cur.map((q, i) => [lerp(from[i][0], q[0], k), lerp(from[i][1], q[1], k)]), hw = 26 / Math.sqrt(st.size);
+    const draw = Math.max(shown, smooth(.08, .45, p)); shown = draw;
+    if (draw > 0) { const n = Math.max(2, Math.ceil(pts.length * draw)), L = lengths(pts, true); road(g, draw >= 1 ? pts : pts.slice(0, n), hw, { closed: draw >= 1 });
+      if (draw >= 1) { checker(g, pts[0][0], pts[0][1], at(pts, L, 0, true).a, hw); chevrons(g, pts, L, hw, true, .85);
+        const q = at(pts, L, (t * 260) % L[L.length - 1], true); car(g, q.x, q.y, q.a, hw * .95, '#ff4d6d'); } }
+    for (const o of obst) blackShape(g, o, .9);
+  } });
+}
+
+/* ---------- 6. Rennen ---------- */
+{
+  const cv = document.getElementById('raceCv'), g = cv.getContext('2d'), hud = document.getElementById('hud');
+  const WW = 1280, WH = 720, hw = 34;
+  const obst = [{ type: 'rect', x: 640, y: 360, w: 300, h: 150, rot: 0 }, { type: 'circle', x: 1140, y: 120, w: 120, h: 120, rot: 0 }, { type: 'L', x: 150, y: 600, w: 150, h: 130, rot: 0 }];
+  rng = 99;
+  const pts = resample(genLoop({ cx: 640, cy: 360, rx: 520, ry: 270, hw: hw * 1.15, diff: 1, W: WW, H: WH }, obst.map(o => ({ x: o.x, y: o.y, r: Math.hypot(o.w, o.h) / 2 + 6 }))), 300, true);
+  const L = lengths(pts, true), T = L[L.length - 1];
+  const names = ['Flo', 'Turbo', 'Blitz', 'Anna'];
+  const cars = names.map((n, i) => ({ n, c: COLORS[i], s: -i * 46, base: 300 + [8, 0, 4, 10][i], lane: [-.4, .4, -.1, .25][i] * hw, ph: i * 1.7, marks: [] }));
+  let time = 0;
+  const curv = s => { const a = at(pts, L, s, true).a, b = at(pts, L, s + 40, true).a; let d = b - a; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU; return d; };
+  const marks = document.createElement('canvas');
+  scenes.push({ el: cv, draw(t, p, dt) {
+    clear(g, cv, '#050505'); const V = worldT(g, cv, WW, WH, false);
+    road(g, pts, hw, { closed: true }); checker(g, pts[0][0], pts[0][1], at(pts, L, 0, true).a, hw); chevrons(g, pts, L, hw, true, .7);
+    if (!REDUCED) time += dt;
+    for (const c of cars) {
+      const k = curv(c.s), v = c.base * (1 - Math.min(.35, Math.abs(k) * 1.4)) * (1 + .06 * Math.sin(time * .5 + c.ph));
+      if (!REDUCED) c.s += v * dt;
+      const q = at(pts, L, c.s, true), nx = -Math.sin(q.a), ny = Math.cos(q.a), lane = c.lane + Math.sin(time * .8 + c.ph) * hw * .2;
+      c.x = q.x + nx * lane; c.y = q.y + ny * lane; c.a = q.a + k * .35;
+      if (Math.abs(k) > .18) { c.marks.push([c.x, c.y, 1]); if (c.marks.length > 80) c.marks.shift(); }
+      for (const m of c.marks) m[2] -= dt * .5;
+      c.marks = c.marks.filter(m => m[2] > 0);
+    }
+    for (const c of cars) for (const m of c.marks) { g.fillStyle = `rgba(20,20,20,${m[2] * .5})`; g.beginPath(); g.arc(m[0], m[1], 3, 0, TAU); g.fill(); }
+    for (const o of obst) blackShape(g, o, 0);
+    for (const c of cars) car(g, c.x, c.y, c.a, hw * 1.05, c.c, { flame: Math.abs(curv(c.s - 60)) > .25 && Math.abs(curv(c.s)) < .08 ? c.c : null });
+    // Anzeige
+    const ord = cars.slice().sort((a, b) => b.s - a.s), lap = c => clamp(Math.floor(c.s / T) + 1, 1, 3);
+    const mm = Math.floor(time / 60), ss = (time % 60).toFixed(1).padStart(4, '0');
+    hud.innerHTML = `<div class="t">⏱ ${String(mm).padStart(2, '0')}:${ss}</div>` + ord.map((c, i) => `<div class="row"><b>${i + 1}.</b><i class="sw" style="background:${c.c}"></i>${c.n}<span>R${lap(c)}/3</span></div>`).join('');
+    if (time > 60) { time = 0; cars.forEach((c, i) => { c.s = -i * 46; c.marks = []; }); }
+  } });
+}
+
+/* ---------- Kacheln: Drift, Schaden, Reifen, Box ---------- */
+document.querySelectorAll('canvas[data-fx]').forEach(cv => {
+  const g = cv.getContext('2d'), fx = cv.dataset.fx, WW = 400, WH = 250, puffs = [], trail = [];
+  scenes.push({ el: cv, draw(t, p, dt) {
+    clear(g, cv, '#0a0a0c'); worldT(g, cv, WW, WH, false);
+    if (fx === 'drift') {
+      const a = t * 1.6, x = 200 + Math.cos(a) * 120, y = 125 + Math.sin(a) * 70, dir = a + Math.PI / 2 + .55;
+      road(g, Array.from({ length: 60 }, (_, i) => [200 + Math.cos(i / 60 * TAU) * 120, 125 + Math.sin(i / 60 * TAU) * 70]), 30, { closed: true });
+      trail.push([x, y]); if (trail.length > 50) trail.shift();
+      g.strokeStyle = 'rgba(15,15,15,.55)'; g.lineWidth = 4; path(g, trail, false); g.stroke();
+      const boost = (t % 3) > 2.2;
+      car(g, x, y, dir, 40, '#4dabf7', { flame: boost ? '#4dabf7' : null });
+      if (boost) { g.strokeStyle = 'rgba(77,171,247,.5)'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, 22 + ((t % 3) - 2.2) * 40, 0, TAU); g.stroke(); }
+    } else if (fx === 'dmg') {
+      const d = (t * .25) % 1, roof = d < .33 ? '#ffd43b' : d < .66 ? '#ff922b' : '#fa5252';
+      if (d > .5 && Math.random() < dt * 30) puffs.push({ x: 190, y: 125, vx: -20 - Math.random() * 30, vy: -10 - Math.random() * 20, r: 6, a: .7 });
+      for (const q of puffs) { q.x += q.vx * dt; q.y += q.vy * dt; q.r += dt * 18; q.a -= dt * .45; }
+      for (let i = puffs.length - 1; i >= 0; i--) if (puffs[i].a <= 0) puffs.splice(i, 1);
+      for (const q of puffs) { g.fillStyle = `rgba(${d > .85 ? 60 : 150},${d > .85 ? 60 : 150},${d > .85 ? 60 : 150},${q.a})`; g.beginPath(); g.arc(q.x, q.y, q.r, 0, TAU); g.fill(); }
+      const shake = d > .85 ? Math.sin(t * 60) * 1.5 : 0;
+      car(g, 200 + shake, 125, 0, 90, '#ff4d6d', { roof, body: d > .5 ? '#c73b55' : '#ff4d6d' });
+      g.fillStyle = '#fff'; g.font = '600 15px system-ui'; g.textAlign = 'center'; g.fillText(d > .85 ? 'Totalschaden' : `Schaden ${Math.round(d * 100)} %`, 200, 215);
+    } else if (fx === 'tire') {
+      const w = 1 - (t * .2) % 1, blink = w < .25 ? (Math.sin(t * (w < .1 ? 26 : 14)) > 0) : true;
+      g.globalAlpha = blink ? 1 : .35; car(g, 200, 120, -.2 + Math.sin(t * 2) * .25 * (1 - w), 90, '#51cf66'); g.globalAlpha = 1;
+      g.fillStyle = '#26262b'; g.fillRect(110, 195, 180, 10); g.fillStyle = w < .25 ? '#fa5252' : '#51cf66'; g.fillRect(110, 195, 180 * w, 10);
+      g.fillStyle = '#fff'; g.font = '600 15px system-ui'; g.textAlign = 'center'; g.fillText(`Reifen ${Math.round(w * 100)} %`, 200, 228);
+    } else if (fx === 'pit') {
+      g.fillStyle = '#4a4a53'; g.fillRect(0, 150, WW, 60); g.fillStyle = '#ccc'; g.fillRect(0, 146, WW, 4);
+      for (let i = 0; i < 4; i++) { g.fillStyle = '#2b2b31'; g.fillRect(40 + i * 92, 70, 70, 76); g.fillStyle = COLORS[i]; g.fillRect(46 + i * 92, 76, 58, 8); }
+      const cyc = (t * .3) % 1, x = cyc < .3 ? lerp(-60, 167, ease(cyc / .3)) : cyc < .75 ? 167 : lerp(167, 470, ease((cyc - .75) / .25));
+      car(g, x, 180, 0, 70, '#ff922b');
+      if (cyc >= .3 && cyc < .75) { const k = (cyc - .3) / .45; g.lineWidth = 6; g.strokeStyle = 'rgba(255,255,255,.2)'; g.beginPath(); g.arc(167, 110, 26, 0, TAU); g.stroke();
+        g.strokeStyle = '#ffd23f'; g.beginPath(); g.arc(167, 110, 26, -Math.PI / 2, -Math.PI / 2 + TAU * k); g.stroke(); if (k > .97) { g.fillStyle = '#51cf66'; g.font = '700 22px system-ui'; g.textAlign = 'center'; g.fillText('✓', 167, 118); } }
+    }
+  } });
+});
+
+/* ---------- 7. Handy ---------- */
+{
+  const el = document.getElementById('handy'), cv = document.getElementById('phoneCv'), g = cv.getContext('2d'), dots = [...document.querySelectorAll('#pdots i')], texts = [...el.querySelectorAll('.st')];
+  const WW = 390, WH = 845;
+  rng = 31;
+  const tr = resample(genLoop({ cx: 600, cy: 600, rx: 480, ry: 330, hw: 40, diff: 2, W: 1200, H: 1200 }, []), 260, true), TL = lengths(tr, true);
+  let s = 0;
+  const qr = (() => { rng = 5; const n = 25, m = []; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const f = (x < 7 && y < 7) || (x >= n - 7 && y < 7) || (x < 7 && y >= n - 7); m.push(f ? ((x % (n - 7) === 0 || x % (n - 7) === 6 || y % (n - 7) === 0 || y % (n - 7) === 6 || (x % (n - 7) >= 2 && x % (n - 7) <= 4 && y % (n - 7) >= 2 && y % (n - 7) <= 4)) ? 1 : 0) : rand() > .5 ? 1 : 0); } return { n, m }; })();
+  const font = w => `${w} ${getComputedStyle(document.body).fontFamily}`;
+  const btn = (x, y, w, h, fill, txt, col, k = 0) => { g.save(); g.translate(x + w / 2, y + h / 2); g.scale(1 - k * .05, 1 - k * .05); g.fillStyle = fill; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.roundRect(-w / 2, -h / 2, w, h, 16); g.fill(); g.stroke();
+    g.fillStyle = col; g.font = '400 26px Bangers, Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 0, 2); g.restore(); };
+  scenes.push({ el, draw(t, p, dt) {
+    const stg = p < .34 ? 0 : p < .67 ? 1 : 2;
+    dots.forEach((d, i) => d.classList.toggle('on', i === stg));
+    texts.forEach((x, i) => { const c = [[0, .3], [.36, .63], [.7, 1.2]][i], k = Math.min(smooth(c[0] - .04, c[0] + .02, p), 1 - smooth(c[1], c[1] + .04, p)); x.style.opacity = i === 0 ? (1 - smooth(.3, .34, p)) : k; x.style.transform = `translateY(${(1 - (i === 0 ? 1 - smooth(.3, .34, p) : k)) * 20}px)`; });
+    clear(g, cv); worldT(g, cv, WW, WH, true);
+    if (stg === 0) {
+      g.fillStyle = '#000'; g.fillRect(0, 0, WW, WH);
+      for (let x = 0; x < WW; x += 14) for (let y = 0; y < WH; y += 14) { g.fillStyle = 'rgba(255,210,63,.1)'; g.fillRect(x, y, 2, 2); }
+      g.save(); g.translate(WW / 2, 250); g.rotate(-.07); g.textAlign = 'center'; g.font = '400 72px Bangers, Impact, sans-serif'; g.lineWidth = 6; g.strokeStyle = '#111';
+      g.fillStyle = '#e8312f'; g.fillText('OBSTACLE', 4, 4); g.strokeText('OBSTACLE', 0, 0); g.fillStyle = '#ffd23f'; g.fillText('OBSTACLE', 0, 0);
+      g.fillStyle = '#e8312f'; g.fillText('RACER', 44, 70); g.strokeText('RACER', 40, 66); g.fillStyle = '#fff'; g.fillText('RACER', 40, 66); g.restore();
+      const tap = smooth(.12, .2, p) * (1 - smooth(.24, .3, p));
+      btn(36, 420, WW - 72, 86, '#ffd23f', '🏁 Neues Spiel', '#111');
+      btn(36, 530, WW - 72, 86, '#16161a', '📱 Spiel beitreten', '#fff', tap);
+      if (tap > 0) { g.fillStyle = `rgba(255,255,255,${.35 * tap})`; g.beginPath(); g.arc(WW / 2 + 40, 573, 30 + tap * 30, 0, TAU); g.fill(); }
+    } else if (stg === 1) {
+      const k = clamp((p - .34) / .33, 0, 1);
+      g.fillStyle = '#20201f'; g.fillRect(0, 0, WW, WH);
+      // Kamerabild: Boden mit Strecke und QR-Code
+      g.save(); g.translate(WW / 2, WH / 2 - 40); g.rotate(-.06 + Math.sin(t * 1.3) * .015); g.scale(1.05 + k * .3, 1.05 + k * .3);
+      g.fillStyle = '#111'; g.fillRect(-260, -300, 520, 520);
+      road(g, [[-240, 150], [-40, 150], [120, 120], [240, 40]], 26, {});
+      const c = 7.2; g.fillStyle = '#fff'; g.fillRect(-qr.n * c / 2 - 10, -qr.n * c / 2 - 40, qr.n * c + 20, qr.n * c + 20); g.fillStyle = '#000';
+      for (let y = 0; y < qr.n; y++) for (let x = 0; x < qr.n; x++) if (qr.m[y * qr.n + x]) g.fillRect(-qr.n * c / 2 + x * c, -qr.n * c / 2 - 30 + y * c, c, c);
+      g.fillStyle = '#fff'; g.font = '600 18px ui-monospace, monospace'; g.textAlign = 'left'; g.fillText('● KXRAPE', -qr.n * c / 2 - 10, -qr.n * c / 2 - 52);
+      g.restore();
+      const fw = 270, fx = (WW - fw) / 2, fy = WH / 2 - 40 - fw / 2 - 30;
+      g.fillStyle = 'rgba(0,0,0,.5)'; g.beginPath(); g.rect(0, 0, WW, WH); g.roundRect(fx, fy, fw, fw, 22); g.fill('evenodd');
+      const done = k > .7;
+      g.strokeStyle = done ? '#51cf66' : '#ffd23f'; g.lineWidth = 6; g.beginPath(); g.roundRect(fx, fy, fw, fw, 22); g.stroke();
+      if (!done) { const ly = fy + 10 + ((t * 160) % (fw - 20)); const gl = g.createLinearGradient(0, ly - 20, 0, ly); gl.addColorStop(0, 'rgba(255,210,63,0)'); gl.addColorStop(1, 'rgba(255,210,63,.6)'); g.fillStyle = gl; g.fillRect(fx + 6, ly - 20, fw - 12, 20); }
+      g.fillStyle = '#fff'; g.font = font('600 19px'); g.textAlign = 'center'; g.fillText(done ? '✓ Code KXRAPE erkannt' : 'QR-Code in den Rahmen halten', WW / 2, fy + fw + 46);
+      if (done) { btn(56, WH - 170, WW - 112, 70, '#ffd23f', 'Beitreten', '#111'); }
+    } else {
+      // Controller mit mitfahrender Kamera
+      if (!REDUCED) s += dt * 330;
+      const q = at(tr, TL, s, true), sp = .75 + .25 * Math.sin(t * .8), zoom = lerp(1.25, .8, sp);
+      const { d } = fitCanvas(cv), r = cv.getBoundingClientRect(), sc = Math.max(r.width / WW, r.height / WH) * d;
+      g.setTransform(sc * zoom, 0, 0, sc * zoom, cv.width / 2 - q.x * sc * zoom, cv.height * .42 - q.y * sc * zoom);
+      g.fillStyle = '#000'; g.fillRect(q.x - 2000, q.y - 2000, 4000, 4000);
+      road(g, tr, 40, { closed: true }); chevrons(g, tr, TL, 40, true, .6);
+      const st = Math.sin(t * 1.7);
+      const rv = [[-300, -1], [-520, 1], [-760, -1]].map(([o, sg], i) => { const z = at(tr, TL, s + o * (.7 + .1 * i) + 300, true); return z; });
+      rv.forEach((z, i) => car(g, z.x, z.y, z.a, 44, COLORS[i + 1]));
+      g.strokeStyle = 'rgba(255,255,255,.75)'; g.setLineDash([6, 6]); g.lineWidth = 2.5; g.beginPath(); g.arc(q.x, q.y, 40, 0, TAU); g.stroke(); g.setLineDash([]);
+      car(g, q.x, q.y, q.a, 44, '#ff4d6d', { flame: Math.sin(t * 2.3) > .7 ? '#ff4d6d' : null });
+      worldT(g, cv, WW, WH, true);
+      // HUD
+      g.fillStyle = 'rgba(0,0,0,.6)'; g.beginPath(); g.roundRect(16, 62, WW - 32, 48, 14); g.fill();
+      g.fillStyle = '#ffd23f'; g.font = '400 28px Bangers, Impact, sans-serif'; g.textAlign = 'left'; g.fillText('P1', 30, 96);
+      g.fillStyle = '#fff'; g.font = font('600 16px'); g.fillText('Runde 2/3', 82, 93); g.textAlign = 'right'; g.fillText('01:12.4', WW - 30, 93);
+      // Tasten
+      const pressL = st < -.35, pressR = st > .35, by = WH - 200;
+      const key = (x, w, h, lab, on, col = '#2a2a31', tc = '#fff') => { g.fillStyle = on ? '#ffd23f' : col; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.roundRect(x, by + (180 - h), w, h, 18); g.fill(); g.stroke();
+        g.fillStyle = on ? '#111' : tc; g.font = `400 ${lab.length > 3 ? 21 : 30}px Bangers, Impact, sans-serif`; g.textAlign = 'center'; g.fillText(lab, x + w / 2, by + (180 - h) + h / 2 + 9); };
+      key(24, 70, 150, '◀', pressL); key(100, 70, 150, '▶', pressR);
+      key(200, 76, 120, 'BREMSE', false); key(284, 80, 170, 'GAS', true, '#ffd23f', '#111');
+    }
+  } });
+}
+
+/* ---------- Tasten leuchten mit ---------- */
+const keyEls = [...document.querySelectorAll('.key[data-code]')];
+const setKey = (code, on) => keyEls.forEach(k => { if (k.dataset.code === code) k.classList.toggle('on', on); });
+addEventListener('keydown', e => { if (keyEls.some(k => k.dataset.code === e.code)) { setKey(e.code, true); if (e.code.startsWith('Arrow') && document.querySelector('#steuerung').getBoundingClientRect().top < innerHeight * .6 && document.querySelector('#steuerung').getBoundingClientRect().bottom > 0) e.preventDefault(); } });
+addEventListener('keyup', e => setKey(e.code, false));
+keyEls.forEach(k => { k.addEventListener('pointerdown', () => k.classList.add('on')); for (const ev of ['pointerup', 'pointerleave']) k.addEventListener(ev, () => k.classList.remove('on')); });
+// Demo: Tasten tippen sich selbst, solange niemand drückt
+let lastKey = 0; addEventListener('keydown', () => lastKey = performance.now());
+setInterval(() => { if (performance.now() - lastKey < 4000 || !visible(document.getElementById('steuerung'))) return;
+  const seq = [['KeyW', 'ArrowUp'], ['KeyA', 'ArrowRight'], ['KeyW', 'ArrowUp'], ['KeyD', 'ArrowLeft']], s = seq[Math.floor(performance.now() / 700) % seq.length];
+  keyEls.forEach(k => k.classList.toggle('on', s.includes(k.dataset.code))); setTimeout(() => keyEls.forEach(k => k.classList.remove('on')), 420); }, 700);
+
+/* ---------- Einblenden, Zahlen, Navigation ---------- */
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target);
+  const c = e.target.querySelector('[data-count]'); if (c) { const n = +c.dataset.count, t0 = performance.now(); const step = now => { const k = ease(clamp((now - t0) / 1200, 0, 1)); c.textContent = Math.round(n * k); if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); } } }), { threshold: .15, rootMargin: '0px 0px -8% 0px' });
+document.querySelectorAll('.rv').forEach(e => io.observe(e));
+const navLinks = [...document.querySelectorAll('.nav .links a')], secs = navLinks.map(a => document.querySelector(a.getAttribute('href')));
+addEventListener('scroll', () => { let cur = -1; secs.forEach((s, i) => { if (s && s.getBoundingClientRect().top < innerHeight * .4) cur = i; });
+  navLinks.forEach((a, i) => a.classList.toggle('on', i === cur)); }, { passive: true });
+const stageEls = ['top', 'strecke'].map(id => document.getElementById(id));
+scenes.unshift({ el: document.body, draw() { for (const e of stageEls) if (visible(e)) stagesFor(e, progress(e)); } });
+requestAnimationFrame(loop);
+document.getElementById('joinLink').href = 'index.html?join=';
+})();
+</script>
+</body>
+</html>

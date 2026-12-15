@@ -118,6 +118,15 @@ von oben im Comic-Stil** generiert.
     - **Persönliches Feedback** über die Vibration des eigenen Gamepads (Gas, Driften/Grip-Verlust, Rasen, Stöße), unabhängig vom Ton-Knopf. Den Controller-Lautsprecher (z. B. DualSense) können Browser nicht ansprechen, das geht daher nicht.
 
 
+25. **Anleitung** als eigene Seite `anleitung.html`, erreichbar über den Knopf „📖 Anleitung – so funktioniert's“ im Startmenü (unter den beiden großen Knöpfen). Stil einer modernen Produkt-Infoseite: schwarz, große Systemschrift, Verlaufstexte, Glas-Navigation oben mit Sprungmarken und „Spielen ▸“. Inhalt (Stand Version 6.3), beim Scrollen animiert bzw. interaktiv:
+    - **Hero** (Sticky, scrollgesteuert): Fläche mit Beamerlicht → echte Gegenstände fallen ein → werden schwarz mit gestrichelter Kontur → Strecke zeichnet sich → Autos fahren.
+    - **Vier Schritte** zum Start (Karten), **Hindernisse** mit interaktiver Form (ziehen, Ecken skalieren, Drehgriff mit 15°-Einrasten, Formwechsel), **Streckenteile** als Kacheln (alle 10 Teile gezeichnet, antippen/hover zeigt ein fahrendes Auto) plus Einrasten, Rot-gestrichelt, Fahrtrichtung.
+    - **Streckengenerator** (Sticky): Strecke zeichnet sich um Hindernisse; danach Bedienleiste mit Größe, Kurven, „🎲 Neu generieren“ (Strecke morpht) und „⇄ Richtung“. Karten zu Handzeichnung, Maßstab, Einpassen.
+    - **Rennen**: Live-Rennen mit 4 Autos, Bremsspuren und Anzeige im Spielstil; Zähler 12 Fahrer / 8 Bots / 20 Runden; Kacheln mit Animationen zu Drift-Boost, Schaden, Reifen, Boxenstopp.
+    - **Handy** (Sticky): Handy-Mockup in drei Schritten (Startmenü → QR-Scan → Controller mit mitfahrender Kamera).
+    - **Steuerung**: Tastatur 1/2 (Tasten leuchten bei echtem Tastendruck, sonst kleine Demo), Gamepad, Handy; **Tipps & Antworten** (Aufklapp-Liste); Abschluss mit „Jetzt spielen“ und „Mit dem Handy beitreten“ (`index.html?join=` öffnet direkt das Beitreten-Formular).
+    - Alles mit Canvas 2D ohne Bibliotheken; nur sichtbare Szenen werden gezeichnet; `prefers-reduced-motion` wird beachtet. Die Anleitung ist ein einmaliger Stand und wird nicht automatisch mit neuen Funktionen aktualisiert.
+
 ## Entscheidungen
 | Datum | Entscheidung | Begründung |
 |---|---|---|
@@ -413,13 +422,14 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
   - Beitreten per Code, Spieler erscheint in der Lobby, Rennstart erreicht das Handy, Gas und Lenken per Touch steuern das Auto auf dem Host.
   - Zustandsbilder im Abstand von 16,7 ms; die Handy-Position weicht nur wenige Pixel (≈ 35 ms Puffer) vom Host ab.
   - Kicken, Umbenennen, Beitritt während des Rennens („pending“ beim Host, Zuschauen am Handy, danach in der Liste), Verbindungsabbruch mit automatischem Wiederverbinden (Auto bleibt), Neuladen des Hosts (Handy kommt von selbst zurück), Ergebnisbild am Handy.
+  - Version 6.4: Anleitung `anleitung.html` mit Knopf im Startmenü. Geprüft mit Playwright (Desktop 1440×900 und iPhone 13) an allen Szenen, ohne Konsolenfehler; Klick auf den Knopf öffnet die Anleitung, `?join=` öffnet das Beitreten-Formular.
   - Version 6.3: QR-Code und Knopf weichen einzeln aus; beim Schieben eines Hindernisses nach links oben rückt zuerst der Knopf, dann der QR-Code an die nächste freie Randstelle, sobald die Fläche des Hindernisses sie erreicht (nicht erst der Mauszeiger); Generierung danach ohne Springen.
   - Version 6.2: Neuer Code bei jedem „Neues Spiel starten“; Ecken-Block weicht einem Hindernis oben links nach oben rechts aus; 8 Generierungen im Querformat ohne Treffer im Block und ohne Springen des Blocks; Quer → Hoch → Quer: Hochformat ohne Rahmen (Welt 915×2032, Inhalt mittig), zurück im Querformat wieder exakt die alte Lage.
   - Version 6.1: QR-Code am Host (mit jsQR aus dem Bild dekodiert = Beitrittslink), vergrößerte Ansicht, Scan am Handy mit simulierter Kamera (QR erkannt, Peer-Server aus dem Link übernommen, Beitritt klappt), abgelehnte Kamera zeigt Meldung, Verbindungsweg „direkt im WLAN“ angezeigt.
   - Ältere Tests (Rennen, Abkürzungssperre, Vollbild, Einpassen, Streckenbau) laufen weiter; sie müssen jetzt zuerst „Neues Spiel starten“ antippen.
   - Bei kleiner Runde mit Schwierigkeit „Schwer“ passen nur wenige Kurven auf die Fläche.
   - Ist der beste Versuch ein Fehlschlag, kann seine rote Linie selbst verschlungen aussehen. Sie zeigt nur, wo es zu eng ist.
-- Am Handy aufrufbar unter https://claude.ai/artifact/9EKjEW1z5QpnULU2NFeeoe. Nach Änderungen an `index.html` muss das Artifact neu veröffentlicht werden (Slug `42a551e6-7b12-4ec1-9488-0230a6b8444d`).
+- Am Handy aufrufbar unter https://claude.ai/artifact/9EKjEW1z5QpnULU2NFeeoe. Nach Änderungen muss das Artifact neu veröffentlicht werden (Slug `42a551e6-7b12-4ec1-9488-0230a6b8444d`, Dateien `index.html`, `anleitung.html`, `peerjs.min.js`, `qrcode.min.js`, `jsQR.min.js`).
 
 ## Offene Punkte / Nächste Schritte
 - [ ] Test am echten Handy und mit dem Beamer, Feedback zu Bedienung und Optik einholen
@@ -428,6 +438,7 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
 - [ ] Vermittlung braucht Internet (öffentlicher PeerJS-Server). Ohne Internet: eigenen PeerServer im LAN betreiben und `?peer=IP:9000` nutzen (bei https-Seiten braucht er dann TLS)
 - [ ] Optional: Vorhersage des eigenen Autos am Handy (Eingabe sofort zeigen, dann an den Host angleichen), falls ~50 ms Verzögerung im WLAN stören
 - [ ] QR-Scan an echten Handys testen (Android mit BarcodeDetector, iPhone mit jsQR); Kamera braucht https (GitHub Pages/Artifact ja, `http://` im LAN nein)
+- [ ] Anleitung bei größeren Änderungen nachziehen (sie beschreibt Version 6.3)
 - [ ] Klären, ob die claude.ai-Artifact-Ansicht Vollbild freigibt (sonst Hosting außerhalb, z. B. GitHub Pages, für echtes Vollbild)
 - [ ] Sound am echten Beamer/Lautsprecher abhören und Pegel (Musik/Motoren/Ereignisse) feinjustieren
 - [ ] Optional: Undo/Redo für Objektänderungen
