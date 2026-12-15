@@ -135,10 +135,19 @@ von oben im Comic-Stil** generiert.
     - Bricht die Verbindung ab, verbindet sich das Spiel selbst neu, ohne erneute Geräteauswahl. Ohne frische Daten (> 0,5 s) gilt das Lenkrad als losgelassen.
     - Mehrere Lenkräder gleichzeitig sind möglich. Das genaue Protokoll steht im Abschnitt „Lenkrad-Protokoll“.
 
+27. **Force Feedback am Lenkrad** (nur Lenkräder mit Funktion „Force Feedback“, siehe Protokoll):
+    - **Rückstellkraft:** zieht zur Mitte, wird mit dem Tempo härter. Auf Rasen, mit abgefahrenen Reifen und beim Driften wird das Lenkrad leichter.
+    - **Drift / Traktion:** Beim Rutschen zieht das Lenkrad in die Gegenlenkung (Heck bricht nach links aus → Zug nach rechts) und rubbelt fein (38 Hz). Durchdrehende Räder beim Anfahren rubbeln leicht (55 Hz). Rasen rubbelt grob (14 Hz).
+    - **Aufprall an der Bande:** Stoß in Drehrichtung des Autos, Stärke nach Aufprallwucht.
+    - **Gegnerkontakt:** Stoß bei Zusammenstößen mit anderen Autos, gleiche Richtung wie der Drehimpuls des Autos.
+    - **Absturz / Totalschaden:** harter Schlag, danach ist das Lenkrad schlaff und rubbelt langsam (8 Hz), solange das Auto raucht.
+    - Vor dem Start, in der Box und im Ziel nur Rückstellkraft. Nach dem Rennen und ohne Daten (> 0,5 s) schaltet der ESP auf seine eigene leichte Rückstellung zurück.
+
 ## Entscheidungen
 | Datum | Entscheidung | Begründung |
 |---|---|---|
 | 2026-12-15 | Lenkrad über Web Bluetooth mit eigenem GATT-Dienst statt als BLE-HID-Gamepad | Ein Eigenbau-Gamepad bekommt im Browser keine Vibration und landet je nach System nicht im Standard-Mapping. Der eigene Dienst liefert feine Werte und erlaubt den Rückkanal für Force Feedback. ESP32-C3 kann nur BLE, kein klassisches Bluetooth |
+| 2026-12-15 | Force Feedback als Zustand (Kraft, Mitte, Dämpfung, Rubbeln) plus nummerierte Stöße, gerechnet im ESP | Der ESP regelt mit 1 kHz am Poti; das Spiel schickt nur alle 30 ms Ziele. Ein verlorenes Paket stört nicht, Stöße gehen über die Nummer nicht doppelt oder verloren |
 | 2026-12-10 | Eine einzige `index.html` mit Vanilla JS und Canvas 2D, ohne Bibliotheken | Läuft überall, auch offline und direkt am Handy |
 | 2026-12-10 | Alle Formen werden intern als Polygone geführt | Einheitliche Treffererkennung, Darstellung und Streckenberechnung |
 | 2026-12-10 | Zwei Modi: **Bearbeitungsmodus** (Objekte mit gestrichelten Konturen und Griffen) und **Projektionsmodus** (nur Strecke und schwarze Objekte, kein Cursor) | Die Konturen helfen beim Ausrichten auf die echten Gegenstände. Bei der Projektion stören sie. |
@@ -353,6 +362,7 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
   - Steuerung `readCtrl()`:
     - k1: WASD; k2: Pfeiltasten
     - Gamepad: Stick/D-Pad lenken, R2/A/D-Pad-hoch Gas, L2/B/X/D-Pad-runter Bremse/rückwärts
+    - Force Feedback: `wheelFFB(dt)` je Frame (aus `sndUpdate`, neben `haptics`) baut das 10-Byte-Paket je Lenkrad-Auto; `ffbKick(c, Richtung, Stärke)` merkt Stöße am Auto (`c.ffbJ`, `c.ffbJid`), aufgerufen an der Bande in `stepCar`, in `collideCars` und beim Totalschaden. `c.slipS` = vorzeichenbehafteter Querschlupf. `ffbSend()` schreibt ohne Antwort und hält höchstens ein Paket in der Warteschlange. `endRace()` schickt ein inaktives Paket (`wheelFFBOff`).
     - Lenkrad `wh:<Geräte-ID>`: Werte aus `WHEEL.list` (gefüllt von `wheelParse()` bei jeder Benachrichtigung). `wheelConnect()` (Geräteauswahl, nur nach Klick), `wheelSetup()` (GATT verbinden, Info lesen, Benachrichtigungen an), `wheelRetry()` (Neuverbinden nach Abbruch), `wheelCmd()`.
   - `race.dmgOn` / `race.tireOn` = Einstellung UND Boxengasse vorhanden; der Rennablauf nutzt nur diese.
   - Ablauf: `startRace()` (Startaufstellung versetzt hinter der Startlinie), `raceLoop()`/`raceStep(dt)`, `raceUpdate()`, `finishRace()`, `endRace()`. Zeichnen in `renderRace()` mit `drawCar`, `drawHud`, `drawCountdown`, `drawWinner`.
@@ -381,6 +391,7 @@ Das Lenkrad ist ein BLE-Peripheriegerät mit einem eigenen GATT-Dienst. Alle Zah
 | Eingabe | `4f520002-1e1d-4c3a-9d6b-4c656e6b7261` | Read, Notify | 8 Byte, siehe unten, mit 100 Hz (mindestens alle 50 ms) |
 | Info | `4f520003-1e1d-4c3a-9d6b-4c656e6b7261` | Read | `u8 Version (1)`, `u8 max. Lenkwinkel in Grad (z. B. 100)`, `u8 Funktionen (Bit 0 = Force Feedback)`, 5 Byte reserviert (0) |
 | Befehl | `4f520004-1e1d-4c3a-9d6b-4c656e6b7261` | Write, Write without response | 1 Byte: `0x01` = aktuelle Stellung als Mitte speichern, `0x02` = kurz wackeln (Erkennung) |
+| Force Feedback | `4f520005-1e1d-4c3a-9d6b-4c656e6b7261` | Write without response | 10 Byte, siehe unten, vom Spiel etwa alle 30 ms, Stöße sofort |
 
 **Eingabe (8 Byte):**
 
@@ -395,6 +406,23 @@ Das Lenkrad ist ein BLE-Peripheriegerät mit einem eigenen GATT-Dienst. Alle Zah
 | 7 | u8 | Status: Bit 0 = Mitte kalibriert |
 
 Das Spiel rechnet: `steer = (Winkel − Totzone) / (min(LOCK, max. Winkel) − Totzone)`, begrenzt auf −1…1; `thr = Gas/255`, `brk = Bremse/255`. Die Mitte und die Totzone des Abzugs verwaltet der ESP selbst.
+
+**Force Feedback (10 Byte, Spiel → Lenkrad):**
+
+| Byte | Typ | Bedeutung |
+|---|---|---|
+| 0 | u8 | Version = 1 |
+| 1 | u8 | Laufende Nummer |
+| 2 | u8 | Rückstellkraft 0–255 (0 = keine, 255 = volle Kraft) |
+| 3 | i8 | Mittelpunkt der Rückstellung −127…127 als Anteil des max. Lenkwinkels, rechts positiv (Gegenlenken beim Driften) |
+| 4 | u8 | Dämpfung 0–255 (bremst schnelle Lenkbewegungen) |
+| 5 | u8 | Rubbeln: Stärke 0–255 |
+| 6 | u8 | Rubbeln: Frequenz in Hz (0 = aus) |
+| 7 | i8 | Stoß: Stärke und Richtung −127…127, rechts positiv |
+| 8 | u8 | Stoß-Nummer: Ändert sie sich, spielt der ESP den Stoß einmal ab (ca. 70 ms) |
+| 9 | u8 | Bit 0 = aktiv (sonst eigene Rückstellung des ESP), Bit 1 = Totalschaden |
+
+Der ESP rechnet daraus das Motormoment (Anteile von −1…1, Summe begrenzt): `Rückstellkraft · (Mitte − Winkel/max) − Dämpfung · Lenkgeschwindigkeit + Rubbeln · Rechteck(Frequenz) + Stoß`.
 
 ## Aktueller Stand
 - Version 5: **Rennmodus**
@@ -469,6 +497,7 @@ Das Spiel rechnet: `steer = (Winkel − Totzone) / (min(LOCK, max. Winkel) − T
 
 ## Offene Punkte / Nächste Schritte
 - [ ] Lenkrad mit echter Hardware testen (ESP32-C3 Super Mini): Verbindung in Chrome/Edge, Lenkgefühl, ggf. `WHEEL.LOCK` und Totzone anpassen. Getestet ist bisher nur mit einem nachgebildeten Web-Bluetooth-Gerät in Playwright
+- [ ] Force Feedback am echten Lenkrad abstimmen (Stärken in `wheelFFB`, Richtung der Stöße und des Gegenlenkens)
 - [ ] Test am echten Handy und mit dem Beamer, Feedback zu Bedienung und Optik einholen
 - [ ] Rennen am Beamer mit echten Spielern und Gamepads testen, Fahrgefühl (Tempo, Haftung, Schaden) feinjustieren
 - [ ] Mehrspieler mit echten Handys im WLAN testen (Android/Chrome, iPhone/Safari): Verbindungsaufbau, Verzögerung, Vibration (iPhone kann nicht vibrieren), Bildrate am Handy

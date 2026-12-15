@@ -2083,7 +2083,7 @@ function musStep(st, t) {
 function sndUpdate(dt) {
   const RC = race; if (!RC) return;
   const evs = RC.ev; RC.ev = [];
-  haptics(dt);
+  haptics(dt); wheelFFB(dt);
   if (!SND.ctx) return;
   const now = SND.ctx.currentTime, on = sndOn();
   if (on) for (const e of evs) { playEvent(e); SND.played = (SND.played || 0) + 1; }
@@ -2170,7 +2170,7 @@ window.addEventListener('blur', () => KEYS.clear());
 const pads = () => { try { return [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(Boolean); } catch (e) { return []; } };
 // --- Lenkrad (ESP32-C3 per Web Bluetooth, Protokoll siehe README „Lenkrad-Protokoll“) ---
 const WH_UUID = n => `4f52000${n}-1e1d-4c3a-9d6b-4c656e6b7261`;
-const WHEEL = { SVC: WH_UUID(1), IN: WH_UUID(2), INFO: WH_UUID(3), CMD: WH_UUID(4), LOCK: 90, DEAD: 1.5, list: new Map() };
+const WHEEL = { SVC: WH_UUID(1), IN: WH_UUID(2), INFO: WH_UUID(3), CMD: WH_UUID(4), FFB: WH_UUID(5), LOCK: 90, DEAD: 1.5, list: new Map() };
 function toast(t) {
   const d = document.createElement('div'); d.textContent = t;
   d.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9999;background:#222;color:#fff;border:2px solid #ffd23f;border-radius:10px;padding:8px 14px;font:600 14px system-ui,sans-serif;max-width:86vw;text-align:center';
@@ -2189,6 +2189,7 @@ async function wheelSetup(w) {
   const srv = await w.dev.gatt.connect(), svc = await srv.getPrimaryService(WHEEL.SVC);
   try { const info = await (await svc.getCharacteristic(WHEEL.INFO)).readValue(); if (info.getUint8(0) === 1) { w.maxDeg = info.getUint8(1) || 100; w.feat = info.getUint8(2); } } catch (e) {}
   w.cmd = await svc.getCharacteristic(WHEEL.CMD).catch(() => null);
+  w.ffb = await svc.getCharacteristic(WHEEL.FFB).catch(() => null); w.ffbSeq = 0; w.ffbT = 0; w.ffbBusy = false;
   const inp = await svc.getCharacteristic(WHEEL.IN);
   inp.addEventListener('characteristicvaluechanged', e => wheelParse(w, e.target.value));
   await inp.startNotifications();
@@ -2210,6 +2211,48 @@ function wheelRetry(w, n) {   // nach Abbruch selbst neu verbinden (ohne neue Au
   if (w.conn || n > 20) return;
   setTimeout(() => { if (!w.conn) wheelSetup(w).catch(() => wheelRetry(w, n + 1)); }, Math.min(5000, 400 * (n + 1)));
 }
+// --- Force Feedback ---
+// Stoß ans Lenkrad: s > 0 reißt nach rechts. Der stärkere Stoß im selben Moment gewinnt.
+function ffbKick(c, s, mag) {
+  const v = clamp(s * mag, -1, 1); if (!c) return;
+  if (c.ffbJT > 0 && Math.abs(c.ffbJ || 0) >= Math.abs(v)) return;
+  c.ffbJ = v; c.ffbJT = 0.05; c.ffbJid = ((c.ffbJid || 0) + 1) & 255;
+}
+function ffbSend(w, a) {
+  if (!w.ffb || !w.conn || w.ffbBusy) { w.ffbPend = a; return; }
+  w.ffbBusy = true; w.ffbPend = null; a[1] = w.ffbSeq = (w.ffbSeq + 1) & 255;
+  w.ffb.writeValueWithoutResponse(a).catch(() => {}).finally(() => { w.ffbBusy = false; if (w.ffbPend) ffbSend(w, w.ffbPend); });
+}
+// je Frame: Kräfte aus der Fahrphysik berechnen und höchstens alle 30 ms (Stöße sofort) senden
+function wheelFFB(dt) {
+  const RC = race; if (!RC) return;
+  const running = RC.clock >= COUNT && RC.phase !== 'done', now = performance.now();
+  for (const c of RC.cars) {
+    if (c.ffbJT > 0) c.ffbJT -= dt;
+    if (c.bot || !(c.ctrl || '').startsWith('wh:')) continue;
+    const w = WHEEL.list.get(c.ctrl.slice(3)); if (!w || !w.ffb || !w.conn) continue;
+    const jolt = (c.ffbJid || 0) !== w.ffbLastJ;
+    if (!jolt && now - w.ffbT < 30) continue;
+    const vmax = RC.vmax, fr = clamp(Math.hypot(c.vx, c.vy) / vmax, 0, 1), surf = surfAt(c.x, c.y), grass = surf === 1;
+    const tg = clamp((race.tireOn ? c.tire : 1) / 0.35, 0, 1), grip = (grass ? 0.6 : 1) * (0.22 + 0.78 * tg * tg);
+    const slip = clamp(Math.abs(c.slipS || 0) * 3, 0, 1);        // 0 = Haftung, 1 = voller Drift
+    // Rückstellkraft: wird mit dem Tempo härter, bei wenig Haftung (Rasen, Reifen, Drift) leichter
+    let spring = (0.3 + 0.55 * fr) * (0.45 + 0.55 * grip) * (1 - 0.65 * slip);
+    // Driften: das Lenkrad zieht in die Gegenlenkung (rutscht das Heck nach links, zieht es nach rechts)
+    let center = clamp((c.slipS || 0) * 2.5, -0.6, 0.6);
+    let damper = 0.15 + 0.25 * fr, rumble = 0, hz = 0, flags = 1;
+    if (grass && fr > 0.05) { rumble = 0.2 + 0.35 * fr; hz = 14; }                                 // Rasen rubbelt
+    if (slip > 0.15 && slip * 0.6 > rumble) { rumble = Math.min(0.6, slip * 0.6); hz = 38; }     // Drift / Traktionsverlust
+    if (!grass && (c.accN || 0) > 0.55 && fr < 0.35 && rumble < 0.15) { rumble = 0.15; hz = 55; } // Anfahren mit durchdrehenden Rädern
+    if (c.broken > 0) { spring = 0; center = 0; damper = 0.05; rumble = 0.3; hz = 8; flags |= 2; } // Totalschaden: Lenkrad schlaff, raucht
+    if (!running || c.done || c.pit) { center = 0; rumble = 0; if (c.done || RC.phase === 'done') flags = 0; }
+    const a = new Uint8Array(10), i8 = v => (Math.round(clamp(v, -1, 1) * 127) + 256) & 255;
+    a[0] = 1; a[2] = Math.round(clamp(spring, 0, 1) * 255); a[3] = i8(center); a[4] = Math.round(clamp(damper, 0, 1) * 255);
+    a[5] = Math.round(clamp(rumble, 0, 1) * 255); a[6] = hz; a[7] = i8(c.ffbJ || 0); a[8] = c.ffbJid || 0; a[9] = flags;
+    w.ffbLastJ = c.ffbJid || 0; w.ffbT = now; ffbSend(w, a);
+  }
+}
+function wheelFFBOff() { for (const w of wheels()) if (w.ffb && w.conn) ffbSend(w, new Uint8Array([1, 0, 0, 0, 0, 0, 0, 0, w.ffbLastJ || 0, 0])); }
 function wheelCmd(w, b) { if (w && w.cmd && w.conn) w.cmd.writeValueWithoutResponse(new Uint8Array([b])).catch(() => {}); }
 const ctrlOptions = () => ['k1', 'k2', ...pads().map(g => 'gp' + g.index), ...wheels().filter(w => w.conn).map(w => 'wh:' + w.id)];
 function readCtrl(ctrl) {
@@ -2516,7 +2559,7 @@ function buildRace(t, ents, R) {
   return RC;
 }
 function endRace() {
-  cancelAnimationFrame(raceRaf); sndStop(); race = null; KEYS.clear(); netRaceEnd();
+  cancelAnimationFrame(raceRaf); sndStop(); race = null; KEYS.clear(); netRaceEnd(); wheelFFBOff();
   document.querySelectorAll('.endrow').forEach(e => e.remove());
   draw();
 }
@@ -2559,7 +2602,7 @@ function raceUpdate(dt) {
     if (c.ovT > 0) c.ovT -= dt;
     // Totalschaden
     if (c.broken > 0) { c.broken -= dt; if (c.broken <= 0) { c.broken = 0; c.dmg = 0.6; } }
-    else if (race.dmgOn && c.dmg >= 1) { c.broken = R.smokeTime; c.vx = c.vy = 0; }
+    else if (race.dmgOn && c.dmg >= 1) { ffbKick(c, Math.sign(c.w || 1), 1); c.broken = R.smokeTime; c.vx = c.vy = 0; }   // Absturz/Totalschaden: harter Schlag
     // Boxenstopp: in der Boxengasse anhalten
     const pit = RC.pits.find(p => V.len(V.sub([c.x, c.y], p.c)) < p.r && surfAt(c.x, c.y) === 3);
     if (c.pit > 0) { c.pit -= dt; c.vx = c.vy = 0; if (c.pit <= 0) { c.pit = 0; c.dmg = 0; c.tire = 1; c.pitDone = true; } }
@@ -2679,7 +2722,7 @@ function stepCar(c, inp, dt) {
   if (vf > top) vf -= (vf - top) * Math.min(1, 3 * dt);
   // Seitenführung: begrenzte Querkraft. Mit vollen Reifen nur leichtes Driften bei Vollgas und vollem Einschlag.
   const latMax = vmax * 2.9 * grip * dt; vl -= Math.sign(vl) * Math.min(Math.abs(vl), latMax); vl *= Math.exp(-1.5 * grip * dt);
-  c.slip = Math.abs(vl) / vmax;
+  c.slip = Math.abs(vl) / vmax; c.slipS = vl / vmax;
   c.accN = (c.accN || 0) + ((vf - vf0) / Math.max(dt, 1e-4) / (vmax * 1.7) - (c.accN || 0)) * Math.min(1, 10 * dt);
   // Drift → nach einem ordentlichen Drift gibt es einen kurzen Boost (Auspuffflamme)
   if (surf === 2 && c.slip > 0.14 && Math.abs(vf) > vmax * 0.35) { c.drift += dt; c.driftOff = 0; if (c.drift > 0.12 && c.drift - dt <= 0.12) raceEvent('drift', c);
@@ -2705,6 +2748,7 @@ function stepCar(c, inp, dt) {
     c.vx -= nrm[0] * vn * 1.55; c.vy -= nrm[1] * vn * 1.55; c.vx *= 0.85; c.vy *= 0.85;   // federnde Bande
     const imp = -vn / vmax;
     c.w = (c.w || 0) + Math.sign(V.cross(nrm, f) || 1) * imp * 6;                     // schräg angefahren → Auto dreht sich weg
+    if (imp > 0.08) ffbKick(c, Math.sign(V.cross(nrm, f) || 1), 0.35 + imp * 1.6);      // Aufprall: Lenkrad reißt mit
     if (race.dmgOn && imp > 0.18) c.dmg = Math.min(1, c.dmg + (imp - 0.1) * 0.3);
     if (imp > 0.15) raceEvent('hit', c, imp);
     if (imp > 0.25) for (let k = 0; k < 4; k++) RC.parts.push({ x: nx, y: ny, vx: rnd(-30, 30), vy: rnd(-30, 30), r: RC.carW * 0.18, life: 0.35, t: 0, col: [255, 210, 63] });
@@ -2741,7 +2785,9 @@ function collideCars() {
     if (carFree(b, b.x + nx * ov, b.y + ny * ov, b.a)) { b.x += nx * ov; b.y += ny * ov; }
     const rel = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
     if (rel < 0) { const k = -rel * 0.85; a.vx -= nx * k; a.vy -= ny * k; b.vx += nx * k; b.vy += ny * k;
-      const sp = -rel / RC.vmax; if (sp > 0.15) { raceEvent('hit', a, sp); raceEvent('hit', b, sp); } a.w = (a.w || 0) + Math.sign(V.cross([Math.cos(a.a), Math.sin(a.a)], [nx, ny]) || 1) * sp * 4; b.w = (b.w || 0) - Math.sign(V.cross([Math.cos(b.a), Math.sin(b.a)], [nx, ny]) || 1) * sp * 4;
+      const sp = -rel / RC.vmax; if (sp > 0.15) { raceEvent('hit', a, sp); raceEvent('hit', b, sp); }
+      if (sp > 0.06) { ffbKick(a, Math.sign(V.cross([Math.cos(a.a), Math.sin(a.a)], [nx, ny]) || 1), 0.25 + sp * 1.3); ffbKick(b, -Math.sign(V.cross([Math.cos(b.a), Math.sin(b.a)], [nx, ny]) || 1), 0.25 + sp * 1.3); }   // Gegnerkontakt
+      a.w = (a.w || 0) + Math.sign(V.cross([Math.cos(a.a), Math.sin(a.a)], [nx, ny]) || 1) * sp * 4; b.w = (b.w || 0) - Math.sign(V.cross([Math.cos(b.a), Math.sin(b.a)], [nx, ny]) || 1) * sp * 4;
       if (race.dmgOn && -rel > RC.vmax * 0.3) { const dd = (-rel / RC.vmax - 0.2) * 0.12; a.dmg = Math.min(1, a.dmg + dd); b.dmg = Math.min(1, b.dmg + dd); } }
   }
 }
