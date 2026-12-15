@@ -127,9 +127,18 @@ von oben im Comic-Stil** generiert.
     - **Steuerung**: Tastatur 1/2 (Tasten leuchten bei echtem Tastendruck, sonst kleine Demo), Gamepad, Handy; **Tipps & Antworten** (Aufklapp-Liste); Abschluss mit „Jetzt spielen“ und „Mit dem Handy beitreten“ (`index.html?join=` öffnet direkt das Beitreten-Formular).
     - Alles mit Canvas 2D ohne Bibliotheken; nur sichtbare Szenen werden gezeichnet; `prefers-reduced-motion` wird beachtet. Die Anleitung ist ein einmaliger Stand und wird nicht automatisch mit neuen Funktionen aktualisiert.
 
+26. **Lenkrad als Steuerung** (eigener Controller „Mini-Lenkrad“: ESP32-C3, Lenk-Poti, Abzug für Gas/Bremse, Motor für Force Feedback):
+    - Verbindung per **Web Bluetooth** (Chrome/Edge auf Windows, macOS, Android; nicht Safari/iPhone; nur über https oder localhost). In der Lobby gibt es „🛞 Lenkrad verbinden“, danach steht das Lenkrad als eigene Steuerung neben Tastatur, Gamepad und Handy (Icon Lenkrad mit Nummer, durchschaltbar wie alle anderen).
+    - Beim Verbinden bekommt der erste Fahrer mit Tastatur das Lenkrad, sonst wird ein neuer Fahrer „Lenkrad N“ angelegt. Das Lenkrad wackelt kurz zur Bestätigung.
+    - Je Lenkrad eine Zeile in der Lobby: Name, Status, Knopf „Mitte setzen“ (speichert die aktuelle Lenkrad- und Abzugstellung im ESP als Mitte).
+    - Lenkwinkel ±90° (`WHEEL.LOCK`) entspricht vollem Einschlag, ±1,5° Totzone. Gas und Bremse sind stufenlos.
+    - Bricht die Verbindung ab, verbindet sich das Spiel selbst neu, ohne erneute Geräteauswahl. Ohne frische Daten (> 0,5 s) gilt das Lenkrad als losgelassen.
+    - Mehrere Lenkräder gleichzeitig sind möglich. Das genaue Protokoll steht im Abschnitt „Lenkrad-Protokoll“.
+
 ## Entscheidungen
 | Datum | Entscheidung | Begründung |
 |---|---|---|
+| 2026-12-15 | Lenkrad über Web Bluetooth mit eigenem GATT-Dienst statt als BLE-HID-Gamepad | Ein Eigenbau-Gamepad bekommt im Browser keine Vibration und landet je nach System nicht im Standard-Mapping. Der eigene Dienst liefert feine Werte und erlaubt den Rückkanal für Force Feedback. ESP32-C3 kann nur BLE, kein klassisches Bluetooth |
 | 2026-12-10 | Eine einzige `index.html` mit Vanilla JS und Canvas 2D, ohne Bibliotheken | Läuft überall, auch offline und direkt am Handy |
 | 2026-12-10 | Alle Formen werden intern als Polygone geführt | Einheitliche Treffererkennung, Darstellung und Streckenberechnung |
 | 2026-12-10 | Zwei Modi: **Bearbeitungsmodus** (Objekte mit gestrichelten Konturen und Griffen) und **Projektionsmodus** (nur Strecke und schwarze Objekte, kein Cursor) | Die Konturen helfen beim Ausrichten auf die echten Gegenstände. Bei der Projektion stören sie. |
@@ -344,6 +353,7 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
   - Steuerung `readCtrl()`:
     - k1: WASD; k2: Pfeiltasten
     - Gamepad: Stick/D-Pad lenken, R2/A/D-Pad-hoch Gas, L2/B/X/D-Pad-runter Bremse/rückwärts
+    - Lenkrad `wh:<Geräte-ID>`: Werte aus `WHEEL.list` (gefüllt von `wheelParse()` bei jeder Benachrichtigung). `wheelConnect()` (Geräteauswahl, nur nach Klick), `wheelSetup()` (GATT verbinden, Info lesen, Benachrichtigungen an), `wheelRetry()` (Neuverbinden nach Abbruch), `wheelCmd()`.
   - `race.dmgOn` / `race.tireOn` = Einstellung UND Boxengasse vorhanden; der Rennablauf nutzt nur diese.
   - Ablauf: `startRace()` (Startaufstellung versetzt hinter der Startlinie), `raceLoop()`/`raceStep(dt)`, `raceUpdate()`, `finishRace()`, `endRace()`. Zeichnen in `renderRace()` mit `drawCar`, `drawHud`, `drawCountdown`, `drawWinner`.
 - **Netzwerk** (Abschnitt „Netzwerk“, Zustand im Objekt `NET`, Rolle `NET.role` = `host` | `client` | null im Startmenü):
@@ -359,6 +369,32 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
   - Ausweichen: Positionen in `UIP.qr`/`UIP.btn` (Bildschirm-px). `uiOcc()` rastert die Belegung (Objekt-Polygone ganz, Fahrbahn, Handzeichnung, Vollbild-Knopf) in 6-px-Zellen mit Summenfeld; `uiFind()` behält den Platz, wenn frei, sonst die nächstgelegene freie Randposition; `uiWorld(k, gen)` liefert das Weltrechteck für `buildField` und `reserveTL`; `placeCorner()` wird aus `draw()` und `updateRaceBtn()` aufgerufen.
   - Ansicht: `state.view = {w, h, m, cw, ch, ox, oy}`; `fitView()` erweitert die Kernfläche cw×ch auf das Bildschirmformat und verschiebt den Inhalt mit `shiftContent(dx, dy)` (Objekte, Handzeichnung, Strecke `pts`/`decor`). `mref()` liefert das feste Bezugsmaß statt `min(W, H)`; die Strecke merkt sich ihres als `t.m`.
 - **Debug/Test:** `window.ObstacleRacer` stellt `state`, `generateTrack`, `attempt`, `params`, `prepare`, `syncPiece`, `countCurves`, `draw`, `save`, `FAIL` (Zähler der Ablehnungsgründe), `pieceGeom`, `passEnds`, `snapPiece`, `reverseRace` und `findJoins` bereit. Für das Rennen kommen `race`, `startRace`, `endRace`, `raceStep(dt)` (Simulation ohne Echtzeit) und `renderRace` dazu.
+
+## Lenkrad-Protokoll (Bluetooth LE)
+Das Lenkrad ist ein BLE-Peripheriegerät mit einem eigenen GATT-Dienst. Alle Zahlen sind Little Endian.
+
+- **Gerätename:** beginnt mit `OR-Lenkrad` (z. B. `OR-Lenkrad-3F2A`). Der Name steht in der Scan-Antwort, die Dienst-UUID im Advertising.
+- **Dienst:** `4f520001-1e1d-4c3a-9d6b-4c656e6b7261`
+
+| Characteristic | UUID | Eigenschaften | Inhalt |
+|---|---|---|---|
+| Eingabe | `4f520002-1e1d-4c3a-9d6b-4c656e6b7261` | Read, Notify | 8 Byte, siehe unten, mit 100 Hz (mindestens alle 50 ms) |
+| Info | `4f520003-1e1d-4c3a-9d6b-4c656e6b7261` | Read | `u8 Version (1)`, `u8 max. Lenkwinkel in Grad (z. B. 100)`, `u8 Funktionen (Bit 0 = Force Feedback)`, 5 Byte reserviert (0) |
+| Befehl | `4f520004-1e1d-4c3a-9d6b-4c656e6b7261` | Write, Write without response | 1 Byte: `0x01` = aktuelle Stellung als Mitte speichern, `0x02` = kurz wackeln (Erkennung) |
+
+**Eingabe (8 Byte):**
+
+| Byte | Typ | Bedeutung |
+|---|---|---|
+| 0 | u8 | Version = 1 |
+| 1 | u8 | Laufende Nummer (zählt hoch, Überlauf erlaubt) |
+| 2–3 | i16 | Lenkwinkel in 1/100 Grad, rechts positiv (±100° = ±10000) |
+| 4 | u8 | Gas 0–255 (Abzug ziehen) |
+| 5 | u8 | Bremse/rückwärts 0–255 (Abzug drücken) |
+| 6 | u8 | Tasten (Bitmaske, reserviert, 0) |
+| 7 | u8 | Status: Bit 0 = Mitte kalibriert |
+
+Das Spiel rechnet: `steer = (Winkel − Totzone) / (min(LOCK, max. Winkel) − Totzone)`, begrenzt auf −1…1; `thr = Gas/255`, `brk = Bremse/255`. Die Mitte und die Totzone des Abzugs verwaltet der ESP selbst.
 
 ## Aktueller Stand
 - Version 5: **Rennmodus**
@@ -432,6 +468,7 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
 - Am Handy aufrufbar unter https://claude.ai/artifact/9EKjEW1z5QpnULU2NFeeoe. Nach Änderungen muss das Artifact neu veröffentlicht werden (Slug `42a551e6-7b12-4ec1-9488-0230a6b8444d`, Dateien `index.html`, `anleitung.html`, `peerjs.min.js`, `qrcode.min.js`, `jsQR.min.js`).
 
 ## Offene Punkte / Nächste Schritte
+- [ ] Lenkrad mit echter Hardware testen (ESP32-C3 Super Mini): Verbindung in Chrome/Edge, Lenkgefühl, ggf. `WHEEL.LOCK` und Totzone anpassen. Getestet ist bisher nur mit einem nachgebildeten Web-Bluetooth-Gerät in Playwright
 - [ ] Test am echten Handy und mit dem Beamer, Feedback zu Bedienung und Optik einholen
 - [ ] Rennen am Beamer mit echten Spielern und Gamepads testen, Fahrgefühl (Tempo, Haftung, Schaden) feinjustieren
 - [ ] Mehrspieler mit echten Handys im WLAN testen (Android/Chrome, iPhone/Safari): Verbindungsaufbau, Verzögerung, Vibration (iPhone kann nicht vibrieren), Bildrate am Handy
