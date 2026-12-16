@@ -2293,7 +2293,7 @@ const ctrlOptions = () => ['k1', 'k2', ...pads().map(g => 'gp' + g.index), ...wh
 function readCtrl(ctrl) {
   // Ergebnis: thr/brk 0..1, steer −1..1, fire/drop 0|1 (Schießen / etwas fallen lassen – noch ohne Wirkung)
   if (ctrl && ctrl.startsWith('net:')) { const v = NET.inp.get(ctrl.slice(4)); return v && performance.now() - v.t < 600 ? v : { ...NO_INPUT }; }
-  if (ctrl && ctrl.startsWith('wh:')) { const w = WHEEL.list.get(ctrl.slice(3)); return w && w.conn && performance.now() - w.t < 500 ? { thr: w.gas, brk: w.brk, steer: w.steer, fire: 0, drop: 0 } : { ...NO_INPUT }; }
+  if (ctrl && ctrl.startsWith('wh:')) { const w = WHEEL.list.get(ctrl.slice(3)); return w && w.conn && performance.now() - w.t < 500 ? { thr: w.gas, brk: w.brk, steer: w.steer, fire: w.btn & 1 ? 1 : 0, drop: w.btn & 2 ? 1 : 0 } : { ...NO_INPUT }; }
   if (ctrl === 'k1' || ctrl === 'k2') {
     const [u, d, l, r, f, x] = ctrl === 'k1' ? ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ControlLeft', 'ShiftLeft'] : ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ControlRight', 'ShiftRight'];
     return { thr: KEYS.has(u) ? 1 : 0, brk: KEYS.has(d) ? 1 : 0, steer: (KEYS.has(r) ? 1 : 0) - (KEYS.has(l) ? 1 : 0), fire: KEYS.has(f) ? 1 : 0, drop: KEYS.has(x) ? 1 : 0 };

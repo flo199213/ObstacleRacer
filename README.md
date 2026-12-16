@@ -151,6 +151,7 @@ von oben im Comic-Stil** generiert.
     - Tastatur 1: **Strg links** schießen, **Shift links** ablegen. Tastatur 2: **Strg rechts** / **Shift rechts**.
     - Gamepad: **R2** schießen, **L2** ablegen. Dafür liegen Gas und Bremse jetzt auf **A / R1 / Steuerkreuz hoch / Stick hoch** bzw. **B / X / L1 / runter** (vorher RT/LT).
     - Handy: eigene Knöpfe Feuer/Ablegen (Tasten- und Joystick-Ansicht); Handy mit Tastatur: Strg/Shift.
+    - Lenkrad: zwei Daumentaster hinten am Kopf, **A** schießen, **B** ablegen (Byte 6 der Eingabe, Bit 0/1). Im Windows-Gamepad-Modus des ESP sind es Knopf 1 (A) und 2 (B).
     - Ausgelöst wird beim Drücken (Flanke) über `carActions()` → `carAction(c, 'fire' | 'drop')`; dort kommt später die Wirkung hin (bisher nur Zähler `c.acts`).
     - Damit Strg+W den Tab nicht schließt: im Vollbild Keyboard-Lock (Chromium), sonst fragt der Browser während eines Rennens vor dem Verlassen nach (`beforeunload`). Strg+S/D usw. werden im Rennen abgefangen.
 
@@ -413,10 +414,10 @@ Das Lenkrad ist ein BLE-Peripheriegerät mit einem eigenen GATT-Dienst. Alle Zah
 | 2–3 | i16 | Lenkwinkel in 1/100 Grad, rechts positiv (±100° = ±10000) |
 | 4 | u8 | Gas 0–255 (Abzug ziehen) |
 | 5 | u8 | Bremse/rückwärts 0–255 (Abzug drücken) |
-| 6 | u8 | Tasten (Bitmaske, reserviert, 0) |
+| 6 | u8 | Tasten (Bitmaske): Bit 0 = Taster A (Schießen), Bit 1 = Taster B (Ablegen), übrige Bits 0 |
 | 7 | u8 | Status: Bit 0 = Mitte kalibriert |
 
-Das Spiel rechnet: `steer = (Winkel − Totzone) / (min(LOCK, max. Winkel) − Totzone)`, begrenzt auf −1…1; `thr = Gas/255`, `brk = Bremse/255`. Die Mitte und die Totzone des Abzugs verwaltet der ESP selbst.
+Das Spiel rechnet: `steer = (Winkel − Totzone) / (min(LOCK, max. Winkel) − Totzone)`, begrenzt auf −1…1; `thr = Gas/255`, `brk = Bremse/255`, `fire = Bit 0`, `drop = Bit 1` von Byte 6. Die Mitte und die Totzone des Abzugs verwaltet der ESP selbst.
 
 **Force Feedback (10 Byte, Spiel → Lenkrad):**
 
@@ -497,6 +498,7 @@ Der ESP rechnet daraus das Motormoment (Anteile von −1…1, Summe begrenzt): `
   - Beitreten per Code, Spieler erscheint in der Lobby, Rennstart erreicht das Handy, Gas und Lenken per Touch steuern das Auto auf dem Host.
   - Zustandsbilder im Abstand von 16,7 ms; die Handy-Position weicht nur wenige Pixel (≈ 35 ms Puffer) vom Host ab.
   - Kicken, Umbenennen, Beitritt während des Rennens („pending“ beim Host, Zuschauen am Handy, danach in der Liste), Verbindungsabbruch mit automatischem Wiederverbinden (Auto bleibt), Neuladen des Hosts (Handy kommt von selbst zurück), Ergebnisbild am Handy.
+  - Version 6.6: Lenkrad-Taster A/B lösen Schießen/Ablegen aus (Flanke über `carActions()`). Getestet mit simuliertem Lenkrad (A, A gehalten, B, B gehalten, A+B): fire 2×, drop 2×; Festhalten löst nicht erneut aus, keine Konsolenfehler.
   - Version 6.5: Joystick-/Tastenansicht am Handy, Querformat-Hinweis, Schießen/Ablegen. Getestet: Hinweis hochkant sichtbar, quer weg; Feuer 2× und Ablegen 1× am Handy, Strg/Shift links an Tastatur 1 und R2/L2 am (simulierten) Gamepad kommen als je ein Ereignis beim Host an; Gamepad fährt mit A; Joysticks liefern Gas 1 und Lenkung 0,41 analog, nach dem Loslassen 0. Ältere Tests laufen weiter (Handy-Test jetzt quer).
   - Version 6.4: Anleitung `anleitung.html` mit Knopf im Startmenü. Geprüft mit Playwright (Desktop 1440×900 und iPhone 13) an allen Szenen, ohne Konsolenfehler; Klick auf den Knopf öffnet die Anleitung, `?join=` öffnet das Beitreten-Formular.
   - Version 6.3: QR-Code und Knopf weichen einzeln aus; beim Schieben eines Hindernisses nach links oben rückt zuerst der Knopf, dann der QR-Code an die nächste freie Randstelle, sobald die Fläche des Hindernisses sie erreicht (nicht erst der Mauszeiger); Generierung danach ohne Springen.
