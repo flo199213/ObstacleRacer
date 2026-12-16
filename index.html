@@ -145,10 +145,31 @@ body.proj .racebtn.fsbtn:hover,body.proj .racebtn.fsbtn:focus-visible{opacity:1}
 .pendbar{position:fixed;left:4px;bottom:3px;z-index:12;font:11px/1.2 system-ui,sans-serif;color:#ccc;background:#000;padding:1px 5px;border-radius:3px;pointer-events:none;max-width:60vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* Handy als Controller */
 body.client #cv{cursor:default}
-.cpad .cside{position:fixed;z-index:6;display:flex;gap:10px;padding:10px;touch-action:none}
+.cpad .cside{position:fixed;z-index:6;display:flex;flex-direction:column;gap:10px;padding:10px;touch-action:none}
+.cpad .mainb{flex:1;display:flex;gap:10px;min-height:0}
 body.land .cpad .cside{top:64px;bottom:0;width:var(--cw)}
-body.land .cpad .cr{flex-direction:column}
+body.land .cpad .cr .mainb{flex-direction:column}
 body.port .cpad .cside{bottom:0;height:var(--ch);width:50%}
+.cpad .act{flex:0 0 22%;font-size:clamp(15px,4.2vmin,22px);gap:6px;background:rgba(40,40,70,.95)}
+.cpad .act svg{width:auto;height:58%;max-height:30px}
+.cpad .act.fire{background:rgba(90,40,10,.95)}
+.cpad .jzone{display:none;flex:1;position:relative;background:rgba(22,22,26,.55);border:3px dashed rgba(255,255,255,.28);border-radius:22px;touch-action:none;overflow:hidden}
+.cpad .jzone span{position:absolute;left:0;right:0;bottom:6px;text-align:center;font:400 14px/1 Bangers,Impact,sans-serif;letter-spacing:.5px;color:rgba(255,255,255,.45);pointer-events:none}
+.cpad .jbase{position:absolute;width:var(--jr2,120px);height:var(--jr2,120px);margin:calc(var(--jr2,120px) / -2) 0 0 calc(var(--jr2,120px) / -2);left:50%;top:50%;border-radius:50%;
+  background:rgba(255,255,255,.08);border:3px solid rgba(255,255,255,.55);pointer-events:none}
+.cpad .jknob{position:absolute;left:50%;top:50%;width:46%;height:46%;margin:-23% 0 0 -23%;border-radius:50%;background:#ffd23f;border:3px solid #111;box-shadow:3px 3px 0 #e8312f;pointer-events:none}
+.cpad .jzone.on .jbase{border-color:#ffd23f}
+body.cstick .cpad .mainb{display:none}
+body.cstick .cpad .jzone{display:block}
+.rotate{position:fixed;inset:0;z-index:60;background:#000;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px}
+.rotate b{font:400 34px/1.05 Bangers,Impact,sans-serif;letter-spacing:1px;color:#ffd23f}
+.rotate p{margin:0;color:#bbb;font-size:15px}
+.rphone{width:64px;height:110px;border:5px solid #fff;border-radius:14px;position:relative;animation:rphone 2.4s ease-in-out infinite;margin-bottom:10px}
+.rphone::after{content:"";position:absolute;left:50%;bottom:6px;width:14px;height:4px;margin-left:-7px;border-radius:2px;background:#fff}
+@keyframes rphone{0%,20%{transform:rotate(0)}50%,80%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
+.cmode{display:flex;gap:6px;background:#0d0d10;border-radius:12px;padding:4px;margin:4px 0 6px}
+.cmode button{flex:1;border:0;border-radius:9px;padding:9px 6px;background:transparent;color:#bbb;font:400 19px/1 Bangers,Impact,sans-serif;letter-spacing:.5px;cursor:pointer}
+.cmode button.on{background:#ffd23f;color:#111}
 .cpad .cl{left:0}.cpad .cr{right:0}
 .cpad button{flex:1;min-width:0;border:4px solid #fff;border-radius:20px;background:rgba(22,22,26,.92);color:#fff;font:400 28px/1 Bangers,Impact,sans-serif;letter-spacing:1px;
   touch-action:none;-webkit-user-select:none;user-select:none;display:flex;align-items:center;justify-content:center;box-shadow:4px 4px 0 #ffd23f;padding:0;transition:transform .05s}
@@ -225,14 +246,23 @@ body.port .cpad .cside{bottom:0;height:var(--ch);width:50%}
 <div id="scan" class="scan hidden"><video playsinline muted></video><div class="sframe"></div><p>QR-Code vom Spielbild in den Rahmen halten</p><button type="button" class="hb2">Abbrechen</button></div>
 <div id="pendBar" class="pendbar hidden"></div>
 <div id="cpad" class="cpad hidden">
-  <div class="cside cl"><button data-k="l" aria-label="Links"><svg viewBox="0 0 24 24"><path d="M16 4L6 12l10 8z"/></svg></button><button data-k="r" aria-label="Rechts"><svg viewBox="0 0 24 24"><path d="M8 4l10 8-10 8z"/></svg></button></div>
-  <div class="cside cr"><button data-k="b" class="brk" aria-label="Bremse">Bremse</button><button data-k="g" class="gas" aria-label="Gas">Gas</button></div>
+  <div class="cside cl">
+    <button data-k="d" class="act" aria-label="Ablegen"><svg viewBox="0 0 24 24"><path d="M10 3h4v8h4l-6 7-6-7h4zM4 20h16v2H4z"/></svg>Ablegen</button>
+    <div class="mainb"><button data-k="l" aria-label="Links"><svg viewBox="0 0 24 24"><path d="M16 4L6 12l10 8z"/></svg></button><button data-k="r" aria-label="Rechts"><svg viewBox="0 0 24 24"><path d="M8 4l10 8-10 8z"/></svg></button></div>
+    <div class="jzone" data-j="s" aria-label="Lenk-Joystick"><i class="jbase"><i class="jknob"></i></i><span>Lenken</span></div>
+  </div>
+  <div class="cside cr">
+    <button data-k="f" class="act fire" aria-label="Schießen"><svg viewBox="0 0 24 24"><path d="M12 1l2.2 6.3L20.5 5l-2.6 5.9L23 12l-5.1 1.1 2.6 5.9-6.3-2.3L12 23l-2.2-6.3L3.5 19l2.6-5.9L1 12l5.1-1.1L3.5 5l6.3 2.3z"/></svg>Feuer</button>
+    <div class="mainb"><button data-k="b" class="brk" aria-label="Bremse">Bremse</button><button data-k="g" class="gas" aria-label="Gas">Gas</button></div>
+    <div class="jzone" data-j="t" aria-label="Gas-Joystick"><i class="jbase"><i class="jknob"></i></i><span>▲ Gas · ▼ Bremse</span></div>
+  </div>
 </div>
+<div id="rotate" class="rotate hidden"><div class="rphone"></div><b>Bitte das Handy quer halten</b><p>Die Steuerung ist für das Querformat gemacht.</p><button type="button" class="hb2 primary" id="rotFs">Vollbild &amp; quer</button></div>
 <div id="chud" class="chud hidden"></div>
 <div id="cmsg" class="cmsg hidden"></div>
 <div id="cbanner" class="cbanner hidden"></div>
 <div id="cpanel" class="cpanel hidden"></div>
-<div id="cbtns" class="cbtns hidden"><button id="cSnd" class="racebtn stop hbtn"></button><button id="cLeave" class="racebtn stop hbtn" aria-label="Spiel verlassen">✕</button></div>
+<div id="cbtns" class="cbtns hidden"><button id="cMode" class="racebtn stop hbtn" aria-label="Steuerung umschalten"></button><button id="cSnd" class="racebtn stop hbtn"></button><button id="cLeave" class="racebtn stop hbtn" aria-label="Spiel verlassen">✕</button></div>
 <button id="startBtn" class="start hidden">Jetzt loslegen</button>
 <button id="raceBtn" class="racebtn hidden" aria-label="Rennen">🏁 Rennen</button>
 <button id="sndBtn" class="racebtn stop hbtn hidden" aria-label="Ton aus"></button>
@@ -525,7 +555,7 @@ function resize() {
   DPR = Math.min(window.devicePixelRatio || 1, 3);
   const de = document.documentElement;
   SW = Math.max(1, de.clientWidth || window.innerWidth); SH = Math.max(1, de.clientHeight || window.innerHeight);
-  if (NET.role === 'client') { clientResize(); return; }
+  if (NET.role === 'client') { clientResize(); checkRotate(); return; }
   fitView();
   cv.width = Math.round(SW * DPR); cv.height = Math.round(SH * DPR);
   cv.style.width = SW + 'px'; cv.style.height = SH + 'px';
@@ -2158,15 +2188,20 @@ function drawFx() {
 
 // --- Steuerung: Tastatur 1 (WASD), Tastatur 2 (Pfeile), Gamepads ---
 const KEYS = new Set();
+const NO_INPUT = { thr: 0, brk: 0, steer: 0, fire: 0, drop: 0 };
 window.addEventListener('keydown', e => {
-  if (NET.role === 'client') { KEYS.add(e.code); if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); return; }
+  if (NET.role === 'client') { KEYS.add(e.code); if (/^(Arrow|Space|Control|Shift)/.test(e.code) || e.ctrlKey) e.preventDefault(); return; }
   if (!race) return;
   KEYS.add(e.code);
-  if (/^(Arrow|Key[WASD]$|Space)/.test(e.code)) e.preventDefault();
+  if (/^(Arrow|Key[WASD]$|Space|Control|Shift)/.test(e.code) || e.ctrlKey) e.preventDefault();   // Strg/Umschalt = Schießen/Ablegen: Browser-Kürzel (Strg+S, Strg+D …) abfangen
   if (e.code === 'Escape') endRace();
 });
 window.addEventListener('keyup', e => KEYS.delete(e.code));
 window.addEventListener('blur', () => KEYS.clear());
+// Strg+W/T/N lassen sich nicht abfangen: im Vollbild die Tasten per Keyboard-Lock sperren (Chromium), sonst fragt der Browser vor dem Schließen nach
+['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, () => { const kb = navigator.keyboard; if (!kb || !kb.lock) return;
+  if (document.fullscreenElement) kb.lock(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyT', 'KeyN', 'KeyR', 'Tab']).catch(() => {}); else try { kb.unlock(); } catch (e) {} }));
+window.addEventListener('beforeunload', e => { if ((race && !race.client) || (NET.role === 'client' && race)) { e.preventDefault(); e.returnValue = ''; } });
 const pads = () => { try { return [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(Boolean); } catch (e) { return []; } };
 // --- Lenkrad (ESP32-C3 per Web Bluetooth, Protokoll siehe README „Lenkrad-Protokoll“) ---
 const WH_UUID = n => `4f52000${n}-1e1d-4c3a-9d6b-4c656e6b7261`;
@@ -2256,18 +2291,21 @@ function wheelFFBOff() { for (const w of wheels()) if (w.ffb && w.conn) ffbSend(
 function wheelCmd(w, b) { if (w && w.cmd && w.conn) w.cmd.writeValueWithoutResponse(new Uint8Array([b])).catch(() => {}); }
 const ctrlOptions = () => ['k1', 'k2', ...pads().map(g => 'gp' + g.index), ...wheels().filter(w => w.conn).map(w => 'wh:' + w.id)];
 function readCtrl(ctrl) {
-  if (ctrl && ctrl.startsWith('net:')) { const v = NET.inp.get(ctrl.slice(4)); return v && performance.now() - v.t < 600 ? v : { thr: 0, brk: 0, steer: 0 }; }
-  if (ctrl && ctrl.startsWith('wh:')) { const w = WHEEL.list.get(ctrl.slice(3)); return w && w.conn && performance.now() - w.t < 500 ? { thr: w.gas, brk: w.brk, steer: w.steer } : { thr: 0, brk: 0, steer: 0 }; }
+  // Ergebnis: thr/brk 0..1, steer −1..1, fire/drop 0|1 (Schießen / etwas fallen lassen – noch ohne Wirkung)
+  if (ctrl && ctrl.startsWith('net:')) { const v = NET.inp.get(ctrl.slice(4)); return v && performance.now() - v.t < 600 ? v : { ...NO_INPUT }; }
+  if (ctrl && ctrl.startsWith('wh:')) { const w = WHEEL.list.get(ctrl.slice(3)); return w && w.conn && performance.now() - w.t < 500 ? { thr: w.gas, brk: w.brk, steer: w.steer, fire: 0, drop: 0 } : { ...NO_INPUT }; }
   if (ctrl === 'k1' || ctrl === 'k2') {
-    const [u, d, l, r] = ctrl === 'k1' ? ['KeyW', 'KeyS', 'KeyA', 'KeyD'] : ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
-    return { thr: KEYS.has(u) ? 1 : 0, brk: KEYS.has(d) ? 1 : 0, steer: (KEYS.has(r) ? 1 : 0) - (KEYS.has(l) ? 1 : 0) };
+    const [u, d, l, r, f, x] = ctrl === 'k1' ? ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ControlLeft', 'ShiftLeft'] : ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ControlRight', 'ShiftRight'];
+    return { thr: KEYS.has(u) ? 1 : 0, brk: KEYS.has(d) ? 1 : 0, steer: (KEYS.has(r) ? 1 : 0) - (KEYS.has(l) ? 1 : 0), fire: KEYS.has(f) ? 1 : 0, drop: KEYS.has(x) ? 1 : 0 };
   }
-  const g = pads().find(p => 'gp' + p.index === ctrl); if (!g) return { thr: 0, brk: 0, steer: 0 };
+  const g = pads().find(p => 'gp' + p.index === ctrl); if (!g) return { ...NO_INPUT };
   const b = i => { const x = g.buttons[i]; return !x ? 0 : typeof x === 'object' ? (x.value || (x.pressed ? 1 : 0)) : x; };
   let st = g.axes[0] || 0; if (Math.abs(st) < 0.15) st = 0;
   st += b(15) - b(14);
   const ay = g.axes[1] || 0;
-  return { thr: Math.max(b(7), b(0), b(12), ay < -0.5 ? -ay : 0), brk: Math.max(b(6), b(1), b(2), b(13), ay > 0.5 ? ay : 0), steer: clamp(st, -1, 1) };
+  // Standard-Belegung: A/R1/Steuerkreuz hoch = Gas, B/X/L1/runter = Bremse, R2 = Schießen, L2 = Ablegen
+  return { thr: Math.max(b(0), b(5), b(12), ay < -0.5 ? -ay : 0), brk: Math.max(b(1), b(2), b(4), b(13), ay > 0.5 ? ay : 0), steer: clamp(st, -1, 1),
+    fire: b(7) > 0.5 ? 1 : 0, drop: b(6) > 0.5 ? 1 : 0 };
 }
 function ctrlIcon(ctrl) {
   const cap = (x, y, inner) => `<rect x="${x}" y="${y}" width="11" height="11" rx="2.5" fill="#2a2a31" stroke="#fff" stroke-width="1.3"/>${inner(x + 5.5, y + 5.5)}`;
@@ -2580,6 +2618,14 @@ function raceFrameNow() { if (race.bg) renderRace(); }
 
 // --- Physik ---
 const COUNT = 3;
+// Schießen und Ablegen: nur beim Drücken (Flanke) auslösen. Vorbereitet, noch ohne Wirkung im Spiel.
+function carActions(c, inp) {
+  for (const k of ['fire', 'drop']) { const on = !!inp[k], held = k === 'fire' ? 'fireHeld' : 'dropHeld';
+    if (on && !c[held]) carAction(c, k); c[held] = on; }
+}
+function carAction(c, kind) {
+  c.acts = c.acts || { fire: 0, drop: 0 }; c.acts[kind]++;   // Zähler (z. B. für Tests); hier kommt später die Wirkung hin
+}
 function raceUpdate(dt) {
   const RC = race, R = state.race; RC.clock += dt;
   if (RC.phase === 'count') { const pc = RC.clock - dt; if (RC.clock < COUNT && Math.floor(RC.clock) > Math.floor(pc)) raceEvent('beep'); if (pc < COUNT && RC.clock >= COUNT) raceEvent('go'); }
@@ -2587,9 +2633,10 @@ function raceUpdate(dt) {
   if (RC.phase === 'count' && RC.clock >= COUNT) RC.phase = 'run';
   const rt = RC.clock - COUNT;
   for (const c of RC.cars) {
-    let inp = { thr: 0, brk: 0, steer: 0 };
+    let inp = NO_INPUT;
     if (running && !c.done && !c.broken && !c.pit) inp = c.bot ? botInput(c, dt) : readCtrl(c.ctrl);
-    if (c.done) inp = { thr: 0, brk: 0, steer: 0 };
+    if (c.done) inp = NO_INPUT;
+    carActions(c, inp);
     stepCar(c, inp, dt);
     // Fortschritt entlang der Strecke (lokale Suche, damit Brücke/Kreuzung eindeutig bleibt)
     let bi = c.idx, bd = Infinity;
@@ -3124,7 +3171,7 @@ function hostRt(cl, d) {
   let a; try { a = JSON.parse(d); } catch (e) { return; }
   if (a[0] !== 'i') return;
   const prev = NET.inp.get(cl.cid); if (prev && a[1] <= prev.seq) return;   // veraltetes Paket (ungeordneter Kanal)
-  NET.inp.set(cl.cid, { seq: a[1], thr: clamp(+a[2] || 0, 0, 1), brk: clamp(+a[3] || 0, 0, 1), steer: clamp(+a[4] || 0, -1, 1), t: performance.now() });
+  NET.inp.set(cl.cid, { seq: a[1], thr: clamp(+a[2] || 0, 0, 1), brk: clamp(+a[3] || 0, 0, 1), steer: clamp(+a[4] || 0, -1, 1), fire: a[5] ? 1 : 0, drop: a[6] ? 1 : 0, t: performance.now() });
 }
 function hostDrop(cl) {
   if (cl.dropped) return; cl.dropped = true;
@@ -3304,7 +3351,8 @@ function netJoin(code, name) {
   try { NET.cid = sessionStorage.getItem('obstacleracer.cid') || ''; } catch (e) {}
   if (!NET.cid) { NET.cid = Math.random().toString(36).slice(2, 10) + Date.now().toString(36); try { sessionStorage.setItem('obstacleracer.cid', NET.cid); } catch (e) {} }
   try { localStorage.setItem(JOIN_KEY, JSON.stringify({ code, name: NET.name })); } catch (e) {}
-  document.body.classList.add('client');
+  document.body.classList.add('client'); document.body.classList.toggle('cstick', CMODE === 'stick');
+  if (document.fullscreenElement && screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {});
   state.objects = []; state.track = null; state.guide = []; state.failTrack = null; state.selected = null; closeMenu(); closeBox();
   raceBtn.classList.add('hidden'); startBtn.classList.add('hidden');
   try { state.race.sound = localStorage.getItem('obstacleracer.csnd') !== '0'; } catch (e) {}
@@ -3519,32 +3567,64 @@ function clientHud() {
   }
   if (msg !== NET.msgKey) { NET.msgKey = msg; cmsg.innerHTML = msg; cmsg.classList.toggle('hidden', !msg); }
 }
-// Steuerung am Rand: mehrere Finger gleichzeitig, Wischen zwischen den Tasten wechselt sofort
-const PAD = { l: 0, r: 0, g: 0, b: 0 }, padPtr = new Map();
+// Steuerung am Rand: mehrere Finger gleichzeitig, Wischen zwischen den Tasten wechselt sofort.
+// Zwei Ansichten: Tasten (◀ ▶ / Bremse, Gas) oder analoge Joysticks (links lenken, rechts Gas/Bremse); Feuer und Ablegen gibt es in beiden.
+const PAD = { l: 0, r: 0, g: 0, b: 0, f: 0, d: 0 }, padPtr = new Map(), JOY = { s: { x: 0, y: 0, id: null }, t: { x: 0, y: 0, id: null } };
+let CMODE = 'btn'; try { if (localStorage.getItem('obstacleracer.cmode') === 'stick') CMODE = 'stick'; } catch (e) {}
+function setCMode(m) {
+  CMODE = m === 'stick' ? 'stick' : 'btn'; try { localStorage.setItem('obstacleracer.cmode', CMODE); } catch (e) {}
+  document.body.classList.toggle('cstick', CMODE === 'stick'); padPtr.clear(); for (const k in JOY) joyRelease(k); padEval();
+  cpanel.querySelectorAll('.cmode button').forEach(b => b.classList.toggle('on', b.dataset.m === CMODE)); updateClientBtns(); clientSendInput(true);
+}
+function joyEl(k) { return cpad.querySelector(`.jzone[data-j="${k}"]`); }
+function joySize(z) { const r = z.getBoundingClientRect(); return Math.max(50, Math.min(r.width, r.height) * 0.36); }   // Radius
+function joyMove(k, cx, cy) {
+  const z = joyEl(k), J = JOY[k], r = z.getBoundingClientRect(), R = joySize(z);
+  let dx = cx - J.ox, dy = cy - J.oy; const d = Math.hypot(dx, dy); if (d > R) { dx *= R / d; dy *= R / d; }
+  const dz = 0.12, f = v => Math.abs(v) < dz ? 0 : Math.sign(v) * (Math.abs(v) - dz) / (1 - dz);
+  J.x = f(dx / R); J.y = f(dy / R);
+  const knob = z.querySelector('.jknob'); knob.style.transform = `translate(${dx}px,${dy}px)`;
+  z.querySelector('.jbase').style.cssText = `--jr2:${2 * R}px;left:${J.ox - r.left}px;top:${J.oy - r.top}px`;
+}
+function joyRelease(k) {
+  const z = joyEl(k), J = JOY[k]; J.id = null; J.x = J.y = 0; if (!z) return;
+  z.classList.remove('on'); z.querySelector('.jknob').style.transform = ''; z.querySelector('.jbase').style.cssText = `--jr2:${2 * joySize(z)}px`;
+}
+cpad.querySelectorAll('.jzone').forEach(z => {
+  const k = z.dataset.j;
+  z.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); const J = JOY[k]; if (J.id !== null) return;
+    const r = z.getBoundingClientRect(), R = joySize(z); J.id = e.pointerId; z.classList.add('on');
+    J.ox = clamp(e.clientX, r.left + R * 0.6, r.right - R * 0.6); J.oy = clamp(e.clientY, r.top + R * 0.6, r.bottom - R * 0.6);   // Joystick erscheint unter dem Finger
+    try { z.setPointerCapture(e.pointerId); } catch (err) {} joyMove(k, e.clientX, e.clientY); clientSendInput(true); });
+  z.addEventListener('pointermove', e => { if (JOY[k].id === e.pointerId) { joyMove(k, e.clientX, e.clientY); clientSendInput(false); } });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) z.addEventListener(ev, e => { if (JOY[k].id === e.pointerId) { joyRelease(k); clientSendInput(true); } });
+});
 function padEval() {
-  const n = { l: 0, r: 0, g: 0, b: 0 };
+  const n = { l: 0, r: 0, g: 0, b: 0, f: 0, d: 0 };
   for (const p of padPtr.values()) { const el = document.elementFromPoint(p.x, p.y), b = el && el.closest && el.closest('#cpad [data-k]'); if (b) n[b.dataset.k] = 1; }
   let ch = false; for (const k in n) if (n[k] !== PAD[k]) { PAD[k] = n[k]; ch = true; }
   if (!ch) return;
   cpad.querySelectorAll('[data-k]').forEach(b => b.classList.toggle('on', !!PAD[b.dataset.k]));
   clientSendInput(true);
 }
-cpad.addEventListener('pointerdown', e => { if (!e.target.closest('[data-k]')) return; e.preventDefault(); padPtr.set(e.pointerId, { x: e.clientX, y: e.clientY }); padEval(); });
+cpad.addEventListener('pointerdown', e => { if (!e.target.closest('[data-k]') || e.target.closest('.jzone')) return; e.preventDefault(); padPtr.set(e.pointerId, { x: e.clientX, y: e.clientY }); padEval(); });
 window.addEventListener('pointermove', e => { if (padPtr.has(e.pointerId)) { padPtr.set(e.pointerId, { x: e.clientX, y: e.clientY }); padEval(); } }, { passive: true });
 for (const ev of ['pointerup', 'pointercancel']) window.addEventListener(ev, e => { if (padPtr.delete(e.pointerId)) padEval(); });
 cpad.addEventListener('contextmenu', e => e.preventDefault());
-window.addEventListener('blur', () => { padPtr.clear(); padEval(); });
+window.addEventListener('blur', () => { padPtr.clear(); padEval(); for (const k in JOY) joyRelease(k); });
 function clientInput() {
-  const K = c => KEYS.has(c) ? 1 : 0;
-  return { thr: Math.max(PAD.g, K('ArrowUp'), K('KeyW'), K('Space')), brk: Math.max(PAD.b, K('ArrowDown'), K('KeyS')),
-    steer: clamp(Math.max(PAD.r, K('ArrowRight'), K('KeyD')) - Math.max(PAD.l, K('ArrowLeft'), K('KeyA')), -1, 1) };
+  const K = c => KEYS.has(c) ? 1 : 0, r2 = v => Math.round(v * 100) / 100, st = CMODE === 'stick';
+  return { thr: r2(Math.max(PAD.g, K('ArrowUp'), K('KeyW'), K('Space'), st ? Math.max(0, -JOY.t.y) : 0)),
+    brk: r2(Math.max(PAD.b, K('ArrowDown'), K('KeyS'), st ? Math.max(0, JOY.t.y) : 0)),
+    steer: r2(clamp(Math.max(PAD.r, K('ArrowRight'), K('KeyD')) - Math.max(PAD.l, K('ArrowLeft'), K('KeyA')) + (st ? JOY.s.x : 0), -1, 1)),
+    fire: Math.max(PAD.f, K('ControlLeft'), K('ControlRight')), drop: Math.max(PAD.d, K('ShiftLeft'), K('ShiftRight')) };
 }
 function clientSendInput(force) {
   if (!NET.dc) return;
-  const now = performance.now(), v = clientInput(), key = v.thr + ',' + v.brk + ',' + v.steer;
+  const now = performance.now(), v = clientInput(), key = [v.thr, v.brk, v.steer, v.fire, v.drop].join();
   if (!force && key === NET.lastIn && now - NET.lastInT < 50) return;   // bei Änderung sofort, sonst 20× pro Sekunde als Lebenszeichen
   NET.lastIn = key; NET.lastInT = now;
-  rtSend(NET.dc, JSON.stringify(['i', ++NET.inSeq, v.thr, v.brk, v.steer]));
+  rtSend(NET.dc, JSON.stringify(['i', ++NET.inSeq, v.thr, v.brk, v.steer, v.fire, v.drop]));
 }
 let cLast = 0;
 function clientLoop() {
@@ -3559,7 +3639,22 @@ function clientBanner(t) { const b = document.getElementById('cbanner'); b.class
 function updateClientBtns() {
   const on = state.race.sound !== false, b = document.getElementById('cSnd');
   b.innerHTML = on ? ICON_SND_ON : ICON_SND_OFF; b.setAttribute('aria-label', on ? 'Ton aus' : 'Ton an');
+  const m = document.getElementById('cMode'); m.textContent = CMODE === 'stick' ? '🔘' : '🕹️'; m.title = CMODE === 'stick' ? 'Zu Tasten wechseln' : 'Zu Joysticks wechseln';
 }
+document.getElementById('cMode').addEventListener('click', e => { e.stopPropagation(); setCMode(CMODE === 'stick' ? 'btn' : 'stick'); });
+// Handy hochkant: zum Querhalten auffordern (Steuerung und Lobby sind fürs Querformat gemacht)
+const rotateEl = document.getElementById('rotate'), isPhone = () => matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
+function checkRotate() {
+  const need = NET.role === 'client' && isPhone() && SH > SW;
+  rotateEl.classList.toggle('hidden', !need);
+  const fsOk = document.fullscreenEnabled || document.webkitFullscreenEnabled;
+  document.getElementById('rotFs').classList.toggle('hidden', !fsOk || !(screen.orientation && screen.orientation.lock));
+  if (need) { padPtr.clear(); padEval(); for (const k in JOY) joyRelease(k); }
+}
+document.getElementById('rotFs').addEventListener('click', async () => {
+  try { const el = document.documentElement; await (el.requestFullscreen ? el.requestFullscreen() : el.webkitRequestFullscreen()); } catch (e) {}
+  try { await screen.orientation.lock('landscape'); } catch (e) {}
+});
 document.getElementById('cSnd').addEventListener('click', e => { e.stopPropagation(); state.race.sound = state.race.sound === false; try { localStorage.setItem('obstacleracer.csnd', state.race.sound ? '1' : '0'); } catch (err) {} sndInit(); sndMute(); updateClientBtns(); });
 document.getElementById('cLeave').addEventListener('click', e => { e.stopPropagation(); if (confirm('Spiel verlassen?')) netLeave(); });
 function netLeave() { NET.kicked = true; try { NET.peer && NET.peer.destroy(); } catch (e) {} const u = new URL(location.href); u.searchParams.set('join', NET.code); location.href = u.toString(); }
@@ -3577,7 +3672,9 @@ function clientScreen(kind, text) {
     if (!cpanel.querySelector('.clobby')) {
       cpanel.innerHTML = `<div class="clobby"><h2>Du bist dabei!</h2><p class="sub">Spiel <b class="code">${esc(NET.code)}</b></p>
         <div class="crow"><button class="sw" aria-label="Farbe wechseln"></button><input maxlength="14" aria-label="Dein Name"></div>
+        <div class="sec">Steuerung am Handy</div><div class="cmode"><button data-m="btn">🔘 Tasten</button><button data-m="stick">🕹️ Joysticks</button></div>
         <div class="sec">Fahrer</div><ul class="plist"></ul><p class="info"></p><div class="wait">Warte auf den Start …</div></div>`;
+      cpanel.querySelectorAll('.cmode button').forEach(b => { b.classList.toggle('on', b.dataset.m === CMODE); b.onclick = () => setCMode(b.dataset.m); });
       const inp = cpanel.querySelector('input'); inp.value = NET.name;
       let nt = 0; inp.addEventListener('input', () => { clearTimeout(nt); nt = setTimeout(() => { NET.name = cleanName(inp.value); try { localStorage.setItem(JOIN_KEY, JSON.stringify({ code: NET.code, name: NET.name })); } catch (e) {} sendCtl(NET.conn, { t: 'name', name: NET.name }); }, 250); });
       inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') inp.blur(); });

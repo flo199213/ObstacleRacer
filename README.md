@@ -94,7 +94,11 @@ von oben im Comic-Stil** generiert.
     - **Code:** 6 Großbuchstaben (ohne I und O), bei jedem Wechsel vom Startmenü ins Spiel („Neues Spiel starten“) neu erzeugt (auch nach Neuladen des Hosts; Handys müssen dann neu beitreten). Er steht beim Host dauerhaft klein in einer Ecke, klein, weiß auf Schwarz, mit Statuspunkt (grün = erreichbar, grau = verbindet, rot = kein Vermittlungsserver) und Anzahl verbundener Handys. Rennanzeige und Siegerbild halten die Ecke frei. Ist der Code belegt (z. B. zweiter Tab), wird nach einigen Versuchen ein neuer gewählt.
     - **Beitreten:** Code und Name eingeben. Die Spieler erscheinen automatisch in der Fahrerliste des Hosts (Handy-Symbol, Name kommt vom Handy) und können dort mit ✕ **gekickt** werden; das Handy zeigt dann „Raus!“ und verbindet sich nicht von selbst neu. Am Handy: Wartebildschirm mit Fahrerliste, eigenem Namen (änderbar) und eigener Farbe (antippen wechselt), Runden und Bots.
     - **Während eines Rennens** Beitretende sind „pending“: Beim Host steht unten links ganz klein „⏳ Name · nächstes Rennen“. Am Handy läuft das Rennen als Zuschauer (Kamera folgt dem Führenden). Beim nächsten Start (auch „Nochmal!“) oder nach „Fertig“ kommen sie in die Fahrerliste.
-    - **Handy im Rennen:** Steuertasten am Rand (quer: links ◀ ▶, rechts Gas/Bremse; hochkant: unten), mehrere Finger gleichzeitig, Wischen zwischen Tasten wechselt sofort. In der Mitte eine mitfahrende Ansicht, die auf dem eigenen Auto bleibt (gestrichelter Ring). Der Zoom folgt dem Tempo: langsam nah, schnell weiter heraus mit Blick nach vorn. Anzeige: Platz, Runde, Zeit, Schaden/Reifen (wenn aktiv). Countdown groß, am Ende Platz und Ergebnisliste.
+    - **Handy im Rennen:** Steuerung am Rand, wählbar in der Lobby („Steuerung am Handy“: 🔘 Tasten / 🕹️ Joysticks, gespeichert in `obstacleracer.cmode`) und im Rennen über den Knopf neben Ton/✕:
+      - **Tasten:** links ◀ ▶, rechts Bremse/Gas; mehrere Finger gleichzeitig, Wischen zwischen Tasten wechselt sofort.
+      - **Joysticks:** zwei analoge Joysticks, die unter dem Finger erscheinen: links lenken (x-Achse), rechts Gas (hoch) / Bremse (runter); Totzone 12 %.
+      - In beiden Ansichten oben links **Ablegen** und oben rechts **Feuer**.
+      - **Querformat wird eingefordert:** Auf Smartphones (grober Zeiger, kurze Bildschirmseite < 600 px) deckt hochkant ein Hinweis „Bitte das Handy quer halten“ alles ab; wo möglich mit Knopf „Vollbild & quer“ (Vollbild + `screen.orientation.lock`). Tablets dürfen hochkant bleiben. In der Mitte eine mitfahrende Ansicht, die auf dem eigenen Auto bleibt (gestrichelter Ring). Der Zoom folgt dem Tempo: langsam nah, schnell weiter heraus mit Blick nach vorn. Anzeige: Platz, Runde, Zeit, Schaden/Reifen (wenn aktiv). Countdown groß, am Ende Platz und Ergebnisliste.
     - Vollwertiger Controller: Vibration bei eigenen Ereignissen (Stoß, Drift, Boost, Überholen, Runde, Ziel, Startampel), eigener Motorklang und eigene Ereignis-Sounds (Ton-Knopf am Handy), Bildschirm bleibt an (Wake Lock). Tastatur am Handy/Laptop geht auch (Pfeile/WASD/Leertaste).
     - **Immer auf dem aktuellen Stand:** Der Host ist die einzige Wahrheit; Handys zeigen nur seinen Zustand. Bricht die Verbindung ab, verbindet sich das Handy selbst neu (auch nach Neuladen des Hosts) und bekommt sein Auto zurück. Ein Handy, das 20 s weg ist, verschwindet aus der Lobby-Liste.
     - Höchstens 12 Fahrer (Farben), davon höchstens 6 lokale.
@@ -142,6 +146,13 @@ von oben im Comic-Stil** generiert.
     - **Gegnerkontakt:** Stoß bei Zusammenstößen mit anderen Autos, gleiche Richtung wie der Drehimpuls des Autos.
     - **Absturz / Totalschaden:** harter Schlag, danach ist das Lenkrad schlaff und rubbelt langsam (8 Hz), solange das Auto raucht.
     - Vor dem Start, in der Box und im Ziel nur Rückstellkraft. Nach dem Rennen und ohne Daten (> 0,5 s) schaltet der ESP auf seine eigene leichte Rückstellung zurück.
+
+28. **Schießen und Ablegen** (vorbereitet, noch ohne Wirkung) an allen Steuerungen:
+    - Tastatur 1: **Strg links** schießen, **Shift links** ablegen. Tastatur 2: **Strg rechts** / **Shift rechts**.
+    - Gamepad: **R2** schießen, **L2** ablegen. Dafür liegen Gas und Bremse jetzt auf **A / R1 / Steuerkreuz hoch / Stick hoch** bzw. **B / X / L1 / runter** (vorher RT/LT).
+    - Handy: eigene Knöpfe Feuer/Ablegen (Tasten- und Joystick-Ansicht); Handy mit Tastatur: Strg/Shift.
+    - Ausgelöst wird beim Drücken (Flanke) über `carActions()` → `carAction(c, 'fire' | 'drop')`; dort kommt später die Wirkung hin (bisher nur Zähler `c.acts`).
+    - Damit Strg+W den Tab nicht schließt: im Vollbild Keyboard-Lock (Chromium), sonst fragt der Browser während eines Rennens vor dem Verlassen nach (`beforeunload`). Strg+S/D usw. werden im Rennen abgefangen.
 
 ## Entscheidungen
 | Datum | Entscheidung | Begründung |
@@ -486,6 +497,7 @@ Der ESP rechnet daraus das Motormoment (Anteile von −1…1, Summe begrenzt): `
   - Beitreten per Code, Spieler erscheint in der Lobby, Rennstart erreicht das Handy, Gas und Lenken per Touch steuern das Auto auf dem Host.
   - Zustandsbilder im Abstand von 16,7 ms; die Handy-Position weicht nur wenige Pixel (≈ 35 ms Puffer) vom Host ab.
   - Kicken, Umbenennen, Beitritt während des Rennens („pending“ beim Host, Zuschauen am Handy, danach in der Liste), Verbindungsabbruch mit automatischem Wiederverbinden (Auto bleibt), Neuladen des Hosts (Handy kommt von selbst zurück), Ergebnisbild am Handy.
+  - Version 6.5: Joystick-/Tastenansicht am Handy, Querformat-Hinweis, Schießen/Ablegen. Getestet: Hinweis hochkant sichtbar, quer weg; Feuer 2× und Ablegen 1× am Handy, Strg/Shift links an Tastatur 1 und R2/L2 am (simulierten) Gamepad kommen als je ein Ereignis beim Host an; Gamepad fährt mit A; Joysticks liefern Gas 1 und Lenkung 0,41 analog, nach dem Loslassen 0. Ältere Tests laufen weiter (Handy-Test jetzt quer).
   - Version 6.4: Anleitung `anleitung.html` mit Knopf im Startmenü. Geprüft mit Playwright (Desktop 1440×900 und iPhone 13) an allen Szenen, ohne Konsolenfehler; Klick auf den Knopf öffnet die Anleitung, `?join=` öffnet das Beitreten-Formular.
   - Version 6.3: QR-Code und Knopf weichen einzeln aus; beim Schieben eines Hindernisses nach links oben rückt zuerst der Knopf, dann der QR-Code an die nächste freie Randstelle, sobald die Fläche des Hindernisses sie erreicht (nicht erst der Mauszeiger); Generierung danach ohne Springen.
   - Version 6.2: Neuer Code bei jedem „Neues Spiel starten“; Ecken-Block weicht einem Hindernis oben links nach oben rechts aus; 8 Generierungen im Querformat ohne Treffer im Block und ohne Springen des Blocks; Quer → Hoch → Quer: Hochformat ohne Rahmen (Welt 915×2032, Inhalt mittig), zurück im Querformat wieder exakt die alte Lage.
@@ -504,7 +516,9 @@ Der ESP rechnet daraus das Motormoment (Anteile von −1…1, Summe begrenzt): `
 - [ ] Vermittlung braucht Internet (öffentlicher PeerJS-Server). Ohne Internet: eigenen PeerServer im LAN betreiben und `?peer=IP:9000` nutzen (bei https-Seiten braucht er dann TLS)
 - [ ] Optional: Vorhersage des eigenen Autos am Handy (Eingabe sofort zeigen, dann an den Host angleichen), falls ~50 ms Verzögerung im WLAN stören
 - [ ] QR-Scan an echten Handys testen (Android mit BarcodeDetector, iPhone mit jsQR); Kamera braucht https (GitHub Pages/Artifact ja, `http://` im LAN nein)
-- [ ] Anleitung bei größeren Änderungen nachziehen (sie beschreibt Version 6.3)
+- [ ] Anleitung bei größeren Änderungen nachziehen (Stand: Version 6.5, Steuerung aktualisiert)
+- [ ] Wirkung für Schießen und Ablegen festlegen und umsetzen (`carAction`)
+- [ ] Optional (experimentell): Hindernisse per Kamera erkennen (Einschätzung siehe Gespräch 2026-12-16: machbar mit Kalibrierung über projizierte Muster, Homographie und Differenzbild, lokal im Browser)
 - [ ] Klären, ob die claude.ai-Artifact-Ansicht Vollbild freigibt (sonst Hosting außerhalb, z. B. GitHub Pages, für echtes Vollbild)
 - [ ] Sound am echten Beamer/Lautsprecher abhören und Pegel (Musik/Motoren/Ereignisse) feinjustieren
 - [ ] Optional: Undo/Redo für Objektänderungen
