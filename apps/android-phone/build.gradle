@@ -1,0 +1,53 @@
+// Android-Studio-Bau der Hülle. Gleiche Quellen wie build.sh: src/ + ../android-common/src, Web-Kopie laut manifest.json.
+plugins { id 'com.android.application' version '8.7.3' }
+
+def props = new Properties()
+file('app.properties').withInputStream { props.load(it) }
+def repoRoot = file('../..')
+def webOut = file("$buildDir/webassets")
+
+android {
+    namespace props.applicationId
+    compileSdk props.compileSdk as int
+    defaultConfig {
+        applicationId props.applicationId
+        minSdk props.minSdk as int
+        targetSdk props.targetSdk as int
+        versionCode props.versionCode as int
+        versionName props.versionName
+    }
+    sourceSets {
+        main {
+            manifest.srcFile 'AndroidManifest.xml'
+            java.srcDirs = ['src', '../android-common/src']
+            res.srcDirs = ['res']
+            assets.srcDirs = [webOut]
+        }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_11; targetCompatibility JavaVersion.VERSION_11 }
+    aaptOptions { noCompress 'woff2', 'png' }
+    // gleicher Schlüssel wie build.sh (~/.obstacleracer/release.jks), sonst Debug-Schlüssel
+    def ks = file(System.getenv('OR_KEYSTORE') ?: "${System.getProperty('user.home')}/.obstacleracer/release.jks")
+    signingConfigs {
+        if (ks.exists()) release {
+            storeFile ks; storePassword System.getenv('OR_KEYSTORE_PASS') ?: 'obstacleracer'
+            keyAlias 'obstacleracer'; keyPassword System.getenv('OR_KEYSTORE_PASS') ?: 'obstacleracer'
+        }
+    }
+    buildTypes {
+        release { minifyEnabled false; signingConfig ks.exists() ? signingConfigs.release : signingConfigs.debug }
+    }
+}
+
+// Web-App (Dateien laut manifest.json im Repo-Wurzelordner) als mitgelieferte Offline-Kopie nach assets/web/
+def copyWeb = tasks.register('copyWebAssets') {
+    inputs.file(new File(repoRoot, 'manifest.json'))
+    outputs.dir(webOut)
+    doLast {
+        def m = new groovy.json.JsonSlurper().parse(new File(repoRoot, 'manifest.json'))
+        project.delete(webOut)
+        m.files.each { f -> project.copy { from(new File(repoRoot, f.path)); into(new File(webOut, 'web/' + (f.path.contains('/') ? f.path.substring(0, f.path.lastIndexOf('/')) : ''))) } }
+        project.copy { from(new File(repoRoot, 'manifest.json')); into(new File(webOut, 'web')) }
+    }
+}
+tasks.named('preBuild') { dependsOn copyWeb }

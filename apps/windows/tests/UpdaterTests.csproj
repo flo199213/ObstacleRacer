@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Test des Updaters unter Linux/macOS/Windows: dotnet run, Projekt apps/windows/tests -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <NoWarn>SYSLIB0014</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../WebUpdater.cs" />
+    <Compile Include="../Json.cs" />
+  </ItemGroup>
+</Project>

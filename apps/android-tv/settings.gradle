@@ -1,0 +1,4 @@
+// In Android Studio diesen Ordner (apps/android-tv) öffnen. Ohne Android Studio: ./build.sh
+pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+rootProject.name = 'ObstacleRacer-android-tv'

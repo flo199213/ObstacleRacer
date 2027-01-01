@@ -1,0 +1,37 @@
+# XcodeGen-Projektbeschreibung der iPhone/iPad-Hülle.
+# Auf dem Mac:  brew install xcodegen  &&  cd apps/ios  &&  xcodegen  &&  open ObstacleRacer.xcodeproj
+name: ObstacleRacer
+options:
+  bundleIdPrefix: io.github.flo199213
+  deploymentTarget:
+    iOS: "15.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  ObstacleRacer:
+    type: application
+    platform: iOS
+    sources:
+      - path: ObstacleRacer
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.flo199213.obstacleracer
+        INFOPLIST_FILE: ObstacleRacer/Info.plist
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: NO
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        # eigenes Apple-Team eintragen (Xcode → Signing & Capabilities), dann auf dem iPhone installieren
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: ""
+    preBuildScripts:
+      - name: Web-App einpacken (laut manifest.json)
+        script: |
+          python3 "${PROJECT_DIR}/copy_web.py" "${BUILT_PRODUCTS_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/web"
+        inputFiles:
+          - ${PROJECT_DIR}/../../manifest.json
+        outputFiles:
+          - ${BUILT_PRODUCTS_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/web/manifest.json

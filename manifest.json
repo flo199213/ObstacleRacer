@@ -1,0 +1,49 @@
+{
+ "app": "ObstacleRacer",
+ "format": 1,
+ "version": "7a0e266b5146",
+ "minShell": 1,
+ "entry": "index.html",
+ "files": [
+  {
+   "path": "anleitung.html",
+   "sha256": "468a13e0ad86edbb1481f9fb2e0d4319a6563d4e8e0960efe1aefce7a22294d5",
+   "size": 70327
+  },
+  {
+   "path": "fonts/bangers-latin-ext.woff2",
+   "sha256": "2c9576bb1d612cf8750bf749689b5916287940fc99e1be5451b83d9fb6c4c5d9",
+   "size": 17196
+  },
+  {
+   "path": "fonts/bangers-latin.woff2",
+   "sha256": "04f54ff42ea2b8fc50b4259c29c60b1e05e606b769c2fb541c98624346c9767c",
+   "size": 23528
+  },
+  {
+   "path": "fonts/bangers.css",
+   "sha256": "c68348cda6c5a32607311ebc4fde979edc57caf3872b87a179d2256245d29c6d",
+   "size": 749
+  },
+  {
+   "path": "index.html",
+   "sha256": "e5b49039a50e4b33d310fd2f100d3303b34a309a50215c97b4b9cabcb015a333",
+   "size": 280697
+  },
+  {
+   "path": "jsQR.min.js",
+   "sha256": "450040edad5640e9576c8927f680798c64218535518968e96d44a40b66e98392",
+   "size": 130589
+  },
+  {
+   "path": "peerjs.min.js",
+   "sha256": "9807b682c1c8fd0757f6e9c9ebf4abae02f04d7fb7f2479fc97f80de0d888fb1",
+   "size": 87054
+  },
+  {
+   "path": "qrcode.min.js",
+   "sha256": "73aa8364b6d52f263481d554f6ede8b0a2d8dbc548d8a04940c4d2007e66581f",
+   "size": 21509
+  }
+ ]
+}
