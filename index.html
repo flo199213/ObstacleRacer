@@ -2347,7 +2347,7 @@ const myPads = () => pads().filter(g => PADS.has(padKey(g)));
 const padName = g => (g.id || 'Gamepad').replace(/\s*\((STANDARD GAMEPAD|Vendor|[^)]*Vendor)[^)]*\)/gi, '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Gamepad';
 // --- Lenkrad (ESP32-C3 per Web Bluetooth, Protokoll siehe README „Lenkrad-Protokoll“) ---
 const WH_UUID = n => `4f52000${n}-1e1d-4c3a-9d6b-4c656e6b7261`;
-const WHEEL = { SVC: WH_UUID(1), IN: WH_UUID(2), INFO: WH_UUID(3), CMD: WH_UUID(4), FFB: WH_UUID(5), LOCK: 90, DEAD: 1.5, HOLD: 300, STALE: 1500, KICK: 1000, list: new Map() };
+const WHEEL = { SVC: WH_UUID(1), IN: WH_UUID(2), INFO: WH_UUID(3), CMD: WH_UUID(4), FFB: WH_UUID(5), LOCK: 90, DEAD: 1.5, HOLD: 300, STALE: 1500, KICK: 600, list: new Map() };
 // Wächter: Das Lenkrad sendet ständig (mind. alle 50 ms). Schweigt es KICK ms, obwohl verbunden, ist die Funkverbindung tot –
 // Windows merkt das erst nach ~10 s (Aufzeichnung vom 01.01.2027). Dann selbst trennen und neu verbinden.
 setInterval(() => {
@@ -2358,7 +2358,7 @@ setInterval(() => {
     try { w.dev.gatt.disconnect(); } catch (e) {}
     wheelRetry(w, 0);
   }
-}, 250);
+}, 100);
 function toast(t) {
   const d = document.createElement('div'); d.textContent = t;
   d.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9999;background:#222;color:#fff;border:2px solid #ffd23f;border-radius:10px;padding:8px 14px;font:600 14px system-ui,sans-serif;max-width:86vw;text-align:center';

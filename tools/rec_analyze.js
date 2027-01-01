@@ -47,6 +47,13 @@ for (const [nr, a] of byWheel) {
       (tk > 35 ? ' – langsamer Bluetooth-Takt: Eingabe kommt ruckelig und bis zu ' + tk.toFixed(0) + ' ms verspätet an' : ''));
   }
   if (big.length) say(`  Pausen > 150 ms: ${big.length}` + big.slice(0, 15).map(([t, g]) => `\n    bei ${s(t)}: ${g.toFixed(0)} ms`).join('') + (big.length > 15 ? '\n    …' : ''));
+  // Gas unmittelbar vor langen Pausen (Befund 01.01.2027: Aussetzer kurz nach ruckartigem Durchziehen des Abzugs auf 255)
+  for (const [t, g] of big.filter(b => b[1] > 1000)) {
+    const pre = a.filter(r => r[wT] <= t && r[wT] > t - 300); let hi = -1; pre.forEach((r, i) => { if (r[wGas] === 255 && i && pre[i - 1][wGas] < 255) hi = i; });
+    const k = hi > 0 ? pre.filter(r => r[wT] >= pre[hi][wT] - 30)[0] : null;
+    say(`    Gas vor der Pause bei ${s(t)}: ` + pre.slice(-6).map(r => r[wGas]).join(' → ') +
+      (hi >= 0 ? ` · 255 erreicht ${(t - pre[hi][wT]).toFixed(0)} ms vorher${k ? ', in 30 ms von ' + k[wGas] + ' aus' : ''}` : ' · kein Vollgas'));
+  }
   // Force Feedback unmittelbar vor langen Pausen (Verdacht: Motorstrom bringt das Lenkrad zum Absturz)
   const X = rows('x');
   if (X.length) for (const [t, g] of big.filter(b => b[1] > 1000)) {
