@@ -670,6 +670,7 @@ Der ESP rechnet daraus das Motormoment (Anteile von −1…1, Summe begrenzt): `
   - Beitreten per Code, Spieler erscheint in der Lobby, Rennstart erreicht das Handy, Gas und Lenken per Touch steuern das Auto auf dem Host.
   - Zustandsbilder im Abstand von 16,7 ms; die Handy-Position weicht nur wenige Pixel (≈ 35 ms Puffer) vom Host ab.
   - Kicken, Umbenennen, Beitritt während des Rennens („pending“ beim Host, Zuschauen am Handy, danach in der Liste), Verbindungsabbruch mit automatischem Wiederverbinden (Auto bleibt), Neuladen des Hosts (Handy kommt von selbst zurück), Ergebnisbild am Handy.
+  - Version 7.11.1: Startaufstellung sauber hinter der Ziellinie (Wunsch des Nutzers). `gridSlot(t, start, k, m)` rechnet entlang der Strecke: Vorderkante von Kästchen k = halbe Schachbrettbreite + 0,2 WL + (k−1)·0,8 WL, Automitte 0,55 WL dahinter, Seiten abwechselnd. Die Kästchen (1,1 WL lang) und die Autos nutzen dieselbe Rechnung, so steht jedes Auto ganz in seinem Kästchen. Geprüft per Bildschirmfoto; Regressionstests und Bot-Test bestehen.
   - Version 7.11: Gamepad im PlayStation-Profil mit Vibration, Höchsttempo nach Geradenanteil. Getestet:
     - Gamepad: R2 halb gedrückt → Gas 0,5; ✕/○ zählen Schießen/Ablegen; Vibration 34 Aufrufe in 1,5 s, schwach bis 0,68 (Rasen), stark 1,0 (Stoß).
     - `vmaxF`: Oval 1,12, gemischte Strecke 1,06, schwere Strecke 1,04.

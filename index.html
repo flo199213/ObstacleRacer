@@ -1951,12 +1951,27 @@ function drawRoad(R, N, D) {
   ctx.strokeStyle = '#ffd23f'; ctx.lineWidth = lw * 1.1; ctx.setLineDash([D.m * 0.028, D.m * 0.024]);
   linePath(pts, closed); ctx.stroke(); ctx.setLineDash([]);
 }
+// Startplatz k (1, 2, …): Vorderkante des Kästchens und Mitte des Autos, beide hinter der Ziellinie (Schachbrett) gemessen entlang der Strecke.
+// Gemeinsam für das Zeichnen der Kästchen und die Aufstellung der Autos, damit jedes Auto ganz in seinem Kästchen steht.
+function gridSlot(t, s, k, m) {
+  const pts = t.pts, n = pts.length, hw0 = t.hw0 || Math.max(...t.hw), carL = hw0 * 0.95;
+  const h = t.hw[s], rows = Math.max(4, Math.round(h * 2 / (m * 0.018))), q = h * 2 / rows;   // halbe Breite des Schachbretts
+  const front = q + carL * 0.2 + (k - 1) * carL * 0.8, mid = front + carL * 0.55;          // versetzt: gleiche Seite alle 1,6 Wagenlängen
+  let d = 0, i = s, iF = -1;
+  for (let j = 0; j < n; j++) {
+    const a = t.closed === false && i - 1 < 0 ? -1 : mod(i - 1, n); if (a < 0) return null;
+    d += V.len(V.sub(pts[i], pts[a])); i = a;
+    if (iF < 0 && d >= front) iF = i;
+    if (d >= mid) return { iF, iC: i, back: mod(s - i, n), side: k % 2 ? 1 : -1, carL };
+  }
+  return null;
+}
 function drawStart(R, N, s, D) {
-  const { pts, hw, closed } = R, n = pts.length, { m, lw } = D, slot = Math.max(1, Math.round(m * 0.05 / D.sp));
+  const { pts, hw, closed } = R, n = pts.length, { m, lw } = D;
   for (let k = 1; k <= 4; k++) {
-    let i = s - k * slot; if (closed) i = mod(i, n); else if (i < 0) break;
-    const p = pts[i], nn = N[i], tg = [nn[1], -nn[0]], side = k % 2 ? 1 : -1;
-    const c = [p[0] + nn[0] * side * hw[i] * 0.5, p[1] + nn[1] * side * hw[i] * 0.5], bw = hw[i] * 0.42, bl = m * 0.02;
+    const g = gridSlot(R, s, k, m); if (!g) break;
+    const i = g.iF, p = pts[i], nn = N[i], tg = [nn[1], -nn[0]], side = g.side;
+    const c = [p[0] + nn[0] * side * hw[i] * 0.5, p[1] + nn[1] * side * hw[i] * 0.5], bw = hw[i] * 0.42, bl = g.carL * 1.1;
     ctx.strokeStyle = '#fff'; ctx.lineWidth = lw; ctx.beginPath();
     ctx.moveTo(c[0] + nn[0] * bw - tg[0] * bl, c[1] + nn[1] * bw - tg[1] * bl); ctx.lineTo(c[0] + nn[0] * bw, c[1] + nn[1] * bw);
     ctx.lineTo(c[0] - nn[0] * bw, c[1] - nn[1] * bw); ctx.lineTo(c[0] - nn[0] * bw - tg[0] * bl, c[1] - nn[1] * bw - tg[1] * bl);
@@ -2247,7 +2262,7 @@ function musStep(st, t) {
 function sndUpdate(dt) {
   const RC = race; if (!RC) return;
   const evs = RC.ev; RC.ev = [];
-  haptics(dt); wheelFFB(dt); padFFB(dt);
+  wheelFFB(dt); padFFB(dt);   // haptics() nicht mehr aufrufen: zwei Vibrationsquellen haben sich gegenseitig abgebrochen
   if (!SND.ctx) return;
   const now = SND.ctx.currentTime, on = sndOn();
   if (on) for (const e of evs) { playEvent(e); SND.played = (SND.played || 0) + 1; }
@@ -2359,10 +2374,10 @@ setInterval(() => {
     wheelRetry(w, 0);
   }
 }, 100);
-function toast(t) {
+function toast(t, ms = 3200) {
   const d = document.createElement('div'); d.textContent = t;
   d.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9999;background:#222;color:#fff;border:2px solid #ffd23f;border-radius:10px;padding:8px 14px;font:600 14px system-ui,sans-serif;max-width:86vw;text-align:center';
-  document.body.append(d); setTimeout(() => d.remove(), 3200);
+  document.body.append(d); setTimeout(() => d.remove(), ms);
 }
 const wheelOk = () => !!(navigator.bluetooth && window.isSecureContext);
 const wheels = () => [...WHEEL.list.values()];
@@ -2471,6 +2486,7 @@ function padFFB(dt) {
     if (!va || typeof va.playEffect !== 'function') continue;
     c.padJ = Math.max(0, (c.padJ || 0) - dt * 6);
     if (c.ffbJT > 0 && c.ffbJid !== c.padJid) { c.padJid = c.ffbJid; c.padJ = Math.max(c.padJ, Math.min(1, Math.abs(c.ffbJ || 0) * 1.6)); }
+    if (c.hitR > 0) { c.padJ = Math.max(c.padJ, Math.min(1, c.hitR)); c.hitR = 0; }
     if (now - (c.padT || 0) < 80) continue;
     const fr = clamp(Math.hypot(c.vx, c.vy) / RC.vmax, 0, 1), grass = surfAt(c.x, c.y) === 1, slip = clamp(Math.abs(c.slipS || 0) * 3, 0, 1);
     let weak = 0, strong = c.padJ;
@@ -2484,6 +2500,17 @@ function padFFB(dt) {
     c.padT = now; c.padOn = weak >= 0.02 || strong >= 0.02;
     va.playEffect('dual-rumble', { startDelay: 0, duration: 120, weakMagnitude: clamp(weak, 0, 1), strongMagnitude: clamp(strong, 0, 1) }).catch(() => {});
   }
+}
+// Diagnose: starke Vibration 0,7 s und Meldung, was Browser/App zurückgeben
+function padVibTest(idx) {
+  const g = (navigator.getGamepads ? [...navigator.getGamepads()] : []).find(p => p && p.index === idx);
+  const va = g && g.vibrationActuator, info = { id: g && g.id, mapping: g && g.mapping, va: !!va, type: va && va.type, effects: va && va.effects, hasPlay: !!(va && va.playEffect), ua: navigator.userAgent };
+  const done = r => { info.result = r; REC.ev('padVib', info); toast('Vibration: ' + r, 6000); };
+  if (!g) return done('Controller nicht gefunden');
+  if (!va || typeof va.playEffect !== 'function') return done('dieser Browser/diese App bietet für „' + padName(g) + '“ keine Vibration an');
+  try { va.playEffect('dual-rumble', { startDelay: 0, duration: 700, weakMagnitude: 1, strongMagnitude: 1 })
+    .then(r => done(r === 'complete' ? 'gesendet – hast du es gespürt? (Antwort: complete)' : 'Antwort: ' + r), e => done('Fehler: ' + (e && (e.name + ' ' + e.message)))); }
+  catch (e) { done('Fehler: ' + (e && e.message)); }
 }
 function padFFBOff() { if (!navigator.getGamepads) return; for (const g of myPads()) { const va = g.vibrationActuator; if (va && va.reset) va.reset().catch(() => {}); } }
 function wheelFFBOff() { for (const w of wheels()) if (w.ffb && w.conn) ffbSend(w, new Uint8Array([1, 0, 0, 0, 0, 0, 0, 0, w.ffbLastJ || 0, 0])); }
@@ -2515,7 +2542,9 @@ function readCtrl(ctrl) {
   // PlayStation-Belegung (Wunsch des Nutzers): R2 = Gas, L2 = Bremse (beide stufenlos), linker Stick lenkt,
   // ✕ (Taste 0) = Schießen, ○ (Taste 1) = Ablegen. Steuerkreuz hoch/runter als Ersatz für Gas/Bremse.
   const ped = v => v < 0.04 ? 0 : v;   // kleine Totzone gegen Rauschen der Abzüge
-  return { thr: Math.max(ped(b(7)), b(12)), brk: Math.max(ped(b(6)), b(13)), steer: clamp(st, -1, 1),
+  // L2 fein dosierbar (v7.11.2, „Bremse zu stark“): Verlauf ^1,7 und höchstens 65 % Bremskraft → halb gedrückt ≈ 20 %, voll ≈ Stopp aus Höchsttempo in 0,5 s
+  const brkPad = v => 0.65 * Math.pow(ped(v), 1.7);
+  return { thr: Math.max(ped(b(7)), b(12)), brk: Math.max(brkPad(b(6)), b(13) * 0.65), steer: clamp(st, -1, 1),
     fire: b(0) > 0.5 ? 1 : 0, drop: b(1) > 0.5 ? 1 : 0, analog };
 }
 function ctrlIcon(ctrl) {
@@ -2654,7 +2683,7 @@ function openLobby() {
       for (const w of wheels()) devRow(`🛞 ${w.nr}: ${w.name} – ${w.conn ? 'verbunden' : 'getrennt, verbinde neu …' + (w.tries > 3 ? ' (Lenkrad an?)' : '')}`,
         [...(w.conn ? [['Mitte setzen', () => { wheelCmd(w, 1); toast('Lenkrad ' + w.nr + ': Mitte gespeichert'); }]] : []),
           ['Trennen', () => { wheelRemove(w); unassign('wh:' + w.id); save(); render(); }]]);
-      for (const g of myPads()) devRow(`🎮 ${g.index + 1}: ${padName(g)}`, [['Trennen', () => { PADS.delete(padKey(g)); padsSave(); REC.ev('padRemoved', g.index); unassign('gp' + g.index); save(); render(); }]]);
+      for (const g of myPads()) devRow(`🎮 ${g.index + 1}: ${padName(g)}`, [['Vibration testen', () => padVibTest(g.index)], ['Trennen', () => { PADS.delete(padKey(g)); padsSave(); REC.ev('padRemoved', g.index); unassign('gp' + g.index); save(); render(); }]]);
       for (const k of PADS) if (!pads().some(g => padKey(g) === k)) devRow(`🎮 ${k.split('|')[1].slice(0, 40)} – nicht da (einschalten, Taste drücken)`, [['Vergessen', () => { PADS.delete(k); padsSave(); render(); }]]);
       if (NET.code) { const nh = document.createElement('div'); nh.className = 'hint nethint'; nh.innerHTML = '📱 Mit dem Handy mitfahren: diese Seite öffnen → „Spiel beitreten“ → Code <b></b>'; nh.querySelector('b').textContent = NET.code; body.append(nh); }
       // Optionen
@@ -2873,10 +2902,10 @@ function buildRace(t, ents, R) {
   const RC = { t, n, hw0, m, N, tan, rad, lapLen, under, pits: pitsL, vmax, vmaxF, straight, carL, carW, lw: Math.max(1.5, m / 320), limP, limN,
     dmgOn: R.damage && pitsL.length > 0, tireOn: R.tires && pitsL.length > 0,   // ohne Boxengasse keine Reparatur möglich → aus
     clock: 0, phase: 'count', cars: [], parts: [], conf: [], last: null, finishOrder: [], endT: 0, ev: [], fx: [], prevRank: null };
-  // Startaufstellung hinter der Ziellinie, abwechselnd links/rechts
-  const slot = Math.max(1, Math.round(Math.max(m * 0.05, carL * 0.75) / t.sp));
+  // Startaufstellung hinter der Ziellinie, abwechselnd links/rechts, jedes Auto ganz in seinem Kästchen (gridSlot)
   ents.forEach((e, k) => {
-    const back = (k + 1) * slot, i = mod(t.start - back, n), side = k % 2 ? -1 : 1, p = t.pts[i], nn = N[i], h = t.hw[i] * 0.5;
+    const g = gridSlot(t, t.start, k + 1, m) || { back: (k + 1) * 4, side: k % 2 ? -1 : 1 };
+    const back = g.back, i = mod(t.start - back, n), side = g.side, p = t.pts[i], nn = N[i], h = t.hw[i] * 0.5;
     RC.cars.push({ ...e, x: p[0] + nn[0] * side * h, y: p[1] + nn[1] * side * h, a: ang(tan[i]), vx: 0, vy: 0, idx: i, prog: -back,
       dmg: 0, tire: 1, broken: 0, pit: 0, still: 0, pitDone: false, done: false, finishT: 0, skill: e.bot ? rnd(...botLvl().sk) : 1, seed: Math.random() * 10,
       lane: null, li: 0, stuck: 0, rev: 0, puff: 0, lapN: Math.floor(-back / n), drift: 0, boost: 0, ovT: 0 });
