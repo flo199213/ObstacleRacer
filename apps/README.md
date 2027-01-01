@@ -2,12 +2,15 @@
 
 Jede App ist eine leere Hülle, die ObstacleRacer im Vollbild ausführt. Sie wird **einmal** installiert; Änderungen an der Web-App kommen beim Start automatisch (nur die geänderten Dateien, von GitHub Pages). Ohne Netz startet sie mit dem zuletzt geladenen Stand.
 
+Auch die Bedienung (Fernbedienungs-Zeiger, Scrollen, Greifen, Zurück, Beenden) steckt in der Web-App und kommt deshalb mit jedem Update. Die Hüllen laden nur, aktualisieren und reichen Tasten bzw. Befehle durch.
+
 | Gerät | Datei | Bauen |
 |---|---|---|
 | Android TV (z. B. XGIMI Halo) | `android-tv/dist/ObstacleRacer-AndroidTV.apk` | `android-tv/build.sh` oder Android Studio |
 | Android-Handy/-Tablet | `android-phone/dist/ObstacleRacer-Android.apk` | `android-phone/build.sh` oder Android Studio |
 | Windows 10/11 | `windows/dist/ObstacleRacer-Windows.zip` | `windows/build.sh` (.NET-SDK 8) |
 | iPhone/iPad | – (muss auf einem Mac gebaut werden) | `ios/`: `brew install xcodegen && xcodegen`, dann in Xcode |
+| Samsung Smart TV (Tizen, ab Modelljahr 2022) | `samsung-tv/dist/ObstacleRacer-SamsungTV-unsigniert.wgt` (muss mit deinem Samsung-Zertifikat signiert werden) | `samsung-tv/build.sh` |
 
 ## Android TV (XGIMI Halo)
 1. Am Beamer: *Einstellungen → Gerätepräferenzen → Sicherheit & Einschränkungen → Unbekannte Quellen* für die App erlauben, mit der du installierst (z. B. „Downloader“ oder einen Dateimanager).
@@ -18,7 +21,9 @@ Jede App ist eine leere Hülle, die ObstacleRacer im Vollbild ausführt. Sie wir
    - Vom PC mit `adb install ObstacleRacer-AndroidTV.apk` (Netzwerk-Debugging in den Entwickleroptionen einschalten).
 3. ObstacleRacer erscheint in der App-Leiste (mit Banner).
 
-**Bedienung mit der Fernbedienung**
+Ab Version 2.0 der TV-App muss sie nie wieder neu installiert werden. Ältere Versionen (1.x) funktionieren weiter, bekommen aber keine Verbesserungen an der Fernbedienung mehr.
+
+**Bedienung mit der Fernbedienung** (Android TV und Samsung gleich)
 - **Steuerkreuz:** Zeiger bewegen (gedrückt halten = schneller)
 - **Scrollen:** Zeiger an den oberen oder unteren Rand einer Liste (z. B. das Rennen-Menü) schieben und weiterdrücken. Die Liste läuft dann, der Zeiger bleibt stehen, bis das Ende erreicht ist; gelbe Winkel zeigen die Richtung.
 - **Kanal +/− bzw. Seite auf/ab** (falls die Fernbedienung sie hat): Liste unter dem Zeiger seitenweise blättern
@@ -26,7 +31,7 @@ Jede App ist eine leere Hülle, die ObstacleRacer im Vollbild ausführt. Sie wir
 - **OK gedrückt halten:** langes Drücken (Menü öffnen)
 - **OK zweimal schnell:** Greifen. Der Zeiger bekommt einen roten Punkt, das Steuerkreuz zieht (Hindernisse und Streckenteile verschieben). Das nächste OK lässt los. Beim Greifen öffnet sich kein Menü.
 - **Zurück:** Menü schließen, zweimal schnell = App beenden
-- **Menü-Taste:** Zeiger aus. Dann ist das Steuerkreuz wie die Pfeiltasten (damit lässt sich fahren)
+- **Menü-Taste** (Samsung: rote Taste oder Play/Pause): Zeiger aus. Dann ist das Steuerkreuz wie die Pfeiltasten (damit lässt sich fahren)
 
 Am besten spielt man mit Handys als Controller (QR-Code scannen) oder mit einem Gamepad bzw. einer Tastatur am Beamer.
 
@@ -48,9 +53,29 @@ Nur mit einem Mac und Xcode:
 
 Mit einer kostenlosen Apple-ID läuft die App 7 Tage, danach muss man sie erneut aufspielen. Dauerhaft geht es mit einem Apple-Developer-Konto (99 €/Jahr) oder über TestFlight.
 
+## Samsung Smart TV (Tizen)
+Samsung erlaubt eigene Apps nur im Entwicklermodus und nur mit einem Samsung-Zertifikat, das an deinen Fernseher gebunden ist. Das Signieren muss deshalb bei dir passieren; einmal eingerichtet, ist es schnell erledigt.
+
+**Voraussetzung:** Fernseher ab Modelljahr 2022 (Tizen 6.5 oder neuer). Ältere Modelle haben einen zu alten Browser-Kern für die Web-App.
+
+1. **Entwicklermodus am Fernseher:** *Apps* öffnen, auf der Fernbedienung nacheinander **1 2 3 4 5** drücken, *Developer mode* auf **On** stellen, die IP-Adresse deines PCs eintragen, Fernseher aus- und wieder einschalten.
+2. **Tizen Studio am PC** installieren (kostenlos, developer.samsung.com → Tizen Studio). Im *Package Manager* unter *Extension SDK* die **Samsung TV Extensions** installieren.
+3. **Fernseher verbinden:** *Device Manager* → *Remote Device Manager* → Fernseher per IP hinzufügen und verbinden (oder in der Konsole `sdb connect <IP-des-Fernsehers>`).
+4. **Zertifikat:** *Tools → Certificate Manager* → neues Profil → **Samsung** → *TV* → mit Samsung-Konto anmelden. Der verbundene Fernseher (seine DUID) wird dabei automatisch eingetragen. Den Profilnamen merken.
+5. **Signieren und installieren** (Tizen-Studio-Konsole, im Ordner `apps/samsung-tv/dist`):
+   ```
+   tizen package -t wgt -s <Profilname> -- ObstacleRacer-SamsungTV-unsigniert.wgt
+   tizen install -n ObstacleRacer-SamsungTV-unsigniert.wgt -t <Gerätename aus "sdb devices">
+   ```
+   Alternativ mit Bash: `TIZEN_PROFILE=<Profilname> ./build.sh`, dann `tizen install -n dist/ObstacleRacer.wgt -t <Gerät>`.
+6. ObstacleRacer erscheint unter *Apps*.
+
+Die Hülle lädt bei Netz immer die neueste Version von GitHub Pages und merkt sie sich für offline. Ohne Netz startet sie mit dem gemerkten oder mitgelieferten Stand. Strecke und Einstellungen bleiben dabei immer erhalten. Neu signieren und installieren musst du nur, wenn sich die Hülle selbst ändert; Samsung-Zertifikate laufen allerdings nach einiger Zeit ab, dann muss man einmal neu signieren.
+
 ## Was die Apps nicht können
 - **Bluetooth-Lenkrad:** Web Bluetooth gibt es in App-WebViews nicht. Das Lenkrad geht weiter in Chrome/Edge am PC.
 - **Mehrspieler ohne Internet:** Die Verbindungsvermittlung läuft über den öffentlichen PeerJS-Server.
+- **Samsung:** Ob Mehrspieler (WebRTC) und Sound auf dem Fernseher laufen, ist ungetestet; Tizen unterstützt WebRTC nicht auf allen Modellen. Am sichersten ist der Samsung-TV als Anzeige mit Gamepad oder Tastatur.
 
 ## Für Entwickler
 Wie Updates funktionieren, was nach Web-Änderungen zu tun ist (`python3 tools/make_manifest.py`) und wie gebaut wird, steht in der Haupt-README im Abschnitt „App-Hüllen“. Tests:

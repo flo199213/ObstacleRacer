@@ -155,7 +155,7 @@ von oben im Comic-Stil** generiert.
     - Ausgelöst wird beim Drücken (Flanke) über `carActions()` → `carAction(c, 'fire' | 'drop')`; dort kommt später die Wirkung hin (bisher nur Zähler `c.acts`).
     - Damit Strg+W den Tab nicht schließt: im Vollbild Keyboard-Lock (Chromium), sonst fragt der Browser während eines Rennens vor dem Verlassen nach (`beforeunload`). Strg+S/D usw. werden im Rennen abgefangen.
 
-29. **Native App-Hüllen** (Ordner `apps/`): Android TV (XGIMI Halo), Android-Smartphone, iPhone, Windows.
+29. **Native App-Hüllen** (Ordner `apps/`): Android TV (XGIMI Halo), Android-Smartphone, iPhone, Windows, Samsung Smart TV (Tizen).
     - Nur eine leere Hülle, die die Web-App im Vollbild ausführt. Die App wird **einmal** gebaut; Web-Änderungen kommen als Update ohne Neubau.
     - Beim Start kurze Online-Prüfung (höchstens 4 s, der Bildschirm bleibt schwarz). Geladen werden nur geänderte Dateien. Ohne Netz startet sie sofort mit dem lokalen Stand.
     - Offline voll spielbar: Die Web-App liegt in jeder App als mitgelieferte Kopie bei. Für Mehrspieler braucht es weiterhin Internet (PeerJS-Vermittlung).
@@ -178,6 +178,8 @@ von oben im Comic-Stil** generiert.
     - **Greifen am TV ohne Menüs:** Beim Greifen (Doppel-OK) darf die Seite kein langes Drücken erkennen. Die Hülle setzt dafür `window.__tvGrab`, `startLP()` löst dann nicht aus.
     - **Lenkung wie ein Auto:** Die Lenkeingabe ist ein Lenkwinkel. Im Stand dreht sich das Auto nicht; erst wenn es rollt, fährt es einen Bogen (kleinster Wendekreis ≈ 1,2 Wagenlängen, ab etwa halbem Tempo volle Drehrate).
     - **Besserer Motorklang:** nachgebildeter Vierzylinder mit 4-Gang-Getriebe (Drehzahl steigt, beim Hochschalten Abfall mit kurzer Zugkraftpause), Klangfarbe nach Last (unter Gas kräftig und rau, ohne Gas gedämpft). Gleiche Klangerzeugung am Beamer und am Handy.
+
+33. **Hüllen ohne Logik, Samsung-TV (2027-01-01):** Keine App-Hülle darf Bedienlogik enthalten, die sich ändern könnte; sie werden einmal installiert und nie wieder. Die Fernbedienungs-Bedienung liegt deshalb komplett in der Web-App. Zusätzlich gibt es eine Hülle für Samsung Smart TV (Tizen).
 
 ## Entscheidungen
 | Datum | Entscheidung | Begründung |
@@ -209,6 +211,8 @@ von oben im Comic-Stil** generiert.
 | 2026-12-10 | Rennen: Befahrbarkeit über eine Oberflächenmaske aus einem Offscreen-Render statt über Geometrie | Bande, Rasen, Boxengasse und Mauer stimmen dadurch pixelgenau mit dem Bild überein, auch bei Brücke und Teilen |
 | 2026-12-10 | Arcade-Fahrphysik (Längs- und Quergeschwindigkeit getrennt, Haftung dämpft das Rutschen) mit festen 1/120-s-Teilschritten | Gut steuerbar mit Tastatur und Gamepad, unabhängig von der Bildrate |
 | 2026-12-10 | Rundenzählung über den Fortschritt entlang der Streckenpunkte (lokale Suche um den letzten Index) | Robust bei Abkürzungen über Rasen und an der Brücke (Kreuzung) |
+| 2027-01-01 | Fernbedienungs-Zeiger in der Web-App statt in der Android-Hülle; Hülle 2 bietet nur `keys()` und `touch()` | Vorher brauchte jede Bedienungsänderung eine neue APK. Jetzt kommt alles per Web-Update, und Samsung nutzt denselben Code |
+| 2027-01-01 | Samsung-Hülle lädt die Seite per `document.write` ins eigene Dokument statt hinzunavigieren | Sonst hätte die Online-Fassung (github.io) einen anderen localStorage als die Offline-Kopie; so bleiben Strecken und Einstellungen in jedem Fall erhalten |
 | 2027-01-01 | Motorklang rein synthetisch (Web Audio), keine Aufnahmen: PeriodicWave-Zündpuls + halbe Ordnung + im Zündtakt moduliertes Rauschen → Sättigung → Auspuff-Resonanz → Tiefpass; virtuelles 4-Gang-Getriebe (`GEARS`, `engGear`), Steuerung in `engDrive()` | Keine Dateien und Lizenzen nötig, klingt mit Drehzahl, Last und Schalten lebendig; Obergrenze über den Motor-Bus bleibt |
 | 2027-01-01 | Lenkung: Drehrate = Lenkwinkel × min(1, Tempo / (4,2 · 1,2 Wagenlängen)); keine Mindestdrehung mehr bei Gas/Bremse im Stand | Vorher drehte sich ein stehendes Auto mit Gas auf der Stelle; jetzt fährt es wie ein Auto einen Bogen |
 | 2027-01-01 | Fenster (Rennen-Menü, Einstellungen, Hinweise) suchen sich mit `placePopup()` die nächste Stelle, an der sie kein Bedienelement (`uiKeep()`: Code, QR, Rennen, Vollbild, Ton, Start, Leisten) verdecken. Passt keine volle Höhe, werden sie niedriger und scrollen. Das Kontextmenü (`soft`) darf zur Not überdecken | Einfacher und robuster als feste Ecken: funktioniert bei jeder Bildgröße und jeder Lage von QR-Code und Knopf |
@@ -437,11 +441,21 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
   - Schnittstelle zur Web-App `window.ObstacleShell` (Android per `addJavascriptInterface`, iOS/Windows per eingefügtem Skript):
     - `info()` liefert JSON `{platform, shell, web, source, pending, publicUrl, updateUrl}`.
     - Dazu `restart()`, `setOrientation('landscape'|'portrait'|'auto')`, `setUpdateUrl(url)` und `exit()`.
+    - Ab Hülle 2 (Android): `keys(true)` – Fernbedienung und Zurück gehen als `window.ObstacleKeys(name, action, repeat)` an die Seite (`name` wie `DPAD_LEFT`, `BACK`; `action` 0 = ab, 1 = auf; Lautstärke/Home bleiben beim System; nach jedem Seitenwechsel wieder aus). `touch(action, x, y)` – echter Finger-Druck in CSS-Pixeln (0 ab, 1 auf, 2 bewegen, 3 abbrechen).
+    - Samsung/Tizen: zusätzlich `openPage('anleitung.html')` (Seitenwechsel über den Lader), `keys()` meldet Kanal-/Farb-/Medientasten an. Tasten kommen dort als normale `keydown`-Ereignisse (Tizen-keyCodes, Zurück = 10009).
+    - **Grundsatz: Hüllen enthalten keine Bedienlogik.** Alles Verhalten steckt in der Web-App, damit es per Update kommt. Neue Hüllen-Funktionen nur als allgemeine Bausteine (Tasten, Touch, Seite, Beenden) und abwärtskompatibel: Die Web-App prüft mit `typeof ObstacleShell.x === 'function'`.
+  - Fernbedienungs-Zeiger in der Web-App (`TVC`, `tvInit()` … `tvTouch()` in `index.html`), aktiv bei `platform` `android-tv` (mit `keys`) und `tizen`:
+    - Zeiger als DOM-Element (`#tvCur`), Bewegung per `requestAnimationFrame` (2 → 22 px je Bild), Ausblenden nach 6 s.
+    - Rand-Scrollen über `tvScrollAt()` (44-px-Randstreifen des scrollbaren Elements unter dem Zeiger, sonst die Seite), Kanal/Seite ± blättert 60 %.
+    - OK = Finger ab/auf; Doppel-OK (< 400 ms) = Greifen mit `window.__tvGrab` (dann kein langes Drücken in `startLP()`).
+    - Finger: Android über `ObstacleShell.touch` (echte Touch-Ereignisse, Texteingabe mit Tastatur), Tizen über nachgebildete Pointer-Ereignisse plus `click`.
+    - Zurück: Greifen lösen → Menü → Fenster → QR-Großansicht/Scanner → Rennen beenden (Escape) → zweimal = `exit()`. Menü-Taste schaltet den Zeiger aus; dann gehen Steuerkreuz/OK als Pfeiltasten/Enter an die Seite.
+    - `anleitung.html` hat eine kleine eigene Bedienung (Steuerkreuz scrollt, Zurück kehrt zurück).
     - In `index.html` ist `SHELL` dieses `info()` (im Browser `null`), aufgerufen wird über `shellCall(fn, …)`.
     - Mit Hülle gilt: `html.shell` ohne Vollbild-Knöpfe; `joinUrl()` nutzt `publicUrl`, damit Handys einen öffentlichen Link scannen; `netJoin` stellt quer; die Versionszeile steht in `#hShell`.
   - Android (`apps/android-common` + `apps/android-tv` / `apps/android-phone`, je `app.properties` für Paketname/Versionen):
     - `ShellActivity` ist die Vollbild-WebView: `textZoom` 100, Autoplay, Kamera über `onPermissionRequest` plus Laufzeitrecht. Fremde Links öffnen im System-Browser. Debugging über `chrome://inspect`.
-    - `TvActivity` ergänzt den Zeiger (`Cursor`-View, synthetische Touch-Ereignisse).
+    - `TvActivity` legt nur Plattform und Querformat fest (seit Hülle 2.0 kein eigener Zeiger mehr). `ShellActivity` reicht Tasten weiter (`keys`) und speist Touch ein (`touch`); ohne `keys(true)` gilt das alte Verhalten (Zurück = Escape, zweimal = Beenden).
     - minSdk 24, targetSdk 34.
     - Bauen ohne Android Studio: `apps/android-tv/build.sh` bzw. `apps/android-phone/build.sh`. Das Skript `android-common/build-apk.sh` lädt build-tools 36 und Plattform 34 einmalig von dl.google.com, baut mit aapt2, javac (`--release 11`), d8 und zipalign, signiert mit apksigner (v2+v3) und schreibt nach `dist/*.apk`.
     - Signaturschlüssel: `~/.obstacleracer/release.jks` (Passwort `obstacleracer`, Alias `obstacleracer`), nicht im Repo. Ein Neubau mit anderem Schlüssel installiert nicht über die alte App (erst deinstallieren; das löscht die gespeicherten Strecken).
@@ -455,6 +469,12 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
   - iOS (`apps/ios`):
     - `ShellViewController`: WKWebView, `LocalServer` (Network.framework, nur Loopback, Port 38217 ff.; startet nach dem Hintergrund neu), Kamera über `requestMediaCapturePermissionFor`.
     - Projekt mit XcodeGen (`project.yml`); die Web-Kopie packt `copy_web.py` als Build-Schritt ein.
+  - Samsung Smart TV (`apps/samsung-tv`, Tizen-Web-App):
+    - `config.xml` (Paket `ObstRacer0`, Rechte internet + tv.inputdevice, `access origin="*"`), `index.html` + `loader.js` (ES5).
+    - Lader: `manifest.json` von der Update-Adresse (4 s), dann die Seite; per `document.write` mit `<base href>` auf die Quelle und eingefügter `window.ObstacleShell` ins eigene Dokument. So bleibt localStorage gleich (online, gemerkt, mitgeliefert). Online geladene Seiten merkt er in localStorage (`orShell.pages`, `orShell.man`); offline nutzt er sie, wenn alle anderen Dateien denselben sha256 haben wie die mitgelieferte Kopie `web/`, sonst die Kopie.
+    - `minShell` im Manifest gilt auch hier (Lader-Version 1).
+    - Bauen: `apps/samsung-tv/build.sh` → `build/` und `dist/ObstacleRacer-SamsungTV-unsigniert.wgt`; signieren muss der Nutzer mit seinem Samsung-Zertifikat (Tizen Studio, siehe `apps/README.md`).
+    - Braucht Tizen 6.5+ (Modelljahr 2022+), weil `index.html` moderne Syntax (`??`, `?.`) nutzt.
   - Symbole/Banner: `python3 tools/make_icons.py` (Pillow, Bangers-Schrift).
 
 ## Lenkrad-Protokoll (Bluetooth LE)
@@ -563,6 +583,12 @@ Der ESP rechnet daraus das Motormoment (Anteile von −1…1, Summe begrenzt): `
   - Beitreten per Code, Spieler erscheint in der Lobby, Rennstart erreicht das Handy, Gas und Lenken per Touch steuern das Auto auf dem Host.
   - Zustandsbilder im Abstand von 16,7 ms; die Handy-Position weicht nur wenige Pixel (≈ 35 ms Puffer) vom Host ab.
   - Kicken, Umbenennen, Beitritt während des Rennens („pending“ beim Host, Zuschauen am Handy, danach in der Liste), Verbindungsabbruch mit automatischem Wiederverbinden (Auto bleibt), Neuladen des Hosts (Handy kommt von selbst zurück), Ergebnisbild am Handy.
+  - Version 7.4: Hüllen ohne Logik, Samsung-TV (Anforderung 33). Getestet in Chromium:
+    - Android TV mit nachgebildeter Hülle 2, Finger-Drücke als echte Touch-Ereignisse (CDP): Zeiger bewegt sich (0,6 s → 227 px), OK tippt „Neues Spiel“, OK halten öffnet das Menü, Zurück schließt es, Doppel-OK greift ein Hindernis und zieht es 532 px ohne Menü, Rand-Scrollen im Rennen-Menü bis genau zum Ende, Zurück zweimal → `exit()`, Menü-Taste schaltet den Zeiger aus.
+    - Samsung mit dem echten Lader aus `apps/samsung-tv/build` und echten Tastenereignissen (Tizen-keyCodes): ohne Netz mitgelieferte Kopie, mit Netz (CORS-Server als Update-Adresse) Online-Fassung mit demselben Spielstand, danach offline die gemerkte Fassung. Tippen, Halten → Menü, Zurück, Greifen + Ziehen (575 px), Anleitung per `openPage` mit Pfeil-Scrollen und Zurück zum Spiel (Hindernis noch da).
+    - Dabei gefunden und behoben: Ein OK in den ersten 0,4 s nach dem Laden galt als Doppeldruck.
+    - APKs: TV versionCode 4 (2.0), Handy versionCode 2 (2.0), gleiches Zertifikat; dex enthält `keys`/`touch`. Updater-Tests 27/27, Regressionstests bestehen.
+    - Nicht getestet: echter Samsung-Fernseher (kein Tizen-Emulator hier), Signieren (braucht das Samsung-Zertifikat des Nutzers).
   - Version 7.3: Symbol „App beenden“, Greifen ohne Menüs, Lenkung, Motorklang (Anforderung 32). Getestet:
     - Lenkung (`snd/s1.js`, 1 s Eingabe): Lenken im Stand 0° Drehung, 0 Weg. Gas + Lenken: nach 0,25 s 9° auf 18 Einheiten, nach 1 s 86° auf 89 Einheiten (Bogen ≈ 1,2 Wagenlängen). Bremse + Lenken: rollt rückwärts im Bogen. Bot-Rennen werden fertig, etwa 5 % langsamer als vorher.
     - Motor: Hörprobe offline gerendert (Anfahren, Hochschalten, Bremsen, Gas weg, wieder Gas), keine Fehler. Drehzahl laut Gangberechnung 2000 U/min im Stand bis 6000 bei Höchsttempo, 7000 mit Boost; Schalten bei 30/56/82 % Tempo.
@@ -598,6 +624,7 @@ Der ESP rechnet daraus das Motormoment (Anteile von −1…1, Summe begrenzt): `
 - Am Handy aufrufbar unter https://claude.ai/artifact/9EKjEW1z5QpnULU2NFeeoe. Nach Änderungen muss das Artifact neu veröffentlicht werden (Slug `42a551e6-7b12-4ec1-9488-0230a6b8444d`, Dateien `index.html`, `anleitung.html`, `peerjs.min.js`, `qrcode.min.js`, `jsQR.min.js`, `manifest.json`, `fonts/bangers.css`, `fonts/bangers-latin.woff2`, `fonts/bangers-latin-ext.woff2`).
 
 ## Offene Punkte / Nächste Schritte
+- [ ] Samsung-TV: auf dem echten Fernseher testen (Laden online/offline, Fernbedienung, Sound, Mehrspieler/WebRTC, Leistung)
 - [ ] **Kreativere Strecken bei „Schwer“** (Wunsch vom 2027-01-01): Der Generator soll von sich aus Streckenteile einbauen, etwa die Brücke (Achterschleife) oder Haarnadelkurven. Die Boxengasse nur, wenn man sie selbst eingefügt hat
 - [ ] Lenkrad mit echter Hardware testen (ESP32-C3 Super Mini): Verbindung in Chrome/Edge, Lenkgefühl, ggf. `WHEEL.LOCK` und Totzone anpassen. Getestet ist bisher nur mit einem nachgebildeten Web-Bluetooth-Gerät in Playwright
 - [ ] Force Feedback am echten Lenkrad abstimmen (Stärken in `wheelFFB`, Richtung der Stöße und des Gegenlenkens)

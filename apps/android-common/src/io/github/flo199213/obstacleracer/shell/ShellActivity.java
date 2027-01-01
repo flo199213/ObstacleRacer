@@ -12,7 +12,9 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
+import android.view.InputDevice;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -49,7 +51,7 @@ import java.util.concurrent.TimeUnit;
  */
 public abstract class ShellActivity extends Activity {
     /** Version dieser Hülle. Nur erhöhen, wenn sich die Schnittstelle zur Web-App ändert (→ minShell im Manifest). */
-    public static final int SHELL_VERSION = 1;
+    public static final int SHELL_VERSION = 2;   // 2: keys() und touch() – Bedienlogik liegt ganz in der Web-App
     public static final String ORIGIN = "https://appassets.androidplatform.net/";
     public static final String PUBLIC_URL = "https://flo199213.github.io/ObstacleRacer/";
     static final String TAG = "ObstacleShell";
@@ -64,6 +66,8 @@ public abstract class ShellActivity extends Activity {
     private volatile String pending;   // installierte, aber noch nicht geladene Version
     private PermissionRequest camRequest;
     private long lastBack;
+    private volatile boolean keysClaimed;   // Seite hat mit keys(true) die Fernbedienungs-Tasten übernommen
+    private long touchDown;
 
     /** "android-tv" oder "android" */
     protected abstract String platform();
@@ -175,9 +179,39 @@ public abstract class ShellActivity extends Activity {
         web.evaluateJavascript(js, null);
     }
 
+    /** Fernbedienung (kein Gamepad, keine vollwertige Tastatur)? */
+    protected static boolean isRemote(KeyEvent e) {
+        int src = e.getSource();
+        if ((src & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD || (src & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK) return false;
+        InputDevice d = e.getDevice();
+        return d == null || d.getKeyboardType() != InputDevice.KEYBOARD_TYPE_ALPHABETIC;
+    }
+
+    /** Tasten, die immer beim System bleiben (Lautstärke, Home, Ein/Aus …). */
+    private static boolean systemKey(int k) {
+        switch (k) {
+            case KeyEvent.KEYCODE_VOLUME_UP: case KeyEvent.KEYCODE_VOLUME_DOWN: case KeyEvent.KEYCODE_VOLUME_MUTE: case KeyEvent.KEYCODE_MUTE:
+            case KeyEvent.KEYCODE_HOME: case KeyEvent.KEYCODE_POWER: case KeyEvent.KEYCODE_SLEEP: case KeyEvent.KEYCODE_WAKEUP:
+            case KeyEvent.KEYCODE_APP_SWITCH: case KeyEvent.KEYCODE_TV_POWER: case KeyEvent.KEYCODE_TV_INPUT: case KeyEvent.KEYCODE_ASSIST:
+            case KeyEvent.KEYCODE_VOICE_ASSIST: case KeyEvent.KEYCODE_SEARCH: case KeyEvent.KEYCODE_ALL_APPS:
+                return true;
+            default: return false;
+        }
+    }
+
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
-        if (e.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+        int k = e.getKeyCode();
+        // Hat die Seite die Tasten übernommen, gehen Fernbedienung und Zurück unverändert an sie (window.ObstacleKeys);
+        // was sie damit macht (Zeiger, Scrollen, Beenden …), entscheidet allein die Web-App.
+        if (keysClaimed && !systemKey(k) && (isRemote(e) || k == KeyEvent.KEYCODE_BACK)
+                && (e.getAction() == KeyEvent.ACTION_DOWN || e.getAction() == KeyEvent.ACTION_UP)) {
+            String name = KeyEvent.keyCodeToString(k);
+            if (name.startsWith("KEYCODE_")) name = name.substring(8);
+            web.evaluateJavascript("window.ObstacleKeys&&window.ObstacleKeys(" + Json.quote(name) + "," + e.getAction() + "," + e.getRepeatCount() + ")", null);
+            return true;
+        }
+        if (k == KeyEvent.KEYCODE_BACK) {
             if (e.getAction() == KeyEvent.ACTION_UP) handleBack();
             return true;
         }
@@ -232,6 +266,7 @@ public abstract class ShellActivity extends Activity {
             return true;   // fremde Links im System-Browser öffnen
         }
         @Override public void onPageStarted(WebView v, String url, android.graphics.Bitmap icon) {
+            keysClaimed = false;   // jede geladene Seite muss die Tasten selbst übernehmen
             setRequestedOrientation(defaultOrientation());
         }
     }
@@ -278,5 +313,23 @@ public abstract class ShellActivity extends Activity {
             try { updater.setBaseUrl(url); return ""; } catch (IOException e) { return e.getMessage(); }
         }
         @JavascriptInterface public void exit() { ui.post(() -> finish()); }
+        /** true: Fernbedienungs-Tasten und Zurück gehen an window.ObstacleKeys(name, action 0=ab/1=auf, repeat). */
+        @JavascriptInterface public void keys(boolean claim) { keysClaimed = claim; }
+        /** Echten Finger-Druck auslösen: action 0=ab, 1=auf, 2=bewegen, 3=abbrechen; x/y in CSS-Pixeln. */
+        @JavascriptInterface public void touch(int action, float x, float y) { ui.post(() -> injectTouch(action, x, y)); }
+    }
+
+    private void injectTouch(int action, float x, float y) {
+        float d = web.getScale() > 0 ? web.getScale() : getResources().getDisplayMetrics().density;
+        long now = android.os.SystemClock.uptimeMillis();
+        int a = action == 0 ? MotionEvent.ACTION_DOWN : action == 1 ? MotionEvent.ACTION_UP : action == 2 ? MotionEvent.ACTION_MOVE : MotionEvent.ACTION_CANCEL;
+        if (a == MotionEvent.ACTION_DOWN) touchDown = now;
+        MotionEvent.PointerProperties[] pp = { new MotionEvent.PointerProperties() };
+        pp[0].id = 0; pp[0].toolType = MotionEvent.TOOL_TYPE_FINGER;
+        MotionEvent.PointerCoords[] pc = { new MotionEvent.PointerCoords() };
+        pc[0].x = x * d; pc[0].y = y * d; pc[0].pressure = 1f; pc[0].size = 1f;
+        MotionEvent ev = MotionEvent.obtain(touchDown, now, a, 1, pp, pc, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0);
+        web.dispatchTouchEvent(ev);
+        ev.recycle();
     }
 }

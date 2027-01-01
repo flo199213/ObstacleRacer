@@ -88,6 +88,7 @@ def main():
     ico.save(p, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
     print('  ', os.path.relpath(p, ROOT))
     save(icon(512), 'apps', 'icon-preview.png')
+    save(icon(512), 'apps', 'samsung-tv', 'icon.png')   # Samsung/Tizen: quadratisch 512 px
 
 
 if __name__ == '__main__':

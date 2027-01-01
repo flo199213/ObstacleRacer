@@ -837,5 +837,23 @@ requestAnimationFrame(loop);
 document.getElementById('joinLink').href = 'index.html?join=';
 })();
 </script>
+<script>
+/* TV-Hüllen: Steuerkreuz scrollt, Zurück (und „Zurück zum Spiel“) kehrt zum Spiel zurück */
+(function () {
+  var sh = window.ObstacleShell, info = null; try { info = sh ? JSON.parse(sh.info()) : null; } catch (e) {}
+  var back = function () { if (info && info.platform === 'tizen' && typeof sh.openPage === 'function') { sh.openPage('index.html'); return; } if (document.referrer && history.length > 1) history.back(); else location.href = 'index.html'; };
+  document.querySelectorAll('a[href="index.html"]').forEach(function (a) { a.addEventListener('click', function (e) { if (info) { e.preventDefault(); back(); } }); });
+  if (!info) return;
+  var step = function (d) { window.scrollBy({ top: d * innerHeight * 0.18, behavior: 'smooth' }); };
+  if (info.platform === 'android-tv' && typeof sh.keys === 'function') {
+    window.ObstacleKeys = function (n, a) { if (a !== 0) return;
+      if (n === 'BACK' || n === 'ESCAPE') back(); else if (n === 'DPAD_DOWN') step(1); else if (n === 'DPAD_UP') step(-1);
+      else if (n === 'CHANNEL_DOWN' || n === 'PAGE_DOWN') step(4); else if (n === 'CHANNEL_UP' || n === 'PAGE_UP') step(-4); };
+    sh.keys(true);
+  } else if (info.platform === 'tizen') {
+    addEventListener('keydown', function (e) { if (e.keyCode === 10009) { e.preventDefault(); back(); } else if (e.keyCode === 40) { e.preventDefault(); step(1); } else if (e.keyCode === 38) { e.preventDefault(); step(-1); } });
+  }
+})();
+</script>
 </body>
 </html>
