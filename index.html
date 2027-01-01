@@ -204,6 +204,9 @@ body.port .cpad .cside{padding-bottom:calc(10px + var(--sab,0px))}
 .cmsg li span{margin-left:auto;font:400 18px Bangers,Impact,sans-serif;color:#ffd23f}
 .cmsg li.me,.cpanel li.me{color:#ffd23f}
 .cmsg .wait,.cpanel .wait{color:#aaa;font-size:13px}
+.cwrong{position:fixed;z-index:7;left:var(--vx);top:0;width:var(--vw);height:var(--vh);display:flex;align-items:center;justify-content:center;pointer-events:none;background:rgba(232,49,47,.38);animation:cwrong .8s steps(1,end) infinite}
+.cwrong b{font:400 clamp(44px,14vmin,110px)/1 Bangers,Impact,sans-serif;color:#fff;-webkit-text-stroke:3px #111;text-shadow:5px 5px 0 #111;letter-spacing:1px}
+@keyframes cwrong{50%{background:rgba(232,49,47,.12);opacity:.55}}
 .cbanner{position:fixed;z-index:9;left:calc(var(--vx) + var(--vw) / 2);transform:translateX(-50%);bottom:calc(100% - var(--vh) + 10px);max-width:calc(var(--vw) - 20px);background:#ffd23f;color:#111;
   border:3px solid #111;border-radius:10px;padding:6px 12px;font-weight:700;font-size:14px;text-align:center;pointer-events:none}
 .cbtns{position:fixed;z-index:11;right:calc(62px + var(--sar,0px));top:calc(10px + var(--sat,0px));display:flex;gap:8px}
@@ -273,7 +276,7 @@ body.port .cpad .cside{padding-bottom:calc(10px + var(--sab,0px))}
 </div>
 <div id="rotate" class="rotate hidden"><div class="rphone"></div><b>Bitte das Handy quer halten</b><p>Die Steuerung ist für das Querformat gemacht.</p><button type="button" class="hb2 primary" id="rotFs">Vollbild &amp; quer</button></div>
 <div id="chud" class="chud hidden"></div>
-<div id="cmsg" class="cmsg hidden"></div>
+<div id="cmsg" class="cmsg hidden"></div><div id="cwrong" class="cwrong hidden"><b>⛔ Falsche Richtung!</b></div>
 <div id="cbanner" class="cbanner hidden"></div>
 <div id="cpanel" class="cpanel hidden"></div>
 <div id="cbtns" class="cbtns hidden"><button id="cMode" class="racebtn stop hbtn" aria-label="Steuerung umschalten"></button><button id="cSnd" class="racebtn stop hbtn"></button><button id="cLeave" class="racebtn stop hbtn" aria-label="Spiel verlassen">✕</button></div>
@@ -4161,8 +4164,10 @@ const VIB = { spin: () => [60, 40, 60, 40, 60], gift: () => [15, 30, 15], shoot:
 // Lehnt der Browser ab (Rückgabe false, z. B. ohne vorheriges Antippen), einmal Hinweis; Ergebnis geht zur Aufzeichnung an den Host.
 const shellVib = () => { const o = window.ObstacleShell; return o && typeof o.vibrate === 'function' ? v => o.vibrate(v) : null; };
 let VIB_ON = true; try { VIB_ON = localStorage.getItem('obstacleracer.vib') !== '0'; } catch (e) {}
+const VIB_GAIN = 1.4;   // v7.16: alles etwas stärker – an-Zeiten länger
 function vibrateC(pt, force) {
   if (!VIB_ON && !force) return false;
+  pt = (Array.isArray(pt) ? pt : [pt]).map((x, i) => i % 2 ? x : Math.round(x * VIB_GAIN));
   let ok = false; const sh = shellVib();
   try { if (sh) { sh(JSON.stringify(Array.isArray(pt) ? pt : [pt])); ok = true; } else if (navigator.vibrate) ok = navigator.vibrate(pt) !== false; } catch (e) {}
   if (NET.vibRep === undefined || (ok && !NET.vibRep)) { NET.vibRep = ok; try { sendCtl(NET.conn, { t: 'diag', k: 'vib', ok, api: !!navigator.vibrate, shell: !!sh, ua: navigator.userAgent }); } catch (e) {} }
@@ -4180,7 +4185,7 @@ function clientHaptics(dt) {
   if (grass) { on = 14 + 16 * fr; gap = 45; }                                  // Rasen rubbelt
   if (me.broken > 0) { on = 30; gap = 70; }
   vibrateC(Math.round(on));
-  NET.vibNext = now + on + gap;
+  NET.vibNext = now + on * VIB_GAIN + gap;
 }
 function clientEvents() {
   const RC = race, evs = RC.ev; RC.ev = [];
@@ -4188,7 +4193,7 @@ function clientEvents() {
   for (const e of evs) {
     if (e.c && e.c !== me) continue;   // nur eigene Ereignisse (und Start-Signale) am Handy
     if (sndOn()) try { playEvent(e); } catch (err) {}
-    const vb = VIB[e.type]; if (vb) { const pt = vb(e.mag); vibrateC(pt); NET.vibUntil = performance.now() + pt.reduce((a, b) => a + b, 0) + 20; }
+    const vb = VIB[e.type]; if (vb) { const pt = vb(e.mag); vibrateC(pt); NET.vibUntil = performance.now() + pt.reduce((a, b) => a + b, 0) * VIB_GAIN + 20; }
   }
 }
 function clientEngine(on) {
@@ -4204,6 +4209,21 @@ function clientEngineUpdate() {
   engDrive(v, c, clamp((c.accN || 0) * 1.6, 0, 1), g, now, dt, 0);
 }
 const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+// Falsche Richtung (v7.16): fährt das eigene Auto länger als 1,5 s mit Tempo gegen die Fahrtrichtung der Strecke,
+// blinkt am Handy ein rotes, durchsichtiges Overlay. Weg, sobald es wieder 0,4 s richtig herum fährt.
+function clientWrongWay(dt) {
+  const RC = race, me = RC && RC.me >= 0 ? RC.cars[RC.me] : null, el = document.getElementById('cwrong');
+  let show = false;
+  if (me && RC.t && RC.phase !== 'done' && RC.clock >= COUNT && !me.done && !me.broken && !me.pit) {
+    const n = RC.n, P = RC.t.pts, a = P[mod(me.idx - 3, n)], b = P[mod(me.idx + 3, n)], tx = b[0] - a[0], ty = b[1] - a[1], tl = Math.hypot(tx, ty) || 1;
+    const v = Math.hypot(me.vx, me.vy), along = (me.vx * tx + me.vy * ty) / tl;
+    const wrong = !me.spin && v > RC.vmax * 0.12 && along < -0.5 * v, right = along > 0.3 * v;
+    me.wwT = clamp((me.wwT || 0) + (wrong ? dt : right ? -dt * 4 : 0), 0, 2.5);
+    show = me.wwT > 1.5 || (me.wwOn && me.wwT > 0.9);
+  } else if (me) me.wwT = 0;
+  if (me) { if (show && !me.wwOn) vibrateC([80, 80, 80]); me.wwOn = show; }
+  el.classList.toggle('hidden', !show);
+}
 function clientHud() {
   const RC = race, R = state.race, ord = raceOrder(RC), me = RC.me >= 0 ? RC.cars[RC.me] : null;
   const rt = RC.phase === 'count' ? 0 : (RC.phase === 'done' ? RC.endT : RC.clock) - COUNT;
@@ -4293,7 +4313,7 @@ function clientLoop() {
   const now = performance.now(), dt = cLast ? Math.min(0.05, (now - cLast) / 1000) : 0; cLast = now;
   clientSendInput(false);
   const RC = race; if (!RC || !RC.client) return;
-  if (clientInterp(now)) { for (const c of RC.cars) carPuff(c, dt); fxStep(dt); clientEvents(); clientHaptics(dt); clientEngineUpdate(); clientHud(); }
+  if (clientInterp(now)) { for (const c of RC.cars) carPuff(c, dt); fxStep(dt); clientEvents(); clientHaptics(dt); clientEngineUpdate(); clientWrongWay(dt); clientHud(); }
   clientCam(dt); renderClient();
 }
 function clientBanner(t) { const b = document.getElementById('cbanner'); b.classList.toggle('hidden', !t); if (t) b.textContent = t; }
@@ -4322,7 +4342,7 @@ function netLeave() { NET.kicked = true; try { NET.peer && NET.peer.destroy(); }
 function clientScreen(kind, text) {
   const racing = kind === 'race';
   cpad.classList.toggle('hidden', !racing); chud.classList.toggle('hidden', !racing); cbtns.classList.remove('hidden');
-  if (!racing) { cmsg.classList.add('hidden'); NET.msgKey = ''; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height); }
+  if (!racing) { cmsg.classList.add('hidden'); document.getElementById('cwrong').classList.add('hidden'); NET.msgKey = ''; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cv.width, cv.height); }
   cpanel.classList.toggle('hidden', racing);
   if (racing) return;
   if (kind === 'connect') cpanel.innerHTML = `<h2>Verbinde …</h2><p>mit Spiel <b class="code">${esc(NET.code)}</b></p><div class="spin"></div>`;
@@ -4340,7 +4360,7 @@ function clientScreen(kind, text) {
       const vbtn = () => cpanel.querySelectorAll('.cvib button').forEach(b => b.classList.toggle('on', (b.dataset.v === '1') === VIB_ON));
       vbtn(); cpanel.querySelectorAll('.cvib button').forEach(b => b.onclick = () => { VIB_ON = b.dataset.v === '1'; try { localStorage.setItem('obstacleracer.vib', VIB_ON ? '1' : '0'); } catch (e) {} vbtn();
         const vi = cpanel.querySelector('.vibinfo'); if (!VIB_ON) { vi.textContent = ''; return; }
-        const r = vibrateC([180], true); vi.textContent = r === 'shell' || r === true ? 'Spürst du es nicht? In den Handy-Einstellungen „Vibration/Haptik“ (auch Medien- bzw. Berührungsvibration) einschalten, Lautlos-/Energiesparmodus prüfen.'
+        const r = vibrateC([180], true); vi.textContent = r === 'shell' || r === true ? (r === 'shell' ? 'Spürst du es nicht? In den Handy-Einstellungen „Vibration/Haptik“ einschalten.' : 'Spürst du es nicht? Im Browser vibriert Android nur, wenn „Vibration beim Klingeln“ an ist – oder die App nehmen.')
           : r === 'none' ? 'Dieser Browser kann nicht vibrieren (iPhone: nur in der App).' : 'Der Browser hat das Vibrieren abgelehnt.'; });
       const inp = cpanel.querySelector('input'); inp.value = NET.name;
       let nt = 0; inp.addEventListener('input', () => { clearTimeout(nt); nt = setTimeout(() => { NET.name = cleanName(inp.value); try { localStorage.setItem(JOIN_KEY, JSON.stringify({ code: NET.code, name: NET.name })); } catch (e) {} sendCtl(NET.conn, { t: 'name', name: NET.name }); }, 250); });

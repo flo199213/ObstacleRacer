@@ -261,6 +261,11 @@ von oben im Comic-Stil** generiert.
       - Browser: Ursache unbekannt. Chrome vibriert nur nach einem Antippen der Seite und hält sich an die System-Einstellungen (Vibration/Haptik, Lautlos, Energiesparen). Neu am Handy im Warteraum: Schalter **„📳 Vibration an / aus“** (gespeichert als `obstacleracer.vib`). Antippen vibriert sofort 180 ms (mit Nutzergeste) und zeigt: abgelehnt / Browser kann nicht / „spürst du es nicht? Einstellungen prüfen“.
     - „Wiesen nicht entfernen, sondern aufteilen“: `fixGrass` v2 (`t.gFix = 2`): Reicht der Rasen in den Bereich eines anderen Abschnitts, endet er an der Mitte dazwischen; beide Seiten behalten ihren Teil. Nur wenn der Rest unter 0,1 Fahrbahnbreite liegt (Fahrbahn an Fahrbahn), entfällt er; an Hindernissen kürzt wie bisher der Generator. Strecken mit `gFix 1` (v7.14 hatte Rasen entfernt) bekommen ihren Rasen über `regrassV1` aus den Hindernissen neu berechnet (gleiche Formel wie der Generator), dann Teilung. Geprüft: Haarnadel mit 34 px Lücke → je Seite 17,7 px; mit 8 px Lücke → 0; Reparatur einer v7.14-Strecke bringt den Rasen zurück.
 
+39. **Rückmeldung zu v7.15 (v7.16):**
+    - Vibration geht in der App (Hülle 4) immer; im Browser nur, wenn am Handy „Vibration beim Klingeln“ an ist. Das ist Android/Chrome-Verhalten (die Vibration API hängt an der Klingel-Vibration), aus der Webseite nicht änderbar; der Vibrationsschalter im Warteraum sagt das jetzt und empfiehlt die App.
+    - **Handy-Vibration stärker:** `VIB_GAIN` 1,4 – alle an-Zeiten (Fahrbahn, Rasen, Ereignisse) 40 % länger; in der Android-App steigt damit auch die Amplitude (70 + 2·ms). Fahrbahn jetzt 14–20 ms.
+    - **Falsche Richtung** (`clientWrongWay`, nur Handy): Läuft die Geschwindigkeit länger als 1,5 s mit mehr als 12 % vmax gegen die Streckenrichtung (Tangente aus Punkt idx ± 3, Anteil < −0,5), blinkt ein rotes, durchsichtiges Overlay „⛔ Falsche Richtung!“ (`#cwrong`, 0,8-s-Takt, durchklickbar), dazu einmal Vibration 80/80/80. Richtig herum fahren baut den Zähler 4-mal so schnell ab; nach ~0,4 s ist es weg. Nicht während Dreher, Box, Totalschaden, Ziel.
+
 ## Entscheidungen
 | Datum | Entscheidung | Begründung |
 |---|---|---|
@@ -689,6 +694,7 @@ Der ESP rechnet daraus das Motormoment (Anteile von −1…1, Summe begrenzt): `
   - Beitreten per Code, Spieler erscheint in der Lobby, Rennstart erreicht das Handy, Gas und Lenken per Touch steuern das Auto auf dem Host.
   - Zustandsbilder im Abstand von 16,7 ms; die Handy-Position weicht nur wenige Pixel (≈ 35 ms Puffer) vom Host ab.
   - Kicken, Umbenennen, Beitritt während des Rennens („pending“ beim Host, Zuschauen am Handy, danach in der Liste), Verbindungsabbruch mit automatischem Wiederverbinden (Auto bleibt), Neuladen des Hosts (Handy kommt von selbst zurück), Ergebnisbild am Handy.
+  - Version 7.16: Anforderung 39. Getestet: rückwärts geschobenes Handy-Auto → nach 0,8 s noch kein Overlay, nach 2,2 s Overlay plus Muster 112/80/112; 0,8 s richtig herum → weg. Pulse 15–17 ms. Regressionstests bestehen.
   - Version 7.15: Anforderung 38. Getestet: alte Wahl „Tasten“ gespeichert → Joysticks; Vibrationsschalter vibriert (Browser und nachgebildete App-Hülle 4), Markierungen bleiben richtig; Android-Hülle 4 kompiliert, 27 Updater-Prüfungen OK; Wiesen wie oben; Regressionstests bestehen.
   - Version 7.14: Anforderung 37. Getestet:
     - Rennen mit 5 Bots: 8–25 Schüsse, Abpraller, Einschläge, Dreher, Geschenke und Öl ohne Fehler; Dreher auf der Geraden: Endwinkel −8,3/−7,6/−1,4°, Fahrtrichtung bleibt, ~80 % Tempo. Bilder von Geschenk, Öl, Geschoss und Munitionsanzeige geprüft.
