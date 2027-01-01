@@ -155,9 +155,19 @@ von oben im Comic-Stil** generiert.
     - Ausgelöst wird beim Drücken (Flanke) über `carActions()` → `carAction(c, 'fire' | 'drop')`; dort kommt später die Wirkung hin (bisher nur Zähler `c.acts`).
     - Damit Strg+W den Tab nicht schließt: im Vollbild Keyboard-Lock (Chromium), sonst fragt der Browser während eines Rennens vor dem Verlassen nach (`beforeunload`). Strg+S/D usw. werden im Rennen abgefangen.
 
+29. **Native App-Hüllen** (Ordner `apps/`): Android TV (XGIMI Halo), Android-Smartphone, iPhone, Windows.
+    - Nur eine leere Hülle, die die Web-App im Vollbild ausführt. Die App wird **einmal** gebaut; Web-Änderungen kommen als Update ohne Neubau.
+    - Beim Start kurze Online-Prüfung (höchstens 4 s, der Bildschirm bleibt schwarz). Geladen werden nur geänderte Dateien. Ohne Netz startet sie sofort mit dem lokalen Stand.
+    - Offline voll spielbar: Die Web-App liegt in jeder App als mitgelieferte Kopie bei. Für Mehrspieler braucht es weiterhin Internet (PeerJS-Vermittlung).
+    - Was länger dauert, lädt im Hintergrund fertig und gilt beim nächsten Start. Im Startmenü erscheint dann „Update bereit – jetzt neu starten“.
+
 ## Entscheidungen
 | Datum | Entscheidung | Begründung |
 |---|---|---|
+| 2027-01-01 | Web-Updates der Apps über `manifest.json` (Pfad, sha256, Größe je Datei; `version` = Hash über alles; `minShell`; optional `updateBase`) von GitHub Pages | Kein eigener Server. Nur geänderte Dateien werden geladen und vor der Übernahme geprüft; ein veraltetes Manifest kann nichts kaputt machen. `minShell` schützt alte Hüllen vor Web-Versionen, die neue Hüllen-Funktionen brauchen; `updateBase` erlaubt einen späteren Umzug ohne Neubau |
+| 2027-01-01 | Android: Java ohne Bibliotheken, WebView mit `shouldInterceptRequest` unter `https://appassets.androidplatform.net/`; iOS: WKWebView mit eigenem Mini-Server auf `http://127.0.0.1:38217`; Windows: WinForms + WebView2 auf .NET Framework 4.8 mit Ordner-Zuordnung auf `https://appassets.obstacleracer/` | Jeweils ein sicherer Kontext (WebRTC, Kamera) mit fester Herkunft, damit `localStorage` (Strecken) über Updates erhalten bleibt. .NET Framework 4.8 und die WebView2-Laufzeit sind auf Windows 10/11 vorinstalliert, es muss also nichts zusätzlich installiert werden |
+| 2027-01-01 | Bangers-Schrift liegt jetzt lokal in `fonts/` (OFL) statt bei Google Fonts | Die Apps sollen offline genauso aussehen |
+| 2027-01-01 | Android-TV-Bedienung über einen Zeiger: Steuerkreuz bewegt ihn, OK tippt, OK halten = langes Drücken/Ziehen, Zurück = Escape (2× = beenden), Menü-Taste schaltet auf Pfeiltasten | Die Web-App ist für Maus/Touch gebaut; so geht alles ohne Maus. Gamepads und echte Tastaturen werden nicht abgefangen |
 | 2026-12-15 | Lenkrad über Web Bluetooth mit eigenem GATT-Dienst statt als BLE-HID-Gamepad | Ein Eigenbau-Gamepad bekommt im Browser keine Vibration und landet je nach System nicht im Standard-Mapping. Der eigene Dienst liefert feine Werte und erlaubt den Rückkanal für Force Feedback. ESP32-C3 kann nur BLE, kein klassisches Bluetooth |
 | 2026-12-15 | Force Feedback als Zustand (Kraft, Mitte, Dämpfung, Rubbeln) plus nummerierte Stöße, gerechnet im ESP | Der ESP regelt mit 1 kHz am Poti; das Spiel schickt nur alle 30 ms Ziele. Ein verlorenes Paket stört nicht, Stöße gehen über die Nummer nicht doppelt oder verloren |
 | 2026-12-10 | Eine einzige `index.html` mit Vanilla JS und Canvas 2D, ohne Bibliotheken | Läuft überall, auch offline und direkt am Handy |
@@ -392,6 +402,36 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
   - Ansicht: `state.view = {w, h, m, cw, ch, ox, oy}`; `fitView()` erweitert die Kernfläche cw×ch auf das Bildschirmformat und verschiebt den Inhalt mit `shiftContent(dx, dy)` (Objekte, Handzeichnung, Strecke `pts`/`decor`). `mref()` liefert das feste Bezugsmaß statt `min(W, H)`; die Strecke merkt sich ihres als `t.m`.
 - **Debug/Test:** `window.ObstacleRacer` stellt `state`, `generateTrack`, `attempt`, `params`, `prepare`, `syncPiece`, `countCurves`, `draw`, `save`, `FAIL` (Zähler der Ablehnungsgründe), `pieceGeom`, `passEnds`, `snapPiece`, `reverseRace` und `findJoins` bereit. Für das Rennen kommen `race`, `startRace`, `endRace`, `raceStep(dt)` (Simulation ohne Echtzeit) und `renderRace` dazu.
 
+- **App-Hüllen** (`apps/`, Anforderung 29):
+  - `manifest.json` im Wurzelordner wird von `python3 tools/make_manifest.py` erzeugt. **Nach jeder Änderung an Web-Dateien** (`*.html`, `*.js`, `*.css`, `fonts/…`) neu erzeugen und mit committen; `--check` prüft, ob es aktuell ist. Aufgenommen werden Dateien im Wurzelordner mit Web-Endung sowie `fonts/`. `MIN_SHELL` im Skript nur erhöhen, wenn die Web-App eine neue Hüllen-Funktion voraussetzt.
+  - Der Updater ist auf allen Plattformen gleich aufgebaut (Java `apps/android-common/src/.../WebUpdater.java`, C# `apps/windows/WebUpdater.cs`, Swift `apps/ios/ObstacleRacer/WebUpdater.swift`):
+    - Datenordner: `current.txt` (aktive Version + Version der mitgelieferten Kopie), `v-<version>/` (vollständige geprüfte Kopie), `.staging/`, `base.txt` (abweichende Update-Adresse).
+    - Ablauf: `manifest.json?t=…` laden. Ist die Version unverändert, ist nichts zu tun. Sonst werden unveränderte Dateien (gleicher sha256) lokal kopiert und nur die übrigen geladen (`pfad?v=<sha12>`, gegen Cache). Alles wird geprüft, der Ordner umbenannt und `current.txt` atomar ersetzt.
+    - Fehler (Prüfsumme, unsicherer Pfad, offline, Zeitüberschreitung) lassen den alten Stand unberührt. Alte Ordner räumt `active()` beim nächsten Start weg. Wird die App mit einer anderen mitgelieferten Kopie neu installiert, gilt wieder diese.
+    - Standard-Update-Adresse: `https://flo199213.github.io/ObstacleRacer/`.
+  - Schnittstelle zur Web-App `window.ObstacleShell` (Android per `addJavascriptInterface`, iOS/Windows per eingefügtem Skript):
+    - `info()` liefert JSON `{platform, shell, web, source, pending, publicUrl, updateUrl}`.
+    - Dazu `restart()`, `setOrientation('landscape'|'portrait'|'auto')`, `setUpdateUrl(url)` und `exit()`.
+    - In `index.html` ist `SHELL` dieses `info()` (im Browser `null`), aufgerufen wird über `shellCall(fn, …)`.
+    - Mit Hülle gilt: `html.shell` ohne Vollbild-Knöpfe; `joinUrl()` nutzt `publicUrl`, damit Handys einen öffentlichen Link scannen; `netJoin` stellt quer; die Versionszeile steht in `#hShell`.
+  - Android (`apps/android-common` + `apps/android-tv` / `apps/android-phone`, je `app.properties` für Paketname/Versionen):
+    - `ShellActivity` ist die Vollbild-WebView: `textZoom` 100, Autoplay, Kamera über `onPermissionRequest` plus Laufzeitrecht. Fremde Links öffnen im System-Browser. Debugging über `chrome://inspect`.
+    - `TvActivity` ergänzt den Zeiger (`Cursor`-View, synthetische Touch-Ereignisse).
+    - minSdk 24, targetSdk 34.
+    - Bauen ohne Android Studio: `apps/android-tv/build.sh` bzw. `apps/android-phone/build.sh`. Das Skript `android-common/build-apk.sh` lädt build-tools 36 und Plattform 34 einmalig von dl.google.com, baut mit aapt2, javac (`--release 11`), d8 und zipalign, signiert mit apksigner (v2+v3) und schreibt nach `dist/*.apk`.
+    - Signaturschlüssel: `~/.obstacleracer/release.jks` (Passwort `obstacleracer`, Alias `obstacleracer`), nicht im Repo. Ein Neubau mit anderem Schlüssel installiert nicht über die alte App (erst deinstallieren; das löscht die gespeicherten Strecken).
+    - Alternativ geht Android Studio bzw. Gradle (`build.gradle`, AGP 8.7.3; derselbe Schlüssel, falls vorhanden).
+    - Achtung: Das d8 aus build-tools 34 stürzt an den Klassendateien von JDK 21 ab (MethodParameters ohne Namen), deshalb build-tools 36.
+  - Windows (`apps/windows`):
+    - `ShellForm` ist ein randloses Vollbildfenster (F11 schaltet um, `--window` startet im Fenster). Kamera und Autoplay sind erlaubt; Browser-Kürzel wie Strg+R/W sind aus.
+    - Die mitgelieferte Kopie liegt in `web\` neben der exe, die Daten in `%LOCALAPPDATA%\ObstacleRacer`.
+    - Bauen (auch unter Linux): `apps/windows/build.sh` erzeugt `dist/ObstacleRacer-Windows.zip`.
+    - Updater-Test: `dotnet run --project apps/windows/tests`.
+  - iOS (`apps/ios`):
+    - `ShellViewController`: WKWebView, `LocalServer` (Network.framework, nur Loopback, Port 38217 ff.; startet nach dem Hintergrund neu), Kamera über `requestMediaCapturePermissionFor`.
+    - Projekt mit XcodeGen (`project.yml`); die Web-Kopie packt `copy_web.py` als Build-Schritt ein.
+  - Symbole/Banner: `python3 tools/make_icons.py` (Pillow, Bangers-Schrift).
+
 ## Lenkrad-Protokoll (Bluetooth LE)
 Das Lenkrad ist ein BLE-Peripheriegerät mit einem eigenen GATT-Dienst. Alle Zahlen sind Little Endian.
 
@@ -498,6 +538,12 @@ Der ESP rechnet daraus das Motormoment (Anteile von −1…1, Summe begrenzt): `
   - Beitreten per Code, Spieler erscheint in der Lobby, Rennstart erreicht das Handy, Gas und Lenken per Touch steuern das Auto auf dem Host.
   - Zustandsbilder im Abstand von 16,7 ms; die Handy-Position weicht nur wenige Pixel (≈ 35 ms Puffer) vom Host ab.
   - Kicken, Umbenennen, Beitritt während des Rennens („pending“ beim Host, Zuschauen am Handy, danach in der Liste), Verbindungsabbruch mit automatischem Wiederverbinden (Auto bleibt), Neuladen des Hosts (Handy kommt von selbst zurück), Ergebnisbild am Handy.
+  - Version 7.0: **App-Hüllen** (Anforderung 29). Geprüft:
+    - Android TV und Android-Handy bauen mit dem Skript und mit Gradle. APK-Inhalt laut `aapt2 dump badging`: TV-Launcher-Eintrag mit Banner, Touch/Kamera/WLAN/Gamepad optional, Web-Dateien in `assets/web`; Signatur v2+v3 gültig, zipalign ok.
+    - Updater: 27 Prüfungen (Java) bzw. 14 (C#) gegen einen lokalen HTTP-Server bestehen. Abgedeckt sind Erststart, Teil-Update (nur 1 Datei geladen), Neustart-Umschaltung, Aufräumen, falsche Prüfsumme, zu alte Hülle, Pfad-Angriff, offline, Zeitüberschreitung (0,5 s), Umzug über `updateBase` und Neuinstallation.
+    - Verhalten der Android-App in Chromium nachgebildet (Dateien direkt aus dem APK unter `https://appassets.androidplatform.net/`): sicherer Kontext, Schrift lokal, Versionszeile, langes Drücken per Touch öffnet das Menü, QR-Link zeigt auf GitHub Pages, ein Handy tritt bei, `localStorage` bleibt.
+    - Windows-exe baut (PE GUI, .NET 4.8).
+    - **Nicht auf echten Geräten getestet:** kein Android-Emulator hier (ohne KVM), kein Windows, kein Mac. Die iOS-Quellen sind nicht übersetzt.
   - Version 6.6: Lenkrad-Taster A/B lösen Schießen/Ablegen aus (Flanke über `carActions()`). Getestet mit simuliertem Lenkrad (A, A gehalten, B, B gehalten, A+B): fire 2×, drop 2×; Festhalten löst nicht erneut aus, keine Konsolenfehler.
   - Version 6.5: Joystick-/Tastenansicht am Handy, Querformat-Hinweis, Schießen/Ablegen. Getestet: Hinweis hochkant sichtbar, quer weg; Feuer 2× und Ablegen 1× am Handy, Strg/Shift links an Tastatur 1 und R2/L2 am (simulierten) Gamepad kommen als je ein Ereignis beim Host an; Gamepad fährt mit A; Joysticks liefern Gas 1 und Lenkung 0,41 analog, nach dem Loslassen 0. Ältere Tests laufen weiter (Handy-Test jetzt quer).
   - Version 6.4: Anleitung `anleitung.html` mit Knopf im Startmenü. Geprüft mit Playwright (Desktop 1440×900 und iPhone 13) an allen Szenen, ohne Konsolenfehler; Klick auf den Knopf öffnet die Anleitung, `?join=` öffnet das Beitreten-Formular.
@@ -507,7 +553,7 @@ Der ESP rechnet daraus das Motormoment (Anteile von −1…1, Summe begrenzt): `
   - Ältere Tests (Rennen, Abkürzungssperre, Vollbild, Einpassen, Streckenbau) laufen weiter; sie müssen jetzt zuerst „Neues Spiel starten“ antippen.
   - Bei kleiner Runde mit Schwierigkeit „Schwer“ passen nur wenige Kurven auf die Fläche.
   - Ist der beste Versuch ein Fehlschlag, kann seine rote Linie selbst verschlungen aussehen. Sie zeigt nur, wo es zu eng ist.
-- Am Handy aufrufbar unter https://claude.ai/artifact/9EKjEW1z5QpnULU2NFeeoe. Nach Änderungen muss das Artifact neu veröffentlicht werden (Slug `42a551e6-7b12-4ec1-9488-0230a6b8444d`, Dateien `index.html`, `anleitung.html`, `peerjs.min.js`, `qrcode.min.js`, `jsQR.min.js`).
+- Am Handy aufrufbar unter https://claude.ai/artifact/9EKjEW1z5QpnULU2NFeeoe. Nach Änderungen muss das Artifact neu veröffentlicht werden (Slug `42a551e6-7b12-4ec1-9488-0230a6b8444d`, Dateien `index.html`, `anleitung.html`, `peerjs.min.js`, `qrcode.min.js`, `jsQR.min.js`, `manifest.json`, `fonts/bangers.css`, `fonts/bangers-latin.woff2`, `fonts/bangers-latin-ext.woff2`).
 
 ## Offene Punkte / Nächste Schritte
 - [ ] Lenkrad mit echter Hardware testen (ESP32-C3 Super Mini): Verbindung in Chrome/Edge, Lenkgefühl, ggf. `WHEEL.LOCK` und Totzone anpassen. Getestet ist bisher nur mit einem nachgebildeten Web-Bluetooth-Gerät in Playwright
@@ -523,11 +569,13 @@ Der ESP rechnet daraus das Motormoment (Anteile von −1…1, Summe begrenzt): `
 - [ ] Optional (experimentell): Hindernisse per Kamera erkennen (Einschätzung siehe Gespräch 2026-12-16: machbar mit Kalibrierung über projizierte Muster, Homographie und Differenzbild, lokal im Browser)
 - [ ] Klären, ob die claude.ai-Artifact-Ansicht Vollbild freigibt (sonst Hosting außerhalb, z. B. GitHub Pages, für echtes Vollbild)
 - [ ] Sound am echten Beamer/Lautsprecher abhören und Pegel (Musik/Motoren/Ereignisse) feinjustieren
+- [ ] Android-TV-App auf dem XGIMI Halo installieren und testen: Zeiger-Bedienung, Tempo, Ton, Update beim Start (`apps/android-tv/dist/ObstacleRacer-AndroidTV.apk`)
+- [ ] Android-Handy-App, Windows-App und iOS-App auf echten Geräten testen. iOS muss auf einem Mac mit Xcode gebaut und signiert werden (kostenlose Apple-ID: App läuft 7 Tage, dann neu aufspielen; dauerhaft mit Apple-Developer-Konto)
+- [ ] Prüfen, ob https://flo199213.github.io/ObstacleRacer/manifest.json erreichbar ist (aus der Session nicht möglich). Sonst bekommen die Apps keine Updates, laufen aber mit der mitgelieferten Version
+- [ ] Bluetooth-Lenkrad geht in den Apps nicht (kein Web Bluetooth in WebView/WKWebView/WebView2-Standard) – bei Bedarf nativ in der Hülle nachrüsten
+- [ ] Gamepad am Android-TV testen (Gamepad-API der WebView); falls nicht erkannt, Tasten der Hülle an die Seite durchreichen
 - [ ] Optional: Undo/Redo für Objektänderungen
 - [ ] Optional: Länge von Geraden bzw. Radius von Kurven einstellbar machen
 - [ ] Prüfen, ob die dichten Nutzer-Layouts mit den echten Koordinaten auf dem Handy jetzt gehen
 - [ ] Optional: Layout als Text exportieren/importieren, damit Problemfälle exakt nachgestellt werden können
-- [ ] GitHub Pages einschalten (gewünscht, siehe Entscheidung 2026-12-14). Das geht nur in den Repo-Einstellungen, nicht aus der Claude-Session (die API ist dort gesperrt):
-  - Settings → Pages → „Deploy from a branch“, Branch `main`, Ordner `/ (root)`.
-  - Voraussetzung: Das Repo ist öffentlich, oder das Konto hat GitHub Pro (Pages für private Repos). Die Seite selbst ist immer öffentlich.
-  - Danach ist die App unter https://flo199213.github.io/ObstacleRacer/ erreichbar.
+- [x] GitHub Pages: Laut GitHub-API ist das Repo öffentlich und Pages aktiv (`has_pages: true`, Stand 2027-01-01). Adresse: https://flo199213.github.io/ObstacleRacer/ (Quelle: Branch `main`, Wurzelordner).

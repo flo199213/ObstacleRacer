@@ -14,7 +14,8 @@ ROOT=$(cd "$HERE/../.." && pwd)
 prop() { grep -E "^$1=" "$APP/app.properties" | head -1 | cut -d= -f2- | tr -d '\r'; }
 APPID=$(prop applicationId); VCODE=$(prop versionCode); VNAME=$(prop versionName)
 MINSDK=$(prop minSdk); TARGET=$(prop targetSdk); COMPILE=$(prop compileSdk); NAME=$(prop apkName)
-BT_VER=${BT_VER:-34.0.0}
+BT_VER=${BT_VER:-36.0.0}
+BT_ZIP=${BT_ZIP:-build-tools_r36_linux.zip}
 
 # ---------- Werkzeuge ----------
 CACHE=${OR_SDK_CACHE:-$HOME/.cache/obstacleracer-android}
@@ -26,14 +27,14 @@ else
   if [ ! -x "$BT/aapt2" ]; then
     echo "» lade Android build-tools $BT_VER …"
     rm -rf "$CACHE/bt.tmp"; mkdir -p "$CACHE/bt.tmp"
-    curl -fL --retry 3 -o "$CACHE/bt.zip" "https://dl.google.com/android/repository/build-tools_r${BT_VER%%.*}-linux.zip"
+    curl -fL --retry 3 -o "$CACHE/bt.zip" "https://dl.google.com/android/repository/$BT_ZIP"
     unzip -q "$CACHE/bt.zip" -d "$CACHE/bt.tmp"; rm "$CACHE/bt.zip"
     rm -rf "$BT"; mv "$CACHE/bt.tmp/"* "$BT"; rm -rf "$CACHE/bt.tmp"
   fi
   if [ ! -f "$AJAR" ]; then
     echo "» lade Android-Plattform $COMPILE …"
     rm -rf "$CACHE/pf.tmp"; mkdir -p "$CACHE/pf.tmp"
-    curl -fL --retry 3 -o "$CACHE/pf.zip" "https://dl.google.com/android/repository/platform-${COMPILE}_r03.zip"
+    curl -fL --retry 3 -o "$CACHE/pf.zip" "https://dl.google.com/android/repository/${PLATFORM_ZIP:-platform-34-ext7_r03.zip}"
     unzip -q "$CACHE/pf.zip" '*/android.jar' -d "$CACHE/pf.tmp"; rm "$CACHE/pf.zip"
     mv "$(find "$CACHE/pf.tmp" -name android.jar | head -1)" "$AJAR"; rm -rf "$CACHE/pf.tmp"
   fi
