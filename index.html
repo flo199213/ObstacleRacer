@@ -126,6 +126,11 @@ body.proj .racebtn.fsbtn:hover,body.proj .racebtn.fsbtn:focus-visible{opacity:1}
 .hb small{font-size:14px;color:#bbb}
 .hb.primary{background:#ffd23f;color:#111;border-color:#111;box-shadow:6px 6px 0 #e8312f}
 .hb.primary small{color:#333}
+.happ{position:relative;text-align:left;background:#102a18;border:3px solid #51cf66;border-radius:16px;padding:12px 40px 12px 14px;color:#fff;font-size:14px;line-height:1.35}
+.happ b{display:block;font:400 22px/1.1 Bangers,Impact,sans-serif;letter-spacing:.5px;color:#8ce99a;margin-bottom:4px}
+.happ a.dl{display:inline-block;margin-top:8px;padding:8px 14px;border-radius:10px;background:#51cf66;color:#0b1a10;font-weight:700;text-decoration:none}
+.happ small{display:block;margin-top:6px;color:#b8d8bf}
+.happ .x{position:absolute;right:6px;top:6px;width:30px;height:30px;border:0;border-radius:8px;background:transparent;color:#b8d8bf;font-size:18px;cursor:pointer}
 .hb:active,.hb2:active{transform:translate(3px,3px)}
 .hform{display:flex;flex-direction:column;gap:12px;text-align:left;background:#16161a;border:4px solid #fff;border-radius:18px;box-shadow:6px 6px 0 #ffd23f;padding:18px}
 .hform label{display:flex;flex-direction:column;gap:6px;font-size:14px;color:#ccc}
@@ -236,6 +241,7 @@ body.port .cpad .cside{padding-bottom:calc(10px + var(--sab,0px))}
       <button id="hNew" class="hb primary"><b>🏁 Neues Spiel starten</b><small>Strecke bauen und auf diesem Gerät zeigen</small></button>
       <button id="hJoin" class="hb"><b>📱 Spiel beitreten</b><small>Mit dem Handy als Controller mitfahren</small></button>
       <a id="hGuide" class="hguide" href="anleitung.html">📖 Anleitung – so funktioniert's <span>›</span></a>
+      <div id="hApp" class="happ hidden"></div>
     </div>
     <p id="hShell" class="hshell hidden"></p>
     <button id="hExit" class="hb2 hexit hidden"><svg class="pow" viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true"><path d="M12 3v8" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none"/><path d="M6.6 6.8a7.6 7.6 0 1 0 10.8 0" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none"/></svg> App beenden</button>
@@ -542,6 +548,34 @@ function coneLimit(a, slope) {
 function minFilterSmooth(a, R) {
   const n = a.length, mn = a.map((_, i) => { let v = Infinity; for (let k = -R; k <= R; k++) v = Math.min(v, a[mod(i + k, n)]); return v; });
   return mn.map((_, i) => { let s = 0; for (let k = -R; k <= R; k++) s += mn[mod(i + k, n)]; return s / (2 * R + 1); });
+}
+
+// Saubere Bande statt überlappender Wiesen (v7.14, Wunsch des Nutzers): Reicht der Rasen einer Seite in den Bereich eines anderen
+// Streckenabschnitts (enge Schleifen, nahe Geraden) oder bleibt in engen Kurven nur ein dünner Streifen (< 0,25 Fahrbahnbreite),
+// entfällt der Rasen dort ganz: Die Bande liegt direkt hinter dem Curb. Übergänge weich (Minimum + Glättung), einmal je Strecke.
+function fixGrass(t) {
+  if (!t || t.gFix || !t.pts || !t.gw) return t;
+  const pts = t.pts, n = pts.length, hw0 = t.hw0 || Math.max(...t.hw), sp = t.sp || 4, N = normals(pts, true);
+  const gw2 = t.gw2 || t.gw.slice(), K = Math.max(6, Math.ceil(hw0 * 2.6 / sp));
+  const G = 2 * hw0, gx = Math.ceil(t.W / G) + 2, gy = Math.ceil(t.H / G) + 2, cell = Array.from({ length: gx * gy }, () => []);
+  const ci = (x, y) => clamp(Math.floor(x / G), 0, gx - 1) + clamp(Math.floor(y / G), 0, gy - 1) * gx;
+  pts.forEach((p, i) => cell[ci(p[0], p[1])].push(i));
+  const nearest = q => { const cx = clamp(Math.floor(q[0] / G), 0, gx - 1), cy = clamp(Math.floor(q[1] / G), 0, gy - 1); let bi = -1, bd = Infinity;
+    for (let r = 1; r < Math.max(gx, gy); r++) { for (let yy = cy - r; yy <= cy + r; yy++) for (let xx = cx - r; xx <= cx + r; xx++) { if (xx < 0 || yy < 0 || xx >= gx || yy >= gy) continue;
+        for (const j of cell[yy * gx + xx]) { const d = (pts[j][0] - q[0]) ** 2 + (pts[j][1] - q[1]) ** 2; if (d < bd) { bd = d; bi = j; } } }
+      if (bi >= 0 && Math.sqrt(bd) < (r - 0.5) * G) break; }
+    return bi; };
+  const side = (g0, sg) => minFilterSmooth(g0.map((g, i) => {
+    if (g < hw0 * 0.25) return 0;
+    const road = t.hw[i] + t.kerbW;
+    for (let d = road * 0.6; d <= road + g + 0.01; d += Math.max(2, sp * 0.5)) {
+      const j = nearest([pts[i][0] + N[i][0] * d * sg, pts[i][1] + N[i][1] * d * sg]); let dj = Math.abs(j - i); dj = Math.min(dj, n - dj);
+      if (dj > K) return 0;
+    }
+    return g;
+  }), 3).map(v => v < hw0 * 0.2 ? 0 : Math.round(v * 10) / 10);
+  t.gw = side(t.gw, 1); t.gw2 = side(gw2, -1); t.gFix = 1;
+  return t;
 }
 
 /* ---------- Speichern ---------- */
@@ -1865,7 +1899,7 @@ function attempt(P, prep, S) {
   if (!anyFixed && !guide.any && Math.random() < 0.5) { pts.reverse(); hw.reverse(); [gw, gw2] = [gw2.reverse(), gw.reverse()]; kerbOn.reverse(); start = n - 1 - start; }
   const r1 = v => Math.round(v * 10) / 10;
   return { score: scoreAll, curves, ext, narrow, outside,
-    track: { W, H, sp, kerbW: P.kerb, hw0: P.hw, pts: pts.map(p => [r1(p[0]), r1(p[1])]), hw: hw.map(r1), gw: gw.map(r1), gw2: gw2.map(r1), kerbOn, start, decor: G.flatMap(g => g.decor) } };
+    track: fixGrass({ W, H, sp, kerbW: P.kerb, hw0: P.hw, pts: pts.map(p => [r1(p[0]), r1(p[1])]), hw: hw.map(r1), gw: gw.map(r1), gw2: gw2.map(r1), kerbOn, start, decor: G.flatMap(g => g.decor) }) };
 }
 const FAIL = {};
 const fail = r => { FAIL[r] = (FAIL[r] || 0) + 1; return null; };
@@ -2166,6 +2200,12 @@ function playEvent(e) {
     case 'lastlap': { const o = sOut(SND.sfx, 0.55, pan); [79, 83, 86, 91].forEach((m, i) => sTone('square', midiF(m), midiF(m), t + i * 0.06, 0.14, 0.28, o)); break; }
     case 'finish': { const o = sOut(SND.sfx, 0.55, pan); [72, 76, 79, 84].forEach((m, i) => sTone('triangle', midiF(m), midiF(m), t + i * 0.09, i === 3 ? 0.5 : 0.15, 0.55, o)); break; }
     case 'win': { const o = sOut(SND.sfx, 0.7, 0); [[67, 0], [72, 0.12], [76, 0.24], [79, 0.36], [84, 0.6]].forEach(([m, d]) => { sTone('sawtooth', midiF(m), midiF(m), t + d, m === 84 ? 1.1 : 0.2, 0.22, o, 0.01); sTone('triangle', midiF(m - 12), midiF(m - 12), t + d, m === 84 ? 1.1 : 0.2, 0.3, o); }); break; }
+    case 'shoot': { const o = sOut(SND.sfx, 0.45, pan); sTone('square', 1400, 380, t, 0.12, 0.25, o, 0.003); sNoise('highpass', 3000, 2000, 1, t, 0.06, 0.3, o); break; }
+    case 'bounce': { const o = sOut(SND.sfx, 0.25, pan); sTone('triangle', 1900 - 600 * (e.mag || 0), 1500 - 600 * (e.mag || 0), t, 0.05, 0.3, o, 0.002); break; }
+    case 'impact': { const o = sOut(SND.sfx, 0.5, pan); sNoise('lowpass', 2500, 300, 1, t, 0.25, 0.7, o); sTone('sine', 180, 50, t, 0.22, 0.6, o); break; }
+    case 'spin': { const o = sOut(SND.sfx, 0.5, pan); sNoise('bandpass', 2200, 1600, 8, t, 0.9, 0.55, o, 0.02); sTone('sawtooth', 700, 250, t, 0.8, 0.12, o, 0.02); break; }
+    case 'oil': { const o = sOut(SND.sfx, 0.4, pan); sNoise('lowpass', 900, 300, 2, t, 0.25, 0.6, o, 0.01); sTone('sine', 240, 120, t, 0.18, 0.4, o); break; }
+    case 'gift': { const o = sOut(SND.sfx, 0.45, pan); [76, 81, 88].forEach((m, i) => sTone('triangle', midiF(m), midiF(m), t + i * 0.06, 0.12, 0.45, o)); break; }
     case 'beep': { const o = sOut(SND.sfx, 0.4, 0); sTone('square', 440, 440, t, 0.18, 0.3, o, 0.005); break; }
     case 'go': { const o = sOut(SND.sfx, 0.5, 0); sTone('square', 880, 880, t, 0.4, 0.3, o, 0.005); break; }
   }
@@ -2329,6 +2369,7 @@ function drawFx() {
   const RC = race, L = RC.carL;
   for (const e of RC.fx) {
     const p = e.t / e.life, c = e.c;
+    if (e.kind === 'boom') { ctx.beginPath(); ctx.arc(e.x, e.y, L * (0.2 + 0.7 * p), 0, TAU); ctx.strokeStyle = '#ffd23f'; ctx.globalAlpha = 1 - p; ctx.lineWidth = Math.max(2, L * 0.14 * (1 - p)); ctx.stroke(); ctx.globalAlpha = 1; continue; }
     if (e.kind === 'ring') { ctx.beginPath(); ctx.arc(c.x, c.y, L * (0.55 + 1.3 * p), 0, TAU); ctx.strokeStyle = e.col; ctx.globalAlpha = 1 - p; ctx.lineWidth = Math.max(2, L * 0.16 * (1 - p)); ctx.stroke(); }
     else { const fsz = Math.max(13, L * 0.95) * (e.text.length > 6 ? 0.8 : 1) * (0.7 + 0.3 * Math.min(1, p * 5)); ctx.font = `${Math.round(fsz)}px Bangers, Impact, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.globalAlpha = p < 0.75 ? 1 : (1 - p) * 4; const y = c.y - L * (1.1 + 0.7 * p); ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(3, fsz * 0.16); ctx.strokeStyle = '#111'; ctx.strokeText(e.text, c.x, y); ctx.fillStyle = e.col; ctx.fillText(e.text, c.x, y); }
@@ -2492,7 +2533,7 @@ function padFFB(dt) {
     const fr = clamp(Math.hypot(c.vx, c.vy) / RC.vmax, 0, 1), grass = surfAt(c.x, c.y) === 1, slip = clamp(Math.abs(c.slipS || 0) * 3, 0, 1);
     let weak = 0, strong = c.padJ;
     if (running && !c.done && !c.pit) {
-      if (fr > 0.04) weak = 0.03 + 0.07 * fr;                 // Fahrbahn: ganz sachte, mit dem Tempo stärker
+      if (fr > 0.04) weak = 0.012 + 0.028 * fr;               // Fahrbahn: ganz sachte, mit dem Tempo stärker (v7.14: war 0,03–0,10, „zu stark“)
       if (grass && fr > 0.05) weak = 0.25 + 0.4 * fr;
       if (slip > 0.15) weak = Math.max(weak, Math.min(0.7, slip * 0.7));
       if (!grass && (c.accN || 0) > 0.55 && fr < 0.35) weak = Math.max(weak, 0.15);
@@ -2894,6 +2935,7 @@ function buildLayers() {
 }
 function startRace() {
   closeMenu(); lobbyRender = null; const t = state.track; if (!t) return;
+  if (!t.gFix) { fixGrass(t); save(); }   // ältere Strecken: überlappende Wiesen einmalig zur Bande machen
   if (NET.role === 'host') netPendingIn();   // wartende Handy-Spieler fahren jetzt mit
   const R = state.race, ents = [];
   R.players.forEach((p, i) => { if (!p.off) ents.push({ name: (p.name || '').trim() || 'Spieler ' + (i + 1), color: CAR_COLORS[p.color % CAR_COLORS.length], ctrl: p.ctrl, bot: false }); });
@@ -2958,7 +3000,7 @@ function buildRace(t, ents, R) {
   const vmaxF = clamp(1.04 + 0.18 * (straight - 0.2), 1.04, 1.2), vmax = hw0 * 6.5 * vmaxF;
   const RC = { t, n, hw0, m, N, tan, rad, lapLen, under, pits: pitsL, vmax, vmaxF, straight, carL, carW, lw: Math.max(1.5, m / 320), limP, limN,
     dmgOn: R.damage && pitsL.length > 0, tireOn: R.tires && pitsL.length > 0,   // ohne Boxengasse keine Reparatur möglich → aus
-    clock: 0, phase: 'count', cars: [], parts: [], conf: [], last: null, finishOrder: [], endT: 0, ev: [], fx: [], prevRank: null };
+    clock: 0, phase: 'count', cars: [], parts: [], conf: [], shots: [], oils: [], gifts: [], last: null, finishOrder: [], endT: 0, ev: [], fx: [], prevRank: null };
   // Startaufstellung hinter der Ziellinie, abwechselnd links/rechts, jedes Auto ganz in seinem Kästchen (gridSlot)
   ents.forEach((e, k) => {
     const g = gridSlot(t, t.start, k + 1, m) || { back: (k + 1) * 4, side: k % 2 ? -1 : 1 };
@@ -3020,13 +3062,175 @@ function raceFrameNow() { if (race.bg) renderRace(); }
 
 // --- Physik ---
 const COUNT = 3;
-// Schießen und Ablegen: nur beim Drücken (Flanke) auslösen. Vorbereitet, noch ohne Wirkung im Spiel.
+// ---- Schießen, Ölflecken, Geschenke (v7.14, Wunsch des Nutzers) ----
+// Schießen: 5 Schuss, lädt langsam nach (1 Schuss je WPN.reload s). Das Geschoss fliegt vorne aus dem Auto, prallt bis zu
+// 6-mal an Banden/Hindernissen ab und schlägt beim 7. Kontakt dort ein – oder vorher in einem Auto.
+// Ablegen: Ölfleck hinter dem Auto, nur mit eingesammelten Geschenken (goldene, hüpfende Pakete, tauchen ab und zu auf).
+// Getroffen oder über Öl: Das Auto dreht sich schnell um seinen Mittelpunkt (WPN.spinT s, 2 Umdrehungen) und endet im
+// Ausgangswinkel ±10°; die Bewegungsrichtung bleibt dabei erhalten. Alles rechnet der Host; Handys bekommen 'it'-Nachrichten.
+const WPN = { ammo: 5, reload: 4, shotSpd: 1.7, bounces: 6, shotLife: 5, spinT: 1.6, spinTurns: 2, oilLife: 30, oilMax: 3,
+  giftEvery: [7, 14], giftMax: 3, giftLife: 22 };
 function carActions(c, inp) {
   for (const k of ['fire', 'drop']) { const on = !!inp[k], held = k === 'fire' ? 'fireHeld' : 'dropHeld';
     if (on && !c[held]) carAction(c, k); c[held] = on; }
 }
 function carAction(c, kind) {
-  c.acts = c.acts || { fire: 0, drop: 0 }; c.acts[kind]++;   // Zähler (z. B. für Tests); hier kommt später die Wirkung hin
+  c.acts = c.acts || { fire: 0, drop: 0 }; c.acts[kind]++;   // Zähler (z. B. für Tests)
+  const RC = race; if (!RC || RC.client || c.spin || c.done) return;
+  const f = [Math.cos(c.a), Math.sin(c.a)], L = RC.carL;
+  if (kind === 'fire') {
+    if ((c.ammo ?? WPN.ammo) < 1) return;
+    c.ammo = (c.ammo ?? WPN.ammo) - 1;
+    const sp = RC.vmax * WPN.shotSpd, vf = Math.max(0, c.vx * f[0] + c.vy * f[1]);
+    RC.shots.push({ x: c.x + f[0] * L * 0.62, y: c.y + f[1] * L * 0.62, vx: f[0] * (sp + vf * 0.5), vy: f[1] * (sp + vf * 0.5), own: c, t: 0, b: 0, idx: c.idx, col: c.color });
+    raceEvent('shoot', c);
+  } else {
+    if (!(c.oil > 0)) return;
+    c.oil--;
+    RC.oils.push({ x: c.x - f[0] * L * 0.75, y: c.y - f[1] * L * 0.75, r: RC.carW * 0.95, t: 0, own: c, rot: Math.random() * TAU });
+    raceEvent('oil', c);
+  }
+}
+// freie Stelle für Geschosse: Straße/Rasen/Box, im Korridor des Abschnitts, kein Hindernis
+function shotFree(sh, x, y) {
+  const RC = race, M = RC.mask, xi = x | 0, yi = y | 0; if (xi < 0 || yi < 0 || xi >= M.w || yi >= M.h) return false;
+  if (M.obst[yi * M.w + xi]) return false;
+  return passable(sh, x, y);
+}
+function spinStart(c, why) {
+  const RC = race; if (c.spin || c.done) return;
+  const off = rnd(-10, 10) * Math.PI / 180, dir = Math.random() < 0.5 ? -1 : 1;
+  c.spin = { t: 0, a0: c.a, tot: dir * WPN.spinTurns * TAU + off };
+  ffbKick(c, dir, 0.9); raceEvent('spin', c, why === 'oil' ? 0.6 : 1);
+}
+const SPIN_INPUT = { thr: 0.3, brk: 0, steer: 0, fire: 0, drop: 0 };
+function spinStep(c, dt) {
+  const sp = c.spin; sp.t += dt;
+  const v = Math.hypot(c.vx, c.vy);
+  if (v > 1) c.a = Math.atan2(c.vy, c.vx);   // Physik mit Blick in Fahrtrichtung: kein Seitengrip, Richtung bleibt
+  stepCar(c, SPIN_INPUT, dt);   // etwas Schub in Fahrtrichtung: rollt weiter statt stehenzubleiben
+  c.w = 0; c.st = 0;
+  const p = Math.min(1, sp.t / WPN.spinT), e = 1 - Math.pow(1 - p, 2.2);   // schnell los, am Ende auslaufen
+  c.a = sp.a0 + sp.tot * e;
+  if (p >= 1) { c.a = sp.a0 + sp.tot; c.spin = null; }
+}
+function weaponsUpdate(dt, running) {
+  const RC = race, L = RC.carL;
+  if (!running) return;
+  for (const c of RC.cars) if (!c.done) c.ammo = Math.min(WPN.ammo, (c.ammo ?? WPN.ammo) + dt / WPN.reload);
+  // Geschosse (in kleinen Schritten, damit sie nicht durch Banden tunneln)
+  for (let i = RC.shots.length - 1; i >= 0; i--) {
+    const sh = RC.shots[i]; sh.t += dt; let dead = sh.t > WPN.shotLife;
+    const n = Math.max(1, Math.ceil(Math.hypot(sh.vx, sh.vy) * dt / (RC.carW * 0.25)));
+    for (let k = 0; k < n && !dead; k++) {
+      const h = dt / n, nx = sh.x + sh.vx * h, ny = sh.y + sh.vy * h;
+      // Abschnitt nachführen
+      let bi = sh.idx, bd = Infinity; for (let q = -6; q <= 10; q++) { const j = mod(sh.idx + q, RC.n), P = RC.t.pts[j], d = (P[0] - nx) ** 2 + (P[1] - ny) ** 2; if (d < bd) { bd = d; bi = j; } } sh.idx = bi;
+      if (!shotFree(sh, nx, ny)) {
+        if (sh.b >= WPN.bounces) { dead = true; impactFx(sh.x, sh.y, sh.col); break; }
+        // Abprallen: Normale aus den freien Nachbarstellen schätzen (Bande, Hindernis, Brückenrand …)
+        const rr = RC.carW * 0.3; let gx = 0, gy = 0;
+        for (let a = 0; a < 8; a++) { const ca = Math.cos(a * TAU / 8), sa = Math.sin(a * TAU / 8); if (!shotFree(sh, nx + ca * rr, ny + sa * rr)) { gx -= ca; gy -= sa; } }
+        let gl = Math.hypot(gx, gy); if (gl < 1e-6) { gx = -sh.vx; gy = -sh.vy; gl = Math.hypot(gx, gy) || 1; }
+        gx /= gl; gy /= gl; const vn = sh.vx * gx + sh.vy * gy;
+        if (vn < 0) { sh.vx -= 2 * vn * gx; sh.vy -= 2 * vn * gy; }
+        sh.b++; raceEvent('bounce', null, sh.b / WPN.bounces); RC.parts.push({ x: sh.x, y: sh.y, vx: 0, vy: 0, r: RC.carW * 0.22, life: 0.18, t: 0, col: [255, 240, 170] });
+        continue;
+      }
+      sh.x = nx; sh.y = ny;
+      for (const c of RC.cars) {
+        if (c.done || c.pit > 0 || (c === sh.own && sh.t < 0.35)) continue;
+        if ((c.x - sh.x) ** 2 + (c.y - sh.y) ** 2 < (L * 0.42) ** 2) { dead = true; impactFx(sh.x, sh.y, sh.col); spinStart(c, 'shot'); break; }
+      }
+    }
+    if (dead) RC.shots.splice(i, 1);
+  }
+  // Ölflecken
+  for (let i = RC.oils.length - 1; i >= 0; i--) {
+    const o = RC.oils[i]; o.t += dt; if (o.t > WPN.oilLife) { RC.oils.splice(i, 1); continue; }
+    for (const c of RC.cars) { if (c.spin || c.done || c.pit > 0 || (c === o.own && o.t < 1.2)) continue;
+      if ((c.x - o.x) ** 2 + (c.y - o.y) ** 2 < (o.r + RC.carW * 0.2) ** 2) spinStart(c, 'oil'); }
+  }
+  // Geschenke: tauchen ab und zu auf der Fahrbahn auf
+  RC.giftT = (RC.giftT ?? rnd(...WPN.giftEvery)) - dt;
+  if (RC.giftT <= 0) { RC.giftT = rnd(...WPN.giftEvery);
+    if (RC.gifts.length < WPN.giftMax) { const t = RC.t;
+      for (let tries = 0; tries < 20; tries++) { const i = Math.floor(Math.random() * RC.n); if (RC.under[i] || Math.abs(mod(i - t.start + RC.n / 2, RC.n) - RC.n / 2) < 8) continue;
+        const off = rnd(-0.55, 0.55) * t.hw[i], P = t.pts[i], x = P[0] + RC.N[i][0] * off, y = P[1] + RC.N[i][1] * off;
+        if (RC.cars.some(c => (c.x - x) ** 2 + (c.y - y) ** 2 < (L * 2.5) ** 2) || RC.oils.some(o => (o.x - x) ** 2 + (o.y - y) ** 2 < (L * 1.5) ** 2)) continue;
+        RC.gifts.push({ x, y, t: 0, ph: Math.random() * TAU }); break; } } }
+  for (let i = RC.gifts.length - 1; i >= 0; i--) {
+    const g = RC.gifts[i]; g.t += dt; if (g.t > WPN.giftLife) { RC.gifts.splice(i, 1); continue; }
+    const c = RC.cars.find(c => !c.done && (c.x - g.x) ** 2 + (c.y - g.y) ** 2 < (L * 0.6) ** 2);
+    if (c) { c.oil = Math.min(WPN.oilMax, (c.oil || 0) + 1); RC.gifts.splice(i, 1); raceEvent('gift', c); }
+  }
+}
+// Anzeige am Auto (nur Spieler): 5 Punkte für die Schüsse (der nächste füllt sich sichtbar), dahinter Ölflecken-Vorrat
+function drawAmmo(c) {
+  const RC = race, L = RC.carL, Wd = RC.carW, lw = RC.lw, am = c.ammo ?? WPN.ammo, r = Math.max(2.2, Wd * 0.11), gap = r * 2.7;
+  const n = WPN.ammo + (c.oil || 0), x0 = c.x - (n - 1) * gap / 2, y = c.y + L * 0.62;
+  ctx.save(); ctx.lineWidth = Math.max(1, lw * 0.7); ctx.strokeStyle = '#111';
+  for (let k = 0; k < WPN.ammo; k++) { const x = x0 + k * gap, fill = clamp(am - k, 0, 1);
+    ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fill();
+    if (fill > 0) { ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, r, -Math.PI / 2, -Math.PI / 2 + TAU * fill); ctx.closePath(); ctx.fillStyle = fill >= 1 ? '#ffd23f' : 'rgba(255,210,63,0.6)'; ctx.fill(); }
+    ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke(); }
+  for (let k = 0; k < (c.oil || 0); k++) { const x = x0 + (WPN.ammo + k) * gap;
+    ctx.beginPath(); ctx.moveTo(x, y - r * 1.4); ctx.quadraticCurveTo(x + r * 1.1, y, x, y + r); ctx.quadraticCurveTo(x - r * 1.1, y, x, y - r * 1.4); ctx.fillStyle = '#1a1a22'; ctx.fill(); ctx.stroke(); }
+  ctx.restore();
+}
+// Bots: schießen, wenn ein Auto knapp vor ihnen liegt, und legen Öl, wenn jemand dicht folgt (je nach Stärke seltener/öfter)
+function botArms(c, inp, dt) {
+  const RC = race, L = RC.carL, f = [Math.cos(c.a), Math.sin(c.a)]; let fire = 0, drop = 0;
+  c.botCd = (c.botCd || rnd(1, 3)) - dt;
+  if (c.botCd <= 0) {
+    c.botCd = rnd(0.25, 0.6);
+    for (const o of RC.cars) { if (o === c || o.done || o.spin) continue; const dx = o.x - c.x, dy = o.y - c.y, d = Math.hypot(dx, dy); if (d < L * 0.8) continue;
+      const ah = (dx * f[0] + dy * f[1]) / d;
+      if (ah > 0.99 && d < L * 7 && (c.ammo ?? 5) >= 1 && Math.random() < 0.08 + 0.17 * (c.skill || 0.7)) { fire = 1; c.botCd = rnd(2.5, 5); break; }
+      if (c.oil > 0 && ah < -0.9 && d < L * 4 && Math.random() < 0.5) { drop = 1; c.botCd = rnd(1.5, 3); break; } }
+    if (!drop && c.oil > 0 && Math.random() < 0.03) drop = 1;
+  }
+  return fire || drop ? { ...inp, fire, drop } : inp;
+}
+function impactFx(x, y, col) {
+  const RC = race, rgb = rgbOf(col || '#ffd23f');
+  for (let k = 0; k < 10; k++) { const a = rnd(0, TAU), v = rnd(0.3, 1) * RC.carL * 3; RC.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: RC.carW * 0.14, life: 0.35, t: 0, col: k % 2 ? [255, 215, 70] : rgb }); }
+  RC.fx.push({ kind: 'boom', x, y, t: 0, life: 0.35 });
+  raceEvent('impact', null);
+}
+// Zeichnen: Öl und Geschenke unter den Autos, Geschosse darüber
+function drawItemsUnder() {
+  const RC = race, L = RC.carL, Wd = RC.carW, time = RC.clock, lw = RC.lw;
+  for (const o of RC.oils) {
+    const a = o.t > WPN.oilLife - 3 ? (WPN.oilLife - o.t) / 3 : Math.min(1, o.t * 6), r = o.r * (0.6 + 0.4 * Math.min(1, o.t * 5));
+    ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(o.rot); ctx.globalAlpha = a;
+    ctx.beginPath(); for (let k = 0; k <= 36; k++) { const an = k / 36 * TAU, rr = r * (0.82 + 0.18 * Math.sin(an * 3 + o.rot * 5)); k ? ctx.lineTo(Math.cos(an) * rr, Math.sin(an) * rr * 0.8) : ctx.moveTo(Math.cos(an) * rr, Math.sin(an) * rr * 0.8); }
+    ctx.closePath(); ctx.fillStyle = '#121218'; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = '#000'; ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(-r * 0.25, -r * 0.2, r * 0.32, r * 0.14, -0.5, 0, TAU); ctx.fillStyle = 'rgba(140,110,255,0.45)'; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(r * 0.2, r * 0.18, r * 0.2, r * 0.08, 0.6, 0, TAU); ctx.fillStyle = 'rgba(90,220,255,0.35)'; ctx.fill();
+    ctx.restore();
+  }
+  for (const g of RC.gifts) {
+    const hop = Math.abs(Math.sin(time * 5 + g.ph)), s = Wd * 0.85 * Math.min(1, g.t * 4), y = g.y - hop * Wd * 0.45;
+    if (g.t > WPN.giftLife - 3 && Math.sin(time * 16) < 0) continue;   // blinkt, bevor es verschwindet
+    ctx.save(); ctx.beginPath(); ctx.ellipse(g.x, g.y + s * 0.5, s * (0.7 - hop * 0.2), s * 0.22, 0, 0, TAU); ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fill();
+    const glow = ctx.createRadialGradient(g.x, y, s * 0.2, g.x, y, s * 1.6); glow.addColorStop(0, 'rgba(255,214,60,0.55)'); glow.addColorStop(1, 'rgba(255,214,60,0)');
+    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(g.x, y, s * 1.6, 0, TAU); ctx.fill();
+    ctx.translate(g.x, y); ctx.rotate(Math.sin(time * 3 + g.ph) * 0.15);
+    rrect(-s / 2, -s / 2, s, s, s * 0.15); ctx.fillStyle = '#ffc928'; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = '#111'; ctx.stroke();
+    ctx.fillStyle = '#e8312f'; ctx.fillRect(-s * 0.09, -s / 2, s * 0.18, s); ctx.fillRect(-s / 2, -s * 0.09, s, s * 0.18);
+    ctx.beginPath(); ctx.ellipse(-s * 0.16, -s * 0.58, s * 0.16, s * 0.1, -0.5, 0, TAU); ctx.ellipse(s * 0.16, -s * 0.58, s * 0.16, s * 0.1, 0.5, 0, TAU); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+}
+function drawItemsOver() {
+  const RC = race, Wd = RC.carW, lw = RC.lw;
+  for (const sh of RC.shots) {
+    const v = Math.hypot(sh.vx, sh.vy) || 1, ux = sh.vx / v, uy = sh.vy / v, r = Wd * 0.17;
+    ctx.beginPath(); ctx.moveTo(sh.x - ux * r * 5, sh.y - uy * r * 5); ctx.lineTo(sh.x, sh.y); ctx.strokeStyle = 'rgba(255,230,140,0.55)'; ctx.lineWidth = r * 1.3; ctx.lineCap = 'round'; ctx.stroke();
+    ctx.beginPath(); ctx.arc(sh.x, sh.y, r, 0, TAU); ctx.fillStyle = sh.col || '#ffd23f'; ctx.fill(); ctx.lineWidth = lw * 0.9; ctx.strokeStyle = '#111'; ctx.stroke();
+    ctx.beginPath(); ctx.arc(sh.x - ux * r * 0.3, sh.y - uy * r * 0.3, r * 0.4, 0, TAU); ctx.fillStyle = '#fff'; ctx.fill();
+  }
 }
 function raceUpdate(dt) {
   const RC = race, R = state.race; RC.clock += dt;
@@ -3034,13 +3238,14 @@ function raceUpdate(dt) {
   const running = RC.clock >= COUNT && RC.phase !== 'done';
   if (RC.phase === 'count' && RC.clock >= COUNT) RC.phase = 'run';
   const rt = RC.clock - COUNT;
+  weaponsUpdate(dt, running);
   for (const c of RC.cars) {
     let inp = NO_INPUT;
-    if (running && !c.done && !c.broken && !c.pit) inp = c.bot ? botInput(c, dt) : readCtrl(c.ctrl);
+    if (running && !c.done && !c.broken && !c.pit) inp = c.bot ? botArms(c, botInput(c, dt), dt) : readCtrl(c.ctrl);
     if (c.done) inp = NO_INPUT;
     c.lastInp = inp;   // für den Fahrtenschreiber (REC)
-    carActions(c, inp);
-    stepCar(c, inp, dt);
+    if (c.spin) { c.fireHeld = !!inp.fire; c.dropHeld = !!inp.drop; spinStep(c, dt); }   // dreht sich: keine Eingaben
+    else { carActions(c, inp); stepCar(c, inp, dt); }
     // Fortschritt entlang der Strecke (lokale Suche, damit Brücke/Kreuzung eindeutig bleibt)
     let bi = c.idx, bd = Infinity;
     for (let k = -18; k <= 28; k++) { const j = mod(c.idx + k, RC.n), p = RC.t.pts[j], d = (p[0] - c.x) ** 2 + (p[1] - c.y) ** 2; if (d < bd) { bd = d; bi = j; } }
@@ -3413,9 +3618,12 @@ function renderRace() {
   baseT();
   const lw = RC.lw, L = RC.carL, Wd = RC.carW;
   const under = RC.cars.filter(c => RC.under[c.idx]), over = RC.cars.filter(c => !RC.under[c.idx]);
+  drawItemsUnder();
   for (const c of under) drawCar(c, L, Wd, lw, time);
   if (RC.br) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(RC.br, 0, 0); baseT(); }
   for (const c of over) drawCar(c, L, Wd, lw, time);
+  drawItemsOver();
+  if (RC.phase !== 'done') for (const c of RC.cars) if (!c.bot && !c.done) drawAmmo(c);
   for (const p of RC.parts) { const a = 1 - p.t / p.life; ctx.fillStyle = `rgba(${p.col[0]},${p.col[1]},${p.col[2]},${(a * 0.7).toFixed(3)})`; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, TAU); ctx.fill(); }
   for (const c of RC.cars) if (c.pit > 0) drawPitRing(c, 1 - c.pit / (c.pitT || 1), lw);
   drawFx();
@@ -3430,7 +3638,7 @@ function renderRace() {
    Kanäle je Handy: „ctl“ (zuverlässig, geordnet: Lobby, Rennstart, Ereignisse) und „rt“ (ohne Wiederholung,
    ungeordnet: Eingaben Handy → Host, Zustandsbilder Host → Handy, bis 60/s). */
 const PEER_PREFIX = 'obstacleracer-', CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', CODE_KEY = 'obstacleracer.code', JOIN_KEY = 'obstacleracer.join', RT_ID = 1000, CHUNK = 15000;
-const SNAP_G = 7, SNAP_C = 16, PHASES = ['count', 'run', 'done'];
+const SNAP_G = 7, SNAP_C = 18, PHASES = ['count', 'run', 'done'];
 const newCode = () => Array.from({ length: 6 }, () => CODE_ABC[Math.floor(Math.random() * CODE_ABC.length)]).join('');
 const cleanName = n => String(n || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 14) || 'Handy';
 function peerOpts() {
@@ -3546,6 +3754,7 @@ function hostMsg(cl, m) {
     const pl = netPlayer(cl.cid); if (pl) pl.name = cl.name;
     const pe = NET.pending.find(q => q.cid === cl.cid); if (pe) pe.name = cl.name;
     netRefresh();
+  } else if (m.t === 'diag') { REC.ev('clientDiag', { cid: cl.cid, name: cl.name, ...m });
   } else if (m.t === 'color') {
     const pl = netPlayer(cl.cid); if (pl && !(race && !race.client)) { pl.color = freeColor(pl.color, pl); netRefresh(); }
   }
@@ -3612,7 +3821,7 @@ const r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100, r3
 function snapStr(now) {
   const RC = race, a = ['s', ++NET.seq, Math.round(now), r3(RC.clock), PHASES.indexOf(RC.phase), r2(RC.endT || 0), RC.firstT == null ? -1 : r2(RC.firstT)];
   for (const c of RC.cars) a.push(r1(c.x), r1(c.y), r3(c.a), r1(c.vx), r1(c.vy), r1(c.prog), c.idx, r2(c.dmg), r2(c.tire), r2(c.broken), r2(c.pit), r2(c.pitT || 0),
-    (c.done ? 1 : 0) | (c.boost > 0 ? 2 : 0), r2(c.finishT || 0), r2(c.accN || 0), r2(c.st || 0));
+    (c.done ? 1 : 0) | (c.boost > 0 ? 2 : 0), r2(c.finishT || 0), r2(c.accN || 0), r2(c.st || 0), r2(c.ammo ?? WPN.ammo), (c.oil || 0) + (c.spin ? 8 : 0));
   return JSON.stringify(a);
 }
 function netHostTick() {
@@ -3623,6 +3832,11 @@ function netHostTick() {
   if (now - NET.lastSend < 14) return;   // höchstens ~60 Zustandsbilder pro Sekunde
   NET.lastSend = now;
   const s = snapStr(now); for (const cl of NET.clients.values()) rtSend(cl.dc, s);
+  // Geschosse, Ölflecken, Geschenke (~30/s, nur wenn es welche gibt bzw. gerade welche verschwunden sind)
+  const RC = race, any = RC.shots.length || RC.oils.length || RC.gifts.length;
+  if ((any || NET.itAny) && now - (NET.itT || 0) > 30) { NET.itT = now; NET.itAny = any;
+    const it = JSON.stringify(['it', RC.shots.map(q => [r1(q.x), r1(q.y), r1(q.vx), r1(q.vy), RC.cars.indexOf(q.own)]), RC.oils.map(o => [r1(o.x), r1(o.y), r1(o.r), r2(o.t), r2(o.rot)]), RC.gifts.map(g => [r1(g.x), r1(g.y), r2(g.t), r2(g.ph)])]);
+    for (const cl of NET.clients.values()) rtSend(cl.dc, it); }
 }
 function showCode() {
   if (NET.role !== 'host') { codeTag.classList.add('hidden'); return; }
@@ -3806,6 +4020,9 @@ function clientMsg(m) {
 function clientRt(d) {
   if (typeof d !== 'string') return;
   let a; try { a = JSON.parse(d); } catch (e) { return; }
+  if (a[0] === 'it' && race && race.client) { const RC = race;
+    RC.shots = a[1].map(([x, y, vx, vy, k]) => ({ x, y, vx, vy, col: (RC.cars[k] || {}).color }));
+    RC.oils = a[2].map(([x, y, r, t, rot]) => ({ x, y, r, t, rot })); RC.gifts = a[3].map(([x, y, t, ph]) => ({ x, y, t, ph })); return; }
   if (a[0] !== 's' || !race || !race.client) return;
   if (a.length !== SNAP_G + race.cars.length * SNAP_C) return;
   if (a[1] <= NET.lastSeq) return;   // veraltet (ungeordneter Kanal)
@@ -3875,7 +4092,7 @@ function clientInterp(now) {
     c.vx = L(o + 3); c.vy = L(o + 4);
     c.x = L(o) + c.vx * ex; c.y = L(o + 1) + c.vy * ex; c.a = A[o + 2] + da * f;
     c.prog = L(o + 5); c.idx = B[o + 6]; c.dmg = B[o + 7]; c.tire = B[o + 8]; c.broken = B[o + 9]; c.pit = B[o + 10]; c.pitT = B[o + 11];
-    c.done = !!(B[o + 12] & 1); c.boost = B[o + 12] & 2 ? 1 : 0; c.finishT = B[o + 13]; c.accN = B[o + 14]; c.st = L(o + 15);
+    c.done = !!(B[o + 12] & 1); c.boost = B[o + 12] & 2 ? 1 : 0; c.finishT = B[o + 13]; c.accN = B[o + 14]; c.st = L(o + 15); c.ammo = B[o + 16]; c.oil = B[o + 17] & 7; c.spin = B[o + 17] & 8 ? (c.spin || {}) : null;
   });
   while (S.length > 2 && S[1][2] < rt - 200) S.shift();
   return true;
@@ -3911,29 +4128,41 @@ function renderClient() {
   const lw = RC.lw, L = RC.carL, Wd = RC.carW, me = RC.me >= 0 ? RC.cars[RC.me] : null;
   if (me) { ctx.beginPath(); ctx.arc(me.x, me.y, L * 0.85, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,0.13)'; ctx.fill(); ctx.lineWidth = Math.max(1.5 / z * DPR, L * 0.05); ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.setLineDash([L * 0.22, L * 0.16]); ctx.stroke(); ctx.setLineDash([]); }
   const under = RC.cars.filter(c => RC.under[c.idx]), over = RC.cars.filter(c => !RC.under[c.idx]);
+  drawItemsUnder();
   for (const c of under) drawCar(c, L, Wd, lw, RC.clock);
   if (RC.br) { layer(RC.br); wT(); }
   for (const c of over) drawCar(c, L, Wd, lw, RC.clock);
+  drawItemsOver();
+  if (RC.phase !== 'done') for (const c of RC.cars) if (!c.bot && !c.done) drawAmmo(c);
   for (const p of RC.parts) { const a = 1 - p.t / p.life; ctx.fillStyle = `rgba(${p.col[0]},${p.col[1]},${p.col[2]},${(a * 0.7).toFixed(3)})`; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, TAU); ctx.fill(); }
   for (const c of RC.cars) if (c.pit > 0) drawPitRing(c, 1 - c.pit / (c.pitT || 1), lw);
   drawFx();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
-const VIB = { hit: m => [Math.round(25 + 45 * clamp(m, 0, 1))], drift: () => [12], boost: () => [45], overtake: () => [15, 40, 15], lap: () => [25, 50, 25], lastlap: () => [40, 60, 40], finish: () => [60, 60, 140], beep: () => [20], go: () => [90] };
+const VIB = { spin: () => [60, 40, 60, 40, 60], gift: () => [15, 30, 15], shoot: () => [12], hit: m => [Math.round(25 + 45 * clamp(m, 0, 1))], drift: () => [12], boost: () => [45], overtake: () => [15, 40, 15], lap: () => [25, 50, 25], lastlap: () => [40, 60, 40], finish: () => [60, 60, 140], beep: () => [20], go: () => [90] };
 // Dauer-Rückmeldung am Handy wie beim Gamepad und Lenkrad: Fahrbahn ganz sachte (je schneller, desto dichter), Rasen deutlich,
 // Drift und durchdrehende Räder dazwischen. Die Vibrations-Schnittstelle kennt nur an/aus: Stärke = Pulslänge, Dichte = Abstand.
 // Ereignis-Muster (Treffer, Runde, Ziel …) haben Vorrang. Android (Browser und App); iPhone bietet Webseiten keine Vibration.
+// Vibrieren am Handy: iOS-App über den Hüllen-Baustein (ObstacleShell.vibrate), sonst Vibration API.
+// Lehnt der Browser ab (Rückgabe false, z. B. ohne vorheriges Antippen), einmal Hinweis; Ergebnis geht zur Aufzeichnung an den Host.
+const shellVib = () => { const o = window.ObstacleShell; return o && typeof o.vibrate === 'function' ? v => o.vibrate(v) : null; };
+function vibrateC(pt) {
+  let ok = false; const sh = shellVib();
+  try { if (sh) { sh(JSON.stringify(Array.isArray(pt) ? pt : [pt])); ok = true; } else if (navigator.vibrate) ok = navigator.vibrate(pt) !== false; } catch (e) {}
+  if (NET.vibRep === undefined || (ok && !NET.vibRep)) { NET.vibRep = ok; try { sendCtl(NET.conn, { t: 'diag', k: 'vib', ok, api: !!navigator.vibrate, shell: !!sh, ua: navigator.userAgent }); } catch (e) {} }
+  if (!ok && !NET.vibHint) { NET.vibHint = true; if (!navigator.vibrate && !sh) return; toast('📳 Vibration: einmal auf den Bildschirm tippen, dann kann der Browser vibrieren.', 5000); }
+}
 function clientHaptics(dt) {
-  const RC = race, me = RC && RC.me >= 0 ? RC.cars[RC.me] : null; if (!me || !navigator.vibrate) return;
+  const RC = race, me = RC && RC.me >= 0 ? RC.cars[RC.me] : null; if (!me || !(navigator.vibrate || shellVib())) return;
   const now = performance.now(), running = RC.clock >= COUNT && RC.phase !== 'done';
   if (!running || me.done || me.pit > 0 || now < (NET.vibUntil || 0) || now < (NET.vibNext || 0)) return;
   const fr = clamp(Math.hypot(me.vx, me.vy) / RC.vmax, 0, 1); if (fr < 0.04) return;
   const grass = RC.mask && surfAt(me.x, me.y) === 1;
-  let on = 4 + 5 * fr, gap = 260 - 170 * fr;                                  // Fahrbahn: 4–9 ms alle 260–90 ms
+  let on = 10 + 4 * fr, gap = 420 - 260 * fr;                                 // Fahrbahn: 10–14 ms alle 420–160 ms (kürzer spüren viele Handys nicht)
   if ((me.accN || 0) > 0.55 && fr < 0.35) { on = 10; gap = 60; }               // Anfahren mit durchdrehenden Rädern
   if (grass) { on = 14 + 16 * fr; gap = 45; }                                  // Rasen rubbelt
   if (me.broken > 0) { on = 30; gap = 70; }
-  try { navigator.vibrate(Math.round(on)); } catch (e) {}
+  vibrateC(Math.round(on));
   NET.vibNext = now + on + gap;
 }
 function clientEvents() {
@@ -3942,7 +4171,7 @@ function clientEvents() {
   for (const e of evs) {
     if (e.c && e.c !== me) continue;   // nur eigene Ereignisse (und Start-Signale) am Handy
     if (sndOn()) try { playEvent(e); } catch (err) {}
-    const vb = VIB[e.type]; if (vb && navigator.vibrate) try { const pt = vb(e.mag); navigator.vibrate(pt); NET.vibUntil = performance.now() + pt.reduce((a, b) => a + b, 0) + 20; } catch (err) {}
+    const vb = VIB[e.type]; if (vb) { const pt = vb(e.mag); vibrateC(pt); NET.vibUntil = performance.now() + pt.reduce((a, b) => a + b, 0) + 20; }
   }
 }
 function clientEngine(on) {
@@ -4201,6 +4430,27 @@ document.body.classList.toggle('proj', state.mode === 'proj');
   addEventListener('pointermove', e => { if (e.pointerType === 'mouse') wake(); }, { passive: true }); addEventListener('pointerdown', wake, { passive: true }); wake(); }
 resize();
 homeInit();
+/* ---------- App-Empfehlung auf der Startseite (v7.14) ----------
+   Im Browser (nicht in einer App-Hülle) wird das Betriebssystem erkannt und die passende App mit direktem Download empfohlen.
+   Die Dateien liegen im Repo (GitHub „raw“). iPhone/iPad: keine Direktinstallation möglich (App muss am Mac gebaut werden).
+   „✕“ blendet die Empfehlung auf diesem Gerät dauerhaft aus. */
+(function appHint() {
+  if (SHELL) return;
+  try { if (localStorage.getItem('obstacleracer.appHint') === 'no') return; } catch (e) {}
+  const ua = navigator.userAgent, RAW = 'https://github.com/flo199213/ObstacleRacer/raw/main/apps/';
+  const tv = /Android/i.test(ua) && /\bTV\b|AFT|BRAVIA|XGIMI|Leanback|GoogleTV|SMART-TV|Android TV/i.test(ua);
+  const ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  let h = null;
+  if (tv) h = { t: '📺 Als App für Android TV / Beamer', d: 'Startet im Vollbild, bedienbar mit der Fernbedienung, holt sich Updates selbst.', url: RAW + 'android-tv/dist/ObstacleRacer-AndroidTV.apk', btn: 'App herunterladen (APK)', n: 'Nach dem Download öffnen und „Installieren“ tippen; beim ersten Mal die Installation aus dieser Quelle erlauben.' };
+  else if (/Android/i.test(ua)) h = { t: '📲 Als Android-App', d: 'Vollbild, Vibration, Bluetooth-Lenkrad – und Updates kommen automatisch.', url: RAW + 'android-phone/dist/ObstacleRacer-Android.apk', btn: 'App herunterladen (APK)', n: 'Nach dem Download öffnen und „Installieren“ tippen; beim ersten Mal die Installation aus dieser Quelle erlauben.' };
+  else if (/Windows NT/i.test(ua) && !/Phone/i.test(ua)) h = { t: '🖥️ Als Windows-App', d: 'Eine Datei, ohne Installation: Vollbild, Bluetooth-Lenkrad, Aufzeichnungen; Updates kommen automatisch.', url: RAW + 'windows/dist/ObstacleRacer.exe', btn: 'ObstacleRacer.exe herunterladen', n: 'Datei starten. Falls Windows warnt: „Weitere Informationen“ → „Trotzdem ausführen“.' };
+  else if (ios) h = { t: '🍎 iPhone / iPad', d: 'Eine direkt installierbare App gibt es für iOS nicht (Apple erlaubt das nur über den App Store oder am Mac gebaut). Tipp: Teilen → „Zum Home-Bildschirm“ startet das Spiel wie eine App.', url: null };
+  if (!h) return;
+  const box = document.getElementById('hApp');
+  box.innerHTML = `<button class="x" aria-label="Ausblenden">✕</button><b>${h.t}</b>${h.d}` + (h.url ? `<br><a class="dl" href="${h.url}" target="_blank" rel="noopener" download>⬇ ${h.btn}</a><small>${h.n}</small>` : '');
+  box.querySelector('.x').onclick = e => { e.stopPropagation(); box.classList.add('hidden'); try { localStorage.setItem('obstacleracer.appHint', 'no'); } catch (x) {} };
+  box.classList.remove('hidden');
+})();
 /* ---------- Fernbedienungs-Zeiger für TV-Hüllen (Android TV, Samsung/Tizen) ----------
    Die Hüllen reichen nur Tasten weiter (Android: ObstacleShell.keys(true) → window.ObstacleKeys; Tizen: normale
    keydown-Ereignisse) und lösen auf Wunsch echte Finger-Drücke aus (ObstacleShell.touch). Alles andere steht hier:

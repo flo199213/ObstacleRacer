@@ -147,12 +147,12 @@ von oben im Comic-Stil** generiert.
     - **Absturz / Totalschaden:** harter Schlag, danach ist das Lenkrad schlaff und rubbelt langsam (8 Hz), solange das Auto raucht.
     - Vor dem Start, in der Box und im Ziel nur Rückstellkraft. Nach dem Rennen und ohne Daten (> 0,5 s) schaltet der ESP auf seine eigene leichte Rückstellung zurück.
 
-28. **Schießen und Ablegen** (vorbereitet, noch ohne Wirkung) an allen Steuerungen:
+28. **Schießen und Ablegen** an allen Steuerungen (seit v7.14 mit Wirkung, siehe Anforderung 37):
     - Tastatur 1: **Strg links** schießen, **Shift links** ablegen. Tastatur 2: **Strg rechts** / **Shift rechts**.
-    - Gamepad: **R2** schießen, **L2** ablegen. Dafür liegen Gas und Bremse jetzt auf **A / R1 / Steuerkreuz hoch / Stick hoch** bzw. **B / X / L1 / runter** (vorher RT/LT).
+    - Gamepad (seit v7.11 PlayStation-Profil): **✕** schießen, **○** ablegen; R2/L2 sind Gas/Bremse.
     - Handy: eigene Knöpfe Feuer/Ablegen (Tasten- und Joystick-Ansicht); Handy mit Tastatur: Strg/Shift.
     - Lenkrad: zwei Daumentaster hinten am Kopf, **A** schießen, **B** ablegen (Byte 6 der Eingabe, Bit 0/1). Im Windows-Gamepad-Modus des ESP sind es Knopf 1 (A) und 2 (B).
-    - Ausgelöst wird beim Drücken (Flanke) über `carActions()` → `carAction(c, 'fire' | 'drop')`; dort kommt später die Wirkung hin (bisher nur Zähler `c.acts`).
+    - Ausgelöst wird beim Drücken (Flanke) über `carActions()` → `carAction(c, 'fire' | 'drop')` (Zähler `c.acts` bleibt für Tests).
     - Damit Strg+W den Tab nicht schließt: im Vollbild Keyboard-Lock (Chromium), sonst fragt der Browser während eines Rennens vor dem Verlassen nach (`beforeunload`). Strg+S/D usw. werden im Rennen abgefangen.
 
 29. **Native App-Hüllen** (Ordner `apps/`): Android TV (XGIMI Halo), Android-Smartphone, iPhone, Windows, Samsung Smart TV (Tizen).
@@ -241,6 +241,18 @@ von oben im Comic-Stil** generiert.
         - Beim Rennende `reset()` (`padFFBOff`).
       - Höchsttempo: `vmax = hw0 · 6,5 · vmaxF`, `vmaxF = clamp(1,04 + 0,18 · (Geradenanteil − 0,2), 1,04, 1,2)`. Geradenanteil = Anteil der Streckenpunkte mit Radius > 8 Wagenlängen (gemessen über ~1,5 Wagenlängen). Typisch: kurvig (20 %) ×1,04, gemischt (30 %) ×1,06, Oval (60–66 %) ×1,11–1,12. Die Bots fahren relativ zu `vmax` und werden mit schneller. `straight` und `vmaxF` stehen in der Aufzeichnung unter `meta.track`.
     - **Lenkrad in der Windows-App:** WebView2 hat kein Web Bluetooth. Die Windows-Hülle bekommt deshalb denselben allgemeinen Bluetooth-Baustein wie Android (Hülle 2). Einmal die exe ersetzen; sie bleibt eine einzige portable Datei.
+
+37. **Waffen, Wiesen, App-Empfehlung, Vibration überall (v7.14, 2027-01-01):**
+    - **Schießen** (`WPN`, `carAction`, `weaponsUpdate`): 5 Schuss, lädt nach (1 Schuss je 4 s). Das Geschoss kommt vorne aus dem Auto (1,7 · vmax plus halbes Eigentempo), fliegt in kleinen Schritten (kein Tunneln), prallt bis zu 6-mal an Banden, Hindernissen und Korridorgrenzen ab (Normale aus 8 Nachbarpunkten geschätzt, Spiegelung) und schlägt beim 7. Kontakt ein (`impactFx`). Trifft es vorher ein Auto (Abstand < 0,42 WL; der Schütze ist 0,35 s sicher), dreht sich dieses. Lebensdauer höchstens 5 s.
+    - **Ölflecken:** Ablegen nur mit Vorrat (höchstens 3) aus **Geschenken**: goldene, leuchtende, hüpfende Pakete, tauchen alle 7–14 s an zufälliger Stelle der Fahrbahn auf (höchstens 3, nicht nahe Start/Autos/Öl, nicht unter Brücken), verschwinden nach 22 s (blinken vorher). Der Fleck liegt 0,75 WL hinter dem Auto, hält 30 s (verblasst am Ende), der Leger ist 1,2 s sicher.
+    - **Dreher** (`spinStart`, `spinStep`): 1,6 s, 2 Umdrehungen, schnell los und auslaufend; Endwinkel = Ausgangswinkel ± 10° (zufällig). Die Physik läuft mit Blick in Fahrtrichtung und leichtem Schub (`SPIN_INPUT` 0,3), deshalb bleibt die Bewegungsrichtung erhalten (gemessen 0,2–1,4° Abweichung auf der Geraden, ~80 % Tempo danach). Während des Drehens keine Eingaben. Lenkrad/Gamepad bekommen einen Stoß, das Handy ein Muster.
+    - Anzeige am Auto (nur Spieler, `drawAmmo`): 5 Punkte (der nächste Schuss füllt sich als Tortenstück), dahinter Öltropfen für den Vorrat. Klänge: shoot, bounce, impact, spin, oil, gift.
+    - Bots (`botArms`): schießen selten auf ein Auto knapp vor sich (Winkel < 8°, < 7 WL, je nach Stärke 8–25 % je Gelegenheit, danach 2,5–5 s Pause), legen Öl, wenn jemand dicht folgt.
+    - Netz: Host rechnet alles. Schnappschuss hat je Auto zusätzlich Munition und Öl-Vorrat (+8 = dreht sich), `SNAP_C` 18. Gegenstände als eigene Nachricht `['it', Geschosse, Öl, Geschenke]` über den schnellen Kanal (~30/s, nur wenn es welche gibt).
+    - **Saubere Bande statt überlappender Wiesen** (`fixGrass`): Reicht der Rasen einer Seite in den Bereich eines anderen Abschnitts oder bleibt nur ein dünner Streifen (< 0,25 Fahrbahnbreite, typisch Kurven-Innenseite), entfällt er; Übergänge weich (Minimum ±3 Punkte + Glättung, Reste < 0,2 Breite → 0). Einmal je Strecke (`t.gFix`), im Generator und beim Rennstart älterer Strecken. Geprüft an einer Haarnadel (innen 0, außen voll) und auf kleinen, schweren Strecken (Bots kommen durch).
+    - **App-Empfehlung auf der Startseite** (`appHint`, nur im Browser): Android-Handy → APK, Android TV/Beamer → TV-APK, Windows → exe, jeweils als direkter Download von GitHub (raw, neuer Tab) mit kurzer Installationshilfe. iPhone/iPad: Hinweis, dass es keine Direktinstallation gibt, dafür „Zum Home-Bildschirm“. Mac/Linux: nichts. „✕“ blendet dauerhaft aus (`obstacleracer.appHint`).
+    - **Vibration:** Gamepad-Fahrbahn leiser (schwacher Motor 0,012–0,04). Handy: Fahrbahnpulse 10–14 ms alle 420–160 ms (kürzere spüren viele Handys nicht); Aufruf über `vibrateC`, der die iOS-Hülle (`ObstacleShell.vibrate`) oder die Vibration API nimmt. Lehnt der Browser ab, einmal ein Hinweis; das Ergebnis (`ok`, API vorhanden, Browserkennung) geht als `diag` an den Host und steht in dessen Aufzeichnung (`clientDiag`). Ursache „Android-Browser vibriert nicht“ noch unbestätigt.
+    - **iOS-Hülle 2:** allgemeiner Baustein `ObstacleShell.vibrate(JSON-Muster)` über Core Haptics (kurze Pulse als Tipp, längere als Dauer-Vibration, Stärke nach Länge), sonst `UIImpactFeedbackGenerator`. Nicht gebaut/getestet (kein Mac in der Session).
 
 ## Entscheidungen
 | Datum | Entscheidung | Begründung |
@@ -670,6 +682,12 @@ Der ESP rechnet daraus das Motormoment (Anteile von −1…1, Summe begrenzt): `
   - Beitreten per Code, Spieler erscheint in der Lobby, Rennstart erreicht das Handy, Gas und Lenken per Touch steuern das Auto auf dem Host.
   - Zustandsbilder im Abstand von 16,7 ms; die Handy-Position weicht nur wenige Pixel (≈ 35 ms Puffer) vom Host ab.
   - Kicken, Umbenennen, Beitritt während des Rennens („pending“ beim Host, Zuschauen am Handy, danach in der Liste), Verbindungsabbruch mit automatischem Wiederverbinden (Auto bleibt), Neuladen des Hosts (Handy kommt von selbst zurück), Ergebnisbild am Handy.
+  - Version 7.14: Anforderung 37. Getestet:
+    - Rennen mit 5 Bots: 8–25 Schüsse, Abpraller, Einschläge, Dreher, Geschenke und Öl ohne Fehler; Dreher auf der Geraden: Endwinkel −8,3/−7,6/−1,4°, Fahrtrichtung bleibt, ~80 % Tempo. Bilder von Geschenk, Öl, Geschoss und Munitionsanzeige geprüft.
+    - Handy sieht Geschosse, Munition und Vorrat; Handy-Pulse 10–21 ms.
+    - `fixGrass`: Haarnadel innen 0 / außen 25; kleine und mittlere schwere Strecke, Bots fahren 2 Runden durch.
+    - App-Empfehlung: Android, Android TV, Windows, iPhone richtig, Mac keine, in der App-Hülle keine, „✕“ bleibt gespeichert.
+    - Regressionstests bestehen; Bots (nur Bots, großes Oval mit Waffen): Leicht 40–49 s, Mittel 36–39 s, Schwer 33–35 s.
   - Version 7.13.1: Keine Geräteauswahl für Controller, die schon selbst vibrieren (Wunsch des Nutzers). `padVibSelf(g)` ist wahr bei `vibrationActuator` und entweder Nicht-Sony-Kennung (Xbox, Switch …) oder einer Original-Sony-Produktkennung (`PS_ORIG`: 05c4, 09cc, 0ba0, 0ce6, 0df2). Sony mit unbekanntem Produkt oder ohne `vibrationActuator` (typisch für Nachbauten) → Auswahl wie bisher. Ein schon freigegebenes HID-Gerät wird weiter bevorzugt (`psFor`). Geprüft: Nachbau → Fenster, Xbox und DS4 original → kein Fenster.
   - Version 7.13: Joysticks als Standard am Handy, Dauer-Vibration am Handy, sachtes Fahrbahn-Feedback überall.
     - Handy: `CMODE` startet mit `'stick'`; nur wer selbst auf Tasten umgeschaltet hat (`obstacleracer.cmode = 'btn'`), behält Tasten.

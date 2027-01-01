@@ -2,9 +2,10 @@
 // Beim Start kurz online nach einer neuen Version suchen; was länger dauert, läuft weiter und gilt beim nächsten Start.
 import UIKit
 import WebKit
+import CoreHaptics
 
 final class ShellViewController: UIViewController, WKScriptMessageHandler, WKUIDelegate, WKNavigationDelegate {
-    static let shellVersion = 1
+    static let shellVersion = 2   // 2: vibrate(Muster) über die Taptic Engine
     static let publicUrl = "https://flo199213.github.io/ObstacleRacer/"
     static let startWait: TimeInterval = 4
 
@@ -14,6 +15,7 @@ final class ShellViewController: UIViewController, WKScriptMessageHandler, WKUID
     private var active: WebUpdater.Active!
     private var pending: String?
     private var lockLandscape = false
+    private var haptics: CHHapticEngine?
 
     override var prefersStatusBarHidden: Bool { true }
     override var prefersHomeIndicatorAutoHidden: Bool { true }
@@ -99,7 +101,7 @@ final class ShellViewController: UIViewController, WKScriptMessageHandler, WKUID
             + "\"pending\":\(q(pending)),\"publicUrl\":\(q(Self.publicUrl)),\"updateUrl\":\(q(updater.baseUrl()))}"
         return "(function(){var I=\(q(info));function P(fn,a){try{webkit.messageHandlers.shell.postMessage({fn:fn,arg:a==null?null:String(a)});}catch(e){}}"
             + "window.ObstacleShell={info:function(){return I;},restart:function(){P('restart');},setOrientation:function(o){P('setOrientation',o);},"
-            + "setUpdateUrl:function(u){P('setUpdateUrl',u);return '';},exit:function(){}};})();"
+            + "setUpdateUrl:function(u){P('setUpdateUrl',u);return '';},vibrate:function(p){P('vibrate',p);},exit:function(){}};})();"
     }
 
     // MARK: Schnittstelle zur Web-App
@@ -118,8 +120,45 @@ final class ShellViewController: UIViewController, WKScriptMessageHandler, WKUID
             }
         case "setOrientation": setOrientation(arg == "landscape")
         case "setUpdateUrl": try? updater.setBaseUrl(arg)
+        case "vibrate": vibrate(arg)
         default: break
         }
+    }
+
+    // Allgemeiner Baustein: Vibrationsmuster wie bei navigator.vibrate, als JSON-Liste [an, aus, an, …] in ms.
+    // iPhones geben Webseiten keine Vibration; hier übernimmt die Taptic Engine (Core Haptics). Kurze Pulse (< 30 ms) werden
+    // als einzelner Tipp gespielt, längere als Dauer-Vibration; die Stärke wächst mit der Länge (10 ms leicht … ≥ 95 ms voll).
+    private func vibrate(_ json: String?) {
+        guard let d = json?.data(using: .utf8), let raw = try? JSONSerialization.jsonObject(with: d) as? [Any] else { return }
+        let arr = raw.compactMap { ($0 as? NSNumber)?.doubleValue }
+        guard !arr.isEmpty else { return }
+        if CHHapticEngine.capabilitiesForHardware().supportsHaptics {
+            do {
+                if haptics == nil {
+                    let e = try CHHapticEngine()
+                    e.isAutoShutdownEnabled = true
+                    e.resetHandler = { [weak self] in try? self?.haptics?.start() }
+                    haptics = e
+                }
+                try haptics?.start()
+                var events: [CHHapticEvent] = []
+                var t = 0.0
+                for (i, ms) in arr.enumerated() {
+                    let dur = max(0, ms) / 1000
+                    if i % 2 == 0 && dur > 0 {
+                        let p = [CHHapticEventParameter(parameterID: .hapticIntensity, value: Float(min(1, 0.25 + dur * 8))),
+                                 CHHapticEventParameter(parameterID: .hapticSharpness, value: 0.5)]
+                        events.append(dur < 0.03 ? CHHapticEvent(eventType: .hapticTransient, parameters: p, relativeTime: t)
+                                                 : CHHapticEvent(eventType: .hapticContinuous, parameters: p, relativeTime: t, duration: dur))
+                    }
+                    t += dur
+                }
+                if let e = haptics, !events.isEmpty { try e.makePlayer(with: CHHapticPattern(events: events, parameters: [])).start(atTime: CHHapticTimeImmediate) }
+                return
+            } catch { NSLog("ObstacleShell Haptik: \(error)") }
+        }
+        let g = UIImpactFeedbackGenerator(style: arr[0] >= 40 ? .heavy : arr[0] >= 20 ? .medium : .light)
+        g.impactOccurred()
     }
 
     private func setOrientation(_ landscape: Bool) {

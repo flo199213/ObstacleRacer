@@ -9,7 +9,7 @@ Auch die Bedienung (Fernbedienungs-Zeiger, Scrollen, Greifen, Zurück, Beenden) 
 | Android TV (z. B. XGIMI Halo) | `android-tv/dist/ObstacleRacer-AndroidTV.apk` | `android-tv/build.sh` oder Android Studio |
 | Android-Handy/-Tablet | `android-phone/dist/ObstacleRacer-Android.apk` | `android-phone/build.sh` oder Android Studio |
 | Windows 10/11 | `windows/dist/ObstacleRacer.exe` (eine Datei, portabel, Version 2.1) | `windows/build.sh` (.NET-SDK 8) |
-| iPhone/iPad | – (muss auf einem Mac gebaut werden) | `ios/`: `brew install xcodegen && xcodegen`, dann in Xcode |
+| iPhone/iPad | – (muss auf einem Mac gebaut werden; Hülle 2 mit Vibration über die Taptic Engine) | `ios/`: `brew install xcodegen && xcodegen`, dann in Xcode |
 | Samsung Smart TV (Tizen, ab Modelljahr 2022) | `samsung-tv/dist/ObstacleRacer-SamsungTV-unsigniert.wgt` (muss mit deinem Samsung-Zertifikat signiert werden) | `samsung-tv/build.sh` |
 
 ## Android TV (XGIMI Halo)
