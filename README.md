@@ -670,6 +670,7 @@ Der ESP rechnet daraus das Motormoment (Anteile von −1…1, Summe begrenzt): `
   - Beitreten per Code, Spieler erscheint in der Lobby, Rennstart erreicht das Handy, Gas und Lenken per Touch steuern das Auto auf dem Host.
   - Zustandsbilder im Abstand von 16,7 ms; die Handy-Position weicht nur wenige Pixel (≈ 35 ms Puffer) vom Host ab.
   - Kicken, Umbenennen, Beitritt während des Rennens („pending“ beim Host, Zuschauen am Handy, danach in der Liste), Verbindungsabbruch mit automatischem Wiederverbinden (Auto bleibt), Neuladen des Hosts (Handy kommt von selbst zurück), Ergebnisbild am Handy.
+  - Version 7.13.1: Keine Geräteauswahl für Controller, die schon selbst vibrieren (Wunsch des Nutzers). `padVibSelf(g)` ist wahr bei `vibrationActuator` und entweder Nicht-Sony-Kennung (Xbox, Switch …) oder einer Original-Sony-Produktkennung (`PS_ORIG`: 05c4, 09cc, 0ba0, 0ce6, 0df2). Sony mit unbekanntem Produkt oder ohne `vibrationActuator` (typisch für Nachbauten) → Auswahl wie bisher. Ein schon freigegebenes HID-Gerät wird weiter bevorzugt (`psFor`). Geprüft: Nachbau → Fenster, Xbox und DS4 original → kein Fenster.
   - Version 7.13: Joysticks als Standard am Handy, Dauer-Vibration am Handy, sachtes Fahrbahn-Feedback überall.
     - Handy: `CMODE` startet mit `'stick'`; nur wer selbst auf Tasten umgeschaltet hat (`obstacleracer.cmode = 'btn'`), behält Tasten.
     - Handy-Vibration wie Gamepad und Lenkrad (`clientHaptics`): Die Vibrations-Schnittstelle kennt nur an/aus, deshalb Stärke = Pulslänge, Dichte = Abstand.

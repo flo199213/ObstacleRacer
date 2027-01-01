@@ -2551,9 +2551,18 @@ async function psRequest() {
 // schon selbst vibrieren kann (Xbox & Co. über die Gamepad-Schnittstelle), fragt der Browser einmalig nach dem Gerät.
 // Das Auswahlfenster darf der Browser nur direkt nach einem Klick zeigen: beim Antippen „Verbinden“ sofort, beim Verbinden per
 // Tastendruck am Controller mit dem nächsten Klick (z. B. „Fertig“). Einmal gewählt, merkt sich der Browser das Gerät für immer.
+// Vibriert der Controller schon selbst über die Gamepad-Schnittstelle (v7.13.1, Wunsch des Nutzers), entfällt die Geräteauswahl:
+// Xbox/XInput, Switch & Co. mit vibrationActuator sowie Original-PS-Controller, die Chrome an der Sony-Kennung erkennt
+// (DualShock 4 05c4/09cc, Funkadapter 0ba0, DualSense 0ce6, DualSense Edge 0df2). Sony-Kennung mit unbekanntem Produkt oder
+// ganz ohne vibrationActuator (typisch für Nachbauten) → Auswahl wie bisher.
+const PS_ORIG = /05c4|09cc|0ba0|0ce6|0df2/i;
+function padVibSelf(g) {
+  const va = g.vibrationActuator; if (!va || typeof va.playEffect !== 'function') return /xbox|xinput|045e/i.test(g.id);
+  return !/054c/i.test(g.id) || PS_ORIG.test(g.id);
+}
 function psAuto(g, click) {
-  if (!navigator.hid || !navigator.hid.requestDevice || PSHID.devs.length >= myPads().filter(p => !/xbox|xinput|045e/i.test(p.id)).length) return;
-  if (/xbox|xinput|045e/i.test(g.id)) return;
+  if (!navigator.hid || !navigator.hid.requestDevice || PSHID.devs.length >= myPads().filter(p => !padVibSelf(p)).length) return;
+  if (padVibSelf(g)) return;
   const go = () => psRequest().catch(() => {});
   if (click) return go();
   const once = e => { removeEventListener('click', once, true); go(); };
