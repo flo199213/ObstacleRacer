@@ -173,6 +173,12 @@ von oben im Comic-Stil** generiert.
     - **Ton-Knopf am Handy:** Der Ton-Knopf des Beamers erschien am Handy im Rennen (besonders nach Vollbild) riesig über allem. Am Handy gibt es nur die eigenen Knöpfe.
     - **Wiese im Bild:** Bei „Groß“ liegen Fahrbahn, Curbs und Wiese innerhalb des Bildes. Nur wenn der Generator sonst keine gültige Runde findet, darf die Wiese hinausragen.
 
+32. **Nachbesserungen 2027-01-01 (3):**
+    - **Symbol „App beenden“:** Das Zeichen ⏻ fehlt in den Android-TV-Schriften (erschien als Kästchen mit X). Es ist jetzt eine kleine SVG-Grafik (`POW_SVG`).
+    - **Greifen am TV ohne Menüs:** Beim Greifen (Doppel-OK) darf die Seite kein langes Drücken erkennen. Die Hülle setzt dafür `window.__tvGrab`, `startLP()` löst dann nicht aus.
+    - **Lenkung wie ein Auto:** Die Lenkeingabe ist ein Lenkwinkel. Im Stand dreht sich das Auto nicht; erst wenn es rollt, fährt es einen Bogen (kleinster Wendekreis ≈ 1,2 Wagenlängen, ab etwa halbem Tempo volle Drehrate).
+    - **Besserer Motorklang:** nachgebildeter Vierzylinder mit 4-Gang-Getriebe (Drehzahl steigt, beim Hochschalten Abfall mit kurzer Zugkraftpause), Klangfarbe nach Last (unter Gas kräftig und rau, ohne Gas gedämpft). Gleiche Klangerzeugung am Beamer und am Handy.
+
 ## Entscheidungen
 | Datum | Entscheidung | Begründung |
 |---|---|---|
@@ -203,6 +209,8 @@ von oben im Comic-Stil** generiert.
 | 2026-12-10 | Rennen: Befahrbarkeit über eine Oberflächenmaske aus einem Offscreen-Render statt über Geometrie | Bande, Rasen, Boxengasse und Mauer stimmen dadurch pixelgenau mit dem Bild überein, auch bei Brücke und Teilen |
 | 2026-12-10 | Arcade-Fahrphysik (Längs- und Quergeschwindigkeit getrennt, Haftung dämpft das Rutschen) mit festen 1/120-s-Teilschritten | Gut steuerbar mit Tastatur und Gamepad, unabhängig von der Bildrate |
 | 2026-12-10 | Rundenzählung über den Fortschritt entlang der Streckenpunkte (lokale Suche um den letzten Index) | Robust bei Abkürzungen über Rasen und an der Brücke (Kreuzung) |
+| 2027-01-01 | Motorklang rein synthetisch (Web Audio), keine Aufnahmen: PeriodicWave-Zündpuls + halbe Ordnung + im Zündtakt moduliertes Rauschen → Sättigung → Auspuff-Resonanz → Tiefpass; virtuelles 4-Gang-Getriebe (`GEARS`, `engGear`), Steuerung in `engDrive()` | Keine Dateien und Lizenzen nötig, klingt mit Drehzahl, Last und Schalten lebendig; Obergrenze über den Motor-Bus bleibt |
+| 2027-01-01 | Lenkung: Drehrate = Lenkwinkel × min(1, Tempo / (4,2 · 1,2 Wagenlängen)); keine Mindestdrehung mehr bei Gas/Bremse im Stand | Vorher drehte sich ein stehendes Auto mit Gas auf der Stelle; jetzt fährt es wie ein Auto einen Bogen |
 | 2027-01-01 | Fenster (Rennen-Menü, Einstellungen, Hinweise) suchen sich mit `placePopup()` die nächste Stelle, an der sie kein Bedienelement (`uiKeep()`: Code, QR, Rennen, Vollbild, Ton, Start, Leisten) verdecken. Passt keine volle Höhe, werden sie niedriger und scrollen. Das Kontextmenü (`soft`) darf zur Not überdecken | Einfacher und robuster als feste Ecken: funktioniert bei jeder Bildgröße und jeder Lage von QR-Code und Knopf |
 | 2027-01-01 | Der Vollbild-Knopf weicht jetzt wie QR-Code und Rennen-Knopf aus (`UIP.fs`): Hindernisse, Strecke und Renn-Anzeige halten Abstand zu ihm, auch ohne Mehrspieler | Vorher war nur eine feste Ecke oben rechts gesperrt; im Hochformat kollidierte die Renn-Anzeige damit |
 | 2027-01-01 | TV-Scrollen über den Rand: Die Hülle ruft je Bild per `evaluateJavascript` ein kleines Skript auf (`SCROLL_JS`). Es sucht das scrollbare Element unter dem Zeiger und scrollt, wenn der Zeiger in dessen 44-px-Randstreifen liegt; solange es scrollt, bleibt der Zeiger stehen. Greifen per Doppel-OK | Funktioniert ohne Änderung an der Web-App für jede Liste; Fernbedienungen haben kein Mausrad, und OK + Steuerkreuz gleichzeitig geht nicht |
@@ -555,6 +563,11 @@ Der ESP rechnet daraus das Motormoment (Anteile von −1…1, Summe begrenzt): `
   - Beitreten per Code, Spieler erscheint in der Lobby, Rennstart erreicht das Handy, Gas und Lenken per Touch steuern das Auto auf dem Host.
   - Zustandsbilder im Abstand von 16,7 ms; die Handy-Position weicht nur wenige Pixel (≈ 35 ms Puffer) vom Host ab.
   - Kicken, Umbenennen, Beitritt während des Rennens („pending“ beim Host, Zuschauen am Handy, danach in der Liste), Verbindungsabbruch mit automatischem Wiederverbinden (Auto bleibt), Neuladen des Hosts (Handy kommt von selbst zurück), Ergebnisbild am Handy.
+  - Version 7.3: Symbol „App beenden“, Greifen ohne Menüs, Lenkung, Motorklang (Anforderung 32). Getestet:
+    - Lenkung (`snd/s1.js`, 1 s Eingabe): Lenken im Stand 0° Drehung, 0 Weg. Gas + Lenken: nach 0,25 s 9° auf 18 Einheiten, nach 1 s 86° auf 89 Einheiten (Bogen ≈ 1,2 Wagenlängen). Bremse + Lenken: rollt rückwärts im Bogen. Bot-Rennen werden fertig, etwa 5 % langsamer als vorher.
+    - Motor: Hörprobe offline gerendert (Anfahren, Hochschalten, Bremsen, Gas weg, wieder Gas), keine Fehler. Drehzahl laut Gangberechnung 2000 U/min im Stand bis 6000 bei Höchsttempo, 7000 mit Boost; Schalten bei 30/56/82 % Tempo.
+    - Langes Drücken: normal öffnet es das Menü, mit `__tvGrab` nicht. Beenden-Eintrag mit Symbol in der Windows-Hülle, im Browser und auf iOS keiner.
+    - Regressionstests (Mehrspieler, Handy-Steuerung inkl. Motor am Handy, Rennen, Überlagerungen 30/30) bestehen. TV-APK versionCode 3 (1.2), gleiches Zertifikat.
   - Version 7.2: Keine Überlagerungen, TV-Scrollen, Ton-Knopf am Handy, Wiese im Bild. Getestet:
     - Überlagerungsprüfung (`ov/o2.js`): 6 Bildgrößen (1280×720, 960×540, 1920×1080, 1024×768, Handy quer und hoch) × 5 Hindernis-Lagen (leer, alle Ecken, oben links, oben rechts, alle Ränder); Zustände Einrichtung, mit Strecke, Rennen-Menü, Einstellungen, Hilfe-Fenster, laufendes Rennen. 30 Fälle, 0 Überlagerungen (Rechteck-Schnitt der Bedienelemente untereinander, gegen Hindernis-Umrisse und Fahrbahn; Fenster gegen Bedienelemente, im Bild und scrollbar).
     - Scroll-Skript am Rennen-Menü (Handy quer, 368 von 582 px sichtbar): Mitte scrollt nicht, Rand scrollt bis genau zum Ende und meldet dann „nicht gescrollt“ (Zeiger fährt weiter), Seitenweise-Blättern geht, außerhalb nichts.

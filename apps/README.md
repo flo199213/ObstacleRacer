@@ -24,7 +24,7 @@ Jede App ist eine leere Hülle, die ObstacleRacer im Vollbild ausführt. Sie wir
 - **Kanal +/− bzw. Seite auf/ab** (falls die Fernbedienung sie hat): Liste unter dem Zeiger seitenweise blättern
 - **OK:** tippen
 - **OK gedrückt halten:** langes Drücken (Menü öffnen)
-- **OK zweimal schnell:** Greifen. Der Zeiger bekommt einen roten Punkt, das Steuerkreuz zieht (Hindernisse und Streckenteile verschieben). Das nächste OK lässt los.
+- **OK zweimal schnell:** Greifen. Der Zeiger bekommt einen roten Punkt, das Steuerkreuz zieht (Hindernisse und Streckenteile verschieben). Das nächste OK lässt los. Beim Greifen öffnet sich kein Menü.
 - **Zurück:** Menü schließen, zweimal schnell = App beenden
 - **Menü-Taste:** Zeiger aus. Dann ist das Steuerkreuz wie die Pfeiltasten (damit lässt sich fahren)
 

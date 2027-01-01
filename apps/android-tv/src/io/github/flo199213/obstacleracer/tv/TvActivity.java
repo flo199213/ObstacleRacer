@@ -90,6 +90,7 @@ public class TvActivity extends ShellActivity {
             if (up && isRemote(e)) {
                 cursorOn = !cursorOn;
                 if (pressing) touch(MotionEvent.ACTION_UP);
+                if (grab) setGrabFlag(false);
                 grab = false; dx = dy = 0;
                 cursor.setAlpha(cursorOn ? 1f : 0f);
                 Toast.makeText(this, cursorOn ? "Zeiger an – Steuerkreuz bewegt den Zeiger" : "Zeiger aus – Steuerkreuz = Pfeiltasten (fahren), OK = Enter", Toast.LENGTH_LONG).show();
@@ -107,9 +108,9 @@ public class TvActivity extends ShellActivity {
             case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_NUMPAD_ENTER: case KeyEvent.KEYCODE_BUTTON_A:
                 if (down && e.getRepeatCount() == 0 && !okDown) {
                     okDown = true; showCursor();
-                    if (grab) { grab = false; touch(MotionEvent.ACTION_UP); return true; }   // Greifen beenden
+                    if (grab) { grab = false; touch(MotionEvent.ACTION_UP); setGrabFlag(false); return true; }   // Greifen beenden
                     if (SystemClock.uptimeMillis() - lastTapUp < 400) {                         // Doppeldruck → Greifen
-                        lastTapUp = 0; grab = true; touch(MotionEvent.ACTION_DOWN);
+                        lastTapUp = 0; grab = true; setGrabFlag(true); touch(MotionEvent.ACTION_DOWN);
                         if (!hinted) { hinted = true; Toast.makeText(this, "Greifen – Steuerkreuz zieht, OK lässt los", Toast.LENGTH_SHORT).show(); }
                         return true;
                     }
@@ -175,6 +176,9 @@ public class TvActivity extends ShellActivity {
         });
     }
 
+    /** Die Seite soll beim Greifen kein langes Drücken erkennen (sonst gehen ständig Menüs auf). */
+    private void setGrabFlag(boolean on) { web.evaluateJavascript("window.__tvGrab=" + on, null); }
+
     private void showCursor() { ui.removeCallbacks(autoHide); cursor.setAlpha(1f); }
     private void scheduleHide() { ui.removeCallbacks(autoHide); ui.postDelayed(autoHide, 6000); }
 
@@ -195,7 +199,7 @@ public class TvActivity extends ShellActivity {
         cursor.invalidate();
     }
 
-    @Override protected void onPause() { if (pressing) touch(MotionEvent.ACTION_CANCEL); grab = false; okDown = false; dx = dy = 0; super.onPause(); }
+    @Override protected void onPause() { if (pressing) touch(MotionEvent.ACTION_CANCEL); if (grab) setGrabFlag(false); grab = false; okDown = false; dx = dy = 0; super.onPause(); }
 
     /** Der Zeiger: gelber Comic-Pfeil mit schwarzem Rand; beim Drücken ein Ring. */
     private final class Cursor extends View {
