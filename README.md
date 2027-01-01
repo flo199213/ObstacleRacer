@@ -670,6 +670,11 @@ Der ESP rechnet daraus das Motormoment (Anteile von −1…1, Summe begrenzt): `
   - Beitreten per Code, Spieler erscheint in der Lobby, Rennstart erreicht das Handy, Gas und Lenken per Touch steuern das Auto auf dem Host.
   - Zustandsbilder im Abstand von 16,7 ms; die Handy-Position weicht nur wenige Pixel (≈ 35 ms Puffer) vom Host ab.
   - Kicken, Umbenennen, Beitritt während des Rennens („pending“ beim Host, Zuschauen am Handy, danach in der Liste), Verbindungsabbruch mit automatischem Wiederverbinden (Auto bleibt), Neuladen des Hosts (Handy kommt von selbst zurück), Ergebnisbild am Handy.
+  - Version 7.11.2: Gamepad-Rückmeldung des Nutzers („L2 zu stark, DualShock vibriert nicht, der Controller kann es aber“):
+    - L2 fein dosierbar: `brk = 0,65 · L2^1,7` (halb gedrückt ≈ 0,20, voll 0,65 ≈ Stopp aus Höchsttempo in 0,5 s statt 0,33 s). Steuerkreuz runter = 0,65. Lenkrad und Tastatur unverändert.
+    - Es liefen zwei Vibrationsquellen (`haptics` und `padFFB`), die sich gegenseitig abbrachen. Jetzt nur noch `padFFB`; Treffer (`hitR`) fließen dort in den starken Motor ein.
+    - Diagnose: Knopf „Vibration testen“ je Gamepad im Dialog „Controller verbinden“ (`padVibTest`). Er vibriert 0,7 s voll und meldet, ob Browser/App überhaupt eine Vibrationsschnittstelle (`vibrationActuator`) anbieten und was `playEffect` antwortet; das steht auch in der Aufzeichnung (`padVib`).
+    - Offen: Fehlt die Schnittstelle in einer App-Hülle (vermutlich Android-WebView), bräuchte es einen allgemeinen Hüllen-Baustein, z. B. `ObstacleShell.padVibrate(index, schwach, stark, ms)`, also ein einmaliges Hüllen-Update. Erst nach der Rückmeldung des Tests entscheiden.
   - Version 7.11.1: Startaufstellung sauber hinter der Ziellinie (Wunsch des Nutzers). `gridSlot(t, start, k, m)` rechnet entlang der Strecke: Vorderkante von Kästchen k = halbe Schachbrettbreite + 0,2 WL + (k−1)·0,8 WL, Automitte 0,55 WL dahinter, Seiten abwechselnd. Die Kästchen (1,1 WL lang) und die Autos nutzen dieselbe Rechnung, so steht jedes Auto ganz in seinem Kästchen. Geprüft per Bildschirmfoto; Regressionstests und Bot-Test bestehen.
   - Version 7.11: Gamepad im PlayStation-Profil mit Vibration, Höchsttempo nach Geradenanteil. Getestet:
     - Gamepad: R2 halb gedrückt → Gas 0,5; ✕/○ zählen Schießen/Ablegen; Vibration 34 Aufrufe in 1,5 s, schwach bis 0,68 (Rasen), stark 1,0 (Stoß).
