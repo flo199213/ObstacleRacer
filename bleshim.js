@@ -6,7 +6,9 @@
 (function () {
   'use strict';
   var S = window.ObstacleShell;
-  if (navigator.bluetooth || !S || typeof S.bleScan !== 'function') return;
+  // Die Hülle hat den Baustein: dann immer ihn nutzen – auch wenn die WebView ein navigator.bluetooth mitbringt,
+  // das dort nicht funktioniert (WebView2 unter Windows hat keine Geräteauswahl).
+  if (!S || typeof S.bleScan !== 'function') return;
 
   var reqN = 0, pend = {}, devs = {}, scanL = null;
   var full = function (u) { u = String(u).toLowerCase(); return /^[0-9a-f]{4}$/.test(u) ? '0000' + u + '-0000-1000-8000-00805f9b34fb' : u; };
@@ -138,9 +140,10 @@
     });
   }
 
-  navigator.bluetooth = {
+  var api = {
     getAvailability: function () { return Promise.resolve(!S.bleState || S.bleState() !== '0'); },
     requestDevice: function (opts) { return chooser(opts || {}); },
     _shell: true
   };
+  try { Object.defineProperty(navigator, 'bluetooth', { value: api, configurable: true }); } catch (e) { try { navigator.bluetooth = api; } catch (x) {} }
 })();

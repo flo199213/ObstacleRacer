@@ -1,19 +1,19 @@
 {
  "app": "ObstacleRacer",
  "format": 1,
- "version": "56e9f1d712cc",
+ "version": "453eb0ae4062",
  "minShell": 1,
  "entry": "index.html",
  "files": [
   {
    "path": "anleitung.html",
-   "sha256": "fd762413afa06cef5f5dd003ab74733819a09d1e6b96fadc4a694d46060559ec",
-   "size": 71791
+   "sha256": "9d4ae1543725abcb67410d154d9e23e5536d16e0075361a1b485559ac457cbe5",
+   "size": 71874
   },
   {
    "path": "bleshim.js",
-   "sha256": "8a32ea8c6b7df87428d83a63daebe12e75b69123394afe6d5a8afdc6a3ff3718",
-   "size": 12754
+   "sha256": "0ac603ab3ea5c483ae4ea9d31ec5e90efa8671523bdfb0ba2e13a46fecb454fd",
+   "size": 13075
   },
   {
    "path": "drive.js",
@@ -37,8 +37,8 @@
   },
   {
    "path": "index.html",
-   "sha256": "342e2e1d35521bcfc6604b5ff6beed1759f897b87ba856470b98b62a1b5a2b4b",
-   "size": 304483
+   "sha256": "42e67078d91b2e88e7e89218323ba1b1d932f5e059f7861a83e4c95741f59f29",
+   "size": 315416
   },
   {
    "path": "jsQR.min.js",
@@ -54,6 +54,11 @@
    "path": "qrcode.min.js",
    "sha256": "73aa8364b6d52f263481d554f6ede8b0a2d8dbc548d8a04940c4d2007e66581f",
    "size": 21509
+  },
+  {
+   "path": "rec.js",
+   "sha256": "bc131358fb22327794bf1f467839de3010fc522f5880d729dd46796baa4c8ac2",
+   "size": 5452
   }
  ]
 }

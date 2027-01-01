@@ -16,7 +16,7 @@ namespace ObstacleRacer
 {
     public sealed class ShellForm : Form
     {
-        public const int ShellVersion = 1;
+        public const int ShellVersion = 2;   // 2: Bluetooth-LE-Baustein (ble*) und saveFile
         const string Host = "appassets.obstacleracer";
         const string PublicUrl = "https://flo199213.github.io/ObstacleRacer/";
         const int StartWaitMs = 4000;
@@ -29,6 +29,7 @@ namespace ObstacleRacer
         bool fullscreen;
         Rectangle windowedBounds;
         string injectedScriptId;
+        BleBridge ble;
 
         public ShellForm()
         {
@@ -131,6 +132,8 @@ namespace ObstacleRacer
             };
             core.ContainsFullScreenElementChanged += (s, e) => SetFullscreen(core.ContainsFullScreenElement || fullscreen);
             core.WebMessageReceived += OnMessage;
+            ble = new BleBridge(json => Post("{\"ble\":" + json + "}"));
+            FormClosed += (s, e) => { try { ble.Dispose(); } catch (Exception) { } };
             await LoadActive();
 
             _ = upd.ContinueWith(t =>
@@ -161,10 +164,30 @@ namespace ObstacleRacer
             string info = "{\"platform\":\"windows\",\"shell\":" + ShellVersion + ",\"web\":" + Json.Quote(active.Version) +
                 ",\"source\":" + Json.Quote(active.Source) + ",\"pending\":" + Json.Quote(pending) +
                 ",\"publicUrl\":" + Json.Quote(PublicUrl) + ",\"updateUrl\":" + Json.Quote(updater.BaseUrl()) + "}";
-            return "(function(){if(window.top!==window)return;var I=" + Json.Quote(info) + ";" +
-                "function P(fn,a){try{window.chrome.webview.postMessage(JSON.stringify({fn:fn,arg:a==null?null:String(a)}));}catch(e){}}" +
-                "window.ObstacleShell={info:function(){return I;},restart:function(){P('restart');},setOrientation:function(o){}," +
-                "setUpdateUrl:function(u){P('setUpdateUrl',u);return '';},exit:function(){P('exit');}};})();";
+            return BridgeJs.Build(info, ble != null ? ble.State : "1");
+        }
+
+        void Post(string json)
+        {
+            if (IsDisposed) return;
+            if (InvokeRequired) { try { BeginInvoke((Action)(() => Post(json))); } catch (Exception) { } return; }
+            try { web.CoreWebView2?.PostWebMessageAsString(json); } catch (Exception) { }
+        }
+
+        /// <summary>Aufzeichnung speichern: Ordner „Aufzeichnungen“ neben der exe, sonst im Datenordner.</summary>
+        static string SaveFile(string name, string text)
+        {
+            name = Path.GetFileName(name ?? "aufzeichnung.json");
+            foreach (var root in new[] { Portable.ExeDir, Portable.DataDir })
+            {
+                try
+                {
+                    string dir = Path.Combine(root, "Aufzeichnungen"); Directory.CreateDirectory(dir);
+                    string p = Path.Combine(dir, name); File.WriteAllText(p, text ?? "", new System.Text.UTF8Encoding(false)); return p;
+                }
+                catch (Exception) { }
+            }
+            return null;
         }
 
         async void OnMessage(object sender, CoreWebView2WebMessageReceivedEventArgs e)
@@ -174,8 +197,18 @@ namespace ObstacleRacer
                 var m = Json.Parse(e.TryGetWebMessageAsString()) as System.Collections.Generic.Dictionary<string, object>;
                 if (m == null) return;
                 string fn = m.TryGetValue("fn", out var f) ? f as string : null, arg = m.TryGetValue("arg", out var a) ? a as string : null;
+                var args = m.TryGetValue("args", out var aa) && aa is System.Collections.Generic.List<object> l ? l.ConvertAll(x => x as string) : new System.Collections.Generic.List<string>();
+                string A(int i) => i < args.Count ? args[i] : null;
                 switch (fn)
                 {
+                    case "bleScan": ble.Scan(A(0)); break;
+                    case "bleStopScan": ble.StopScan(); break;
+                    case "bleConnect": ble.Connect(A(0), A(1)); break;
+                    case "bleDisconnect": ble.Disconnect(A(0)); break;
+                    case "bleRead": ble.Read(A(0), A(1), A(2), A(3)); break;
+                    case "bleWrite": ble.Write(A(0), A(1), A(2), A(3), A(4) == "1", A(5)); break;
+                    case "bleNotify": ble.Notify(A(0), A(1), A(2), A(3) == "1", A(4)); break;
+                    case "saveFile": { string n = A(0), t = A(1); string p = await Task.Run(() => SaveFile(n, t)); Post("{\"saved\":" + Json.Quote(p) + "}"); break; }
                     case "restart":
                         active = updater.GetActive();
                         if (pending == active.Version) pending = null;

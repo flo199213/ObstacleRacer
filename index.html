@@ -290,6 +290,7 @@ body.port .cpad .cside{padding-bottom:calc(10px + var(--sab,0px))}
 <script src="qrcode.min.js"></script>
 <script src="drive.js"></script>
 <script src="bleshim.js"></script>
+<script src="rec.js"></script>
 <script>
 {
 'use strict';
@@ -1182,7 +1183,7 @@ function showHelp() {
   <li><b>Richtung umkehren</b> dreht die Fahrtrichtung einer fertigen Strecke.</li>
   <li><b>Strecken-Einstellungen</b>: Größe der Runde und Schwierigkeit (Anzahl der Kurven).</li>
   <li><b>Projektionsmodus</b> blendet alle Hilfslinien aus.</li>
-  <li><b>🏁 Rennen</b> (oben links, sobald eine Strecke da ist): Fahrer anlegen, Steuerung per Symbol durchschalten (Tastatur WASD, Pfeiltasten, Gamepads), Runden, Bots und Regeln einstellen.
+  <li><b>🏁 Rennen</b> (oben links, sobald eine Strecke da ist): Fahrer anlegen, Steuerung per Symbol durchschalten (Tastatur WASD, Pfeiltasten), Lenkräder und Gamepads über „🎮 Controller verbinden“ hinzufügen, Runden, Bots und Regeln einstellen.
   Auf dem Rasen ist man langsamer und die Reifen nutzen sich schneller ab. In der <b>Boxengasse anhalten</b> repariert Auto und Reifen.</li></ul><div class="row"><button>Los geht's</button></div>`);
 }
 
@@ -2292,6 +2293,7 @@ function haptics(dt) {
 // Ereignis: sofort sichtbar am Auto + Sound/Vibration
 const rgbOf = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
 function raceEvent(type, c, mag = 1) {
+  if (REC.on && type !== 'drift' && type !== 'beep') REC.ev('race', [type, c && race ? race.cars.indexOf(c) : null, typeof mag === 'number' ? Math.round(mag * 1000) / 1000 : mag]);
   const RC = race; if (c) { c.evT = c.evT || {}; const cool = { drift: 0.8, hit: 0.15, overtake: 0.8 }[type] || 0; if (cool && RC.clock - (c.evT[type] ?? -9) < cool) return; c.evT[type] = RC.clock; }
   if (RC.ev.length < 60) RC.ev.push({ type, c, mag });
   if (NET.role === 'host' && !RC.client) NET.evq.push([type, c ? RC.cars.indexOf(c) : -1, Math.round(mag * 100) / 100]);
@@ -2335,9 +2337,16 @@ window.addEventListener('blur', () => KEYS.clear());
   if (document.fullscreenElement) kb.lock(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyT', 'KeyN', 'KeyR', 'Tab']).catch(() => {}); else try { kb.unlock(); } catch (e) {} }));
 window.addEventListener('beforeunload', e => { if ((race && !race.client) || (NET.role === 'client' && race)) { e.preventDefault(); e.returnValue = ''; } });
 const pads = () => { try { return [...(navigator.getGamepads ? navigator.getGamepads() : [])].filter(Boolean); } catch (e) { return []; } };
+// Gekoppelte Gamepads (auch Fernbedienungen, die sich als Gamepad melden) zählen erst, wenn sie im Dialog „Controller verbinden“
+// ausgewählt wurden. Gemerkt wird Platz + Name, damit dasselbe Gamepad nach dem Neustart verbunden bleibt.
+const PAD_KEY = 'obstacleracer.pads', padKey = g => g.index + '|' + g.id;
+const PADS = new Set((() => { try { return JSON.parse(localStorage.getItem(PAD_KEY) || '[]'); } catch (e) { return []; } })());
+const padsSave = () => { try { localStorage.setItem(PAD_KEY, JSON.stringify([...PADS])); } catch (e) {} };
+const myPads = () => pads().filter(g => PADS.has(padKey(g)));
+const padName = g => (g.id || 'Gamepad').replace(/\s*\((STANDARD GAMEPAD|Vendor|[^)]*Vendor)[^)]*\)/gi, '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Gamepad';
 // --- Lenkrad (ESP32-C3 per Web Bluetooth, Protokoll siehe README „Lenkrad-Protokoll“) ---
 const WH_UUID = n => `4f52000${n}-1e1d-4c3a-9d6b-4c656e6b7261`;
-const WHEEL = { SVC: WH_UUID(1), IN: WH_UUID(2), INFO: WH_UUID(3), CMD: WH_UUID(4), FFB: WH_UUID(5), LOCK: 90, DEAD: 1.5, list: new Map() };
+const WHEEL = { SVC: WH_UUID(1), IN: WH_UUID(2), INFO: WH_UUID(3), CMD: WH_UUID(4), FFB: WH_UUID(5), LOCK: 90, DEAD: 1.5, STALE: 1500, list: new Map() };
 function toast(t) {
   const d = document.createElement('div'); d.textContent = t;
   d.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9999;background:#222;color:#fff;border:2px solid #ffd23f;border-radius:10px;padding:8px 14px;font:600 14px system-ui,sans-serif;max-width:86vw;text-align:center';
@@ -2350,15 +2359,22 @@ function wheelParse(w, dv) {
   const deg = dv.getInt16(2, true) / 100, lk = Math.min(WHEEL.LOCK, w.maxDeg || WHEEL.LOCK);
   const s = Math.abs(deg) < WHEEL.DEAD ? 0 : (deg - Math.sign(deg) * WHEEL.DEAD) / (lk - WHEEL.DEAD);
   w.deg = deg; w.steer = clamp(s, -1, 1); w.gas = dv.getUint8(4) / 255; w.brk = dv.getUint8(5) / 255;
-  w.btn = dv.getUint8(6); w.flags = dv.getUint8(7); w.t = performance.now();
+  w.btn = dv.getUint8(6); w.flags = dv.getUint8(7); w.t = performance.now(); w.nMsg = (w.nMsg || 0) + 1;
+  if (REC.on) REC.wheel(w, dv);
 }
 async function wheelSetup(w) {
+  try { await wheelSetup1(w); REC.ev('wheelConnected', { nr: w.nr, name: w.name, maxDeg: w.maxDeg, feat: w.feat, ffb: !!w.ffb }); }
+  catch (e) { REC.ev('wheelSetupError', { nr: w.nr, msg: String(e && e.message || e) }); throw e; }
+}
+async function wheelSetup1(w) {
   const srv = await w.dev.gatt.connect(), svc = await srv.getPrimaryService(WHEEL.SVC);
   try { const info = await (await svc.getCharacteristic(WHEEL.INFO)).readValue(); if (info.getUint8(0) === 1) { w.maxDeg = info.getUint8(1) || 100; w.feat = info.getUint8(2); } } catch (e) {}
   w.cmd = await svc.getCharacteristic(WHEEL.CMD).catch(() => null);
   w.ffb = await svc.getCharacteristic(WHEEL.FFB).catch(() => null); w.ffbSeq = 0; w.ffbT = 0; w.ffbBusy = false;
   const inp = await svc.getCharacteristic(WHEEL.IN);
-  inp.addEventListener('characteristicvaluechanged', e => wheelParse(w, e.target.value));
+  if (w.inp && w.inpL) w.inp.removeEventListener('characteristicvaluechanged', w.inpL);   // nach Wiederverbinden nicht doppelt hören
+  w.inp = inp; w.inpL = e => wheelParse(w, e.target.value);
+  inp.addEventListener('characteristicvaluechanged', w.inpL);
   await inp.startNotifications();
   w.svc = svc; w.conn = true; if (lobbyRender) lobbyRender();
 }
@@ -2369,14 +2385,20 @@ async function wheelConnect() {
   if (!w) {
     w = { id: dev.id, dev, name: dev.name || 'Lenkrad', nr: WHEEL.list.size + 1, steer: 0, gas: 0, brk: 0, t: 0, conn: false };
     WHEEL.list.set(dev.id, w);
-    dev.addEventListener('gattserverdisconnected', () => { w.conn = false; if (lobbyRender) lobbyRender(); wheelRetry(w, 0); });
+    dev.addEventListener('gattserverdisconnected', () => { w.conn = false; REC.ev('wheelDisconnected', { nr: w.nr, lastMsgAgo: Math.round(performance.now() - w.t) }); if (lobbyRender) lobbyRender(); if (!w.removed) wheelRetry(w, 0); });
   }
   try { await wheelSetup(w); } catch (e) { toast('Lenkrad: Verbindung fehlgeschlagen'); return null; }
   return w;
 }
-function wheelRetry(w, n) {   // nach Abbruch selbst neu verbinden (ohne neue Auswahl)
-  if (w.conn || n > 20) return;
-  setTimeout(() => { if (!w.conn) wheelSetup(w).catch(() => wheelRetry(w, n + 1)); }, Math.min(5000, 400 * (n + 1)));
+function wheelRetry(w, n) {   // nach Abbruch selbst neu verbinden (ohne neue Auswahl), ohne aufzugeben – bis man das Lenkrad trennt
+  if (w.conn || w.removed || w.retrying) return;
+  w.retrying = true; w.tries = n;
+  setTimeout(() => { w.retrying = false; if (w.conn || w.removed) return; REC.ev('wheelRetry', { nr: w.nr, n });
+    wheelSetup(w).then(() => { w.tries = 0; if (lobbyRender) lobbyRender(); }).catch(() => wheelRetry(w, n + 1)); }, Math.min(5000, 400 * (n + 1)));
+}
+function wheelRemove(w) {
+  w.removed = true; w.conn = false; WHEEL.list.delete(w.id); REC.ev('wheelRemoved', { nr: w.nr });
+  try { w.dev.gatt.disconnect(); } catch (e) {}
 }
 // --- Force Feedback ---
 // Stoß ans Lenkrad: s > 0 reißt nach rechts. Der stärkere Stoß im selben Moment gewinnt.
@@ -2386,9 +2408,15 @@ function ffbKick(c, s, mag) {
   c.ffbJ = v; c.ffbJT = 0.05; c.ffbJid = ((c.ffbJid || 0) + 1) & 255;
 }
 function ffbSend(w, a) {
+  const t0 = performance.now();
+  if (w.ffbBusy && t0 - w.ffbBusy > 1000) { REC.ev('ffbStuck', { nr: w.nr, ms: Math.round(t0 - w.ffbBusy) }); w.ffbBusy = 0; }   // Schreiben hängt: freigeben
   if (!w.ffb || !w.conn || w.ffbBusy) { w.ffbPend = a; return; }
-  w.ffbBusy = true; w.ffbPend = null; a[1] = w.ffbSeq = (w.ffbSeq + 1) & 255;
-  w.ffb.writeValueWithoutResponse(a).catch(() => {}).finally(() => { w.ffbBusy = false; if (w.ffbPend) ffbSend(w, w.ffbPend); });
+  w.ffbBusy = t0; w.ffbPend = null; a[1] = w.ffbSeq = (w.ffbSeq + 1) & 255;
+  const mine = t0;
+  w.ffb.writeValueWithoutResponse(a)
+    .then(() => { const ms = performance.now() - t0; if (ms > 100) REC.ev('ffbSlow', { nr: w.nr, ms: Math.round(ms) }); })
+    .catch(e => { w.ffbErr = (w.ffbErr || 0) + 1; if (w.ffbErr <= 50) REC.ev('ffbError', { nr: w.nr, msg: String(e && e.message || e) }); })
+    .finally(() => { if (w.ffbBusy === mine) w.ffbBusy = 0; if (w.ffbPend && !w.ffbBusy) ffbSend(w, w.ffbPend); });
 }
 // je Frame: Kräfte aus der Fahrphysik berechnen und höchstens alle 30 ms (Stöße sofort) senden
 function wheelFFB(dt) {
@@ -2421,16 +2449,23 @@ function wheelFFB(dt) {
 }
 function wheelFFBOff() { for (const w of wheels()) if (w.ffb && w.conn) ffbSend(w, new Uint8Array([1, 0, 0, 0, 0, 0, 0, 0, w.ffbLastJ || 0, 0])); }
 function wheelCmd(w, b) { if (w && w.cmd && w.conn) w.cmd.writeValueWithoutResponse(new Uint8Array([b])).catch(() => {}); }
-const ctrlOptions = () => ['k1', 'k2', ...pads().map(g => 'gp' + g.index), ...wheels().filter(w => w.conn).map(w => 'wh:' + w.id)];
+const ctrlOptions = () => ['k1', 'k2', ...myPads().map(g => 'gp' + g.index), ...wheels().filter(w => w.conn).map(w => 'wh:' + w.id)];
 function readCtrl(ctrl) {
   // Ergebnis: thr/brk 0..1, steer −1..1, fire/drop 0|1 (Schießen / etwas fallen lassen – noch ohne Wirkung)
   if (ctrl && ctrl.startsWith('net:')) { const v = NET.inp.get(ctrl.slice(4)); return v && performance.now() - v.t < 600 ? v : { ...NO_INPUT }; }
-  if (ctrl && ctrl.startsWith('wh:')) { const w = WHEEL.list.get(ctrl.slice(3)); return w && w.conn && performance.now() - w.t < 500 ? { thr: w.gas, brk: w.brk, steer: w.steer, fire: w.btn & 1 ? 1 : 0, drop: w.btn & 2 ? 1 : 0 } : { ...NO_INPUT }; }
+  if (ctrl && ctrl.startsWith('wh:')) {
+    const w = WHEEL.list.get(ctrl.slice(3)); if (!w) return { ...NO_INPUT };
+    // Das Lenkrad meldet sich mindestens alle 50 ms. Bleibt es länger still (Funkloch, Windows staut Meldungen), gilt die letzte
+    // Eingabe weiter – erst nach WHEEL.STALE ms ohne Meldung wird sie verworfen (früher schon nach 500 ms: ein Grund für „nimmt nichts an“).
+    const gap = performance.now() - w.t, fresh = w.conn && gap < WHEEL.STALE;
+    if (fresh === !!w.stale) { w.stale = !fresh; REC.ev(fresh ? 'wheelFresh' : 'wheelStale', { nr: w.nr, gap: Math.round(gap), conn: w.conn }); }
+    return fresh ? { thr: w.gas, brk: w.brk, steer: w.steer, fire: w.btn & 1 ? 1 : 0, drop: w.btn & 2 ? 1 : 0 } : { ...NO_INPUT };
+  }
   if (ctrl === 'k1' || ctrl === 'k2') {
     const [u, d, l, r, f, x] = ctrl === 'k1' ? ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ControlLeft', 'ShiftLeft'] : ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ControlRight', 'ShiftRight'];
     return { thr: KEYS.has(u) ? 1 : 0, brk: KEYS.has(d) ? 1 : 0, steer: (KEYS.has(r) ? 1 : 0) - (KEYS.has(l) ? 1 : 0), fire: KEYS.has(f) ? 1 : 0, drop: KEYS.has(x) ? 1 : 0 };
   }
-  const g = pads().find(p => 'gp' + p.index === ctrl); if (!g) return { ...NO_INPUT };
+  const g = myPads().find(p => 'gp' + p.index === ctrl); if (!g) return { ...NO_INPUT };
   const b = i => { const x = g.buttons[i]; return !x ? 0 : typeof x === 'object' ? (x.value || (x.pressed ? 1 : 0)) : x; };
   let st = g.axes[0] || 0; if (Math.abs(st) < 0.15) st = 0;
   st += b(15) - b(14);
@@ -2456,6 +2491,62 @@ function ctrlIcon(ctrl) {
     <circle cx="33" cy="6" r="5.2" fill="#ffd23f" stroke="#111" stroke-width="1"/><text x="33" y="8.6" font-size="7.5" font-weight="800" text-anchor="middle" fill="#111" font-family="system-ui,sans-serif">${nr}</text></svg>`;
 }
 
+// Neu verbundenen Controller einem Fahrer geben: erst einem mit Tastatur oder fehlendem Gerät, sonst neuen Fahrer anlegen
+function ctrlAssign(id) {
+  const R = state.race; if (R.players.some(q => q.ctrl === id)) return;
+  const p = R.players.find(q => !q.net && (q.ctrl === 'k1' || q.ctrl === 'k2' || !ctrlOptions().includes(q.ctrl)));
+  if (p) { p.ctrl = id; return; }
+  if (R.players.filter(q => !q.net).length >= 6 || R.players.length >= MAX_PLAYERS) return;
+  const used = new Set(R.players.map(q => q.color % CAR_COLORS.length)); let c = 0; while (used.has(c) && c < CAR_COLORS.length - 1) c++;
+  const w = id.startsWith('wh:') ? WHEEL.list.get(id.slice(3)) : null;
+  R.players.push({ name: w ? 'Lenkrad ' + w.nr : 'Gamepad ' + (+id.slice(2) + 1), color: c, ctrl: id });
+}
+// Ein Dialog für alle Controller: Bluetooth-Lenkrad suchen oder ein gekoppeltes Gamepad auswählen (Taste drücken, halten = sofort)
+function openCtrlDialog(done) {
+  const box = document.createElement('div'); let open = true, raf = 0;
+  box.className = 'ctrldlg';
+  box.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;font:600 16px system-ui,sans-serif';
+  box.innerHTML = '<div style="background:#222;color:#fff;border:3px solid #ffd23f;border-radius:14px;padding:16px 18px;width:min(460px,88vw);max-height:86vh;overflow:auto">' +
+    '<div style="font:400 26px/1 Bangers,Impact,sans-serif;letter-spacing:.5px;margin-bottom:12px">Controller verbinden</div>' +
+    '<div style="margin-bottom:6px">🛞 Lenkrad</div><div data-wh style="margin-bottom:14px"></div>' +
+    '<div style="margin-bottom:6px">🎮 Gamepad</div><div data-gp-h style="font-weight:400;font-size:14px;line-height:1.4;opacity:.85;margin-bottom:8px"></div>' +
+    '<div data-gp style="display:flex;flex-direction:column;gap:8px"></div>' +
+    '<div style="display:flex;justify-content:flex-end;margin-top:14px"><button data-x style="font:inherit;padding:8px 14px;border-radius:10px">Fertig</button></div></div>';
+  const whBox = box.querySelector('[data-wh]'), gpBox = box.querySelector('[data-gp]'), gpH = box.querySelector('[data-gp-h]');
+  const close = () => { if (!open) return; open = false; cancelAnimationFrame(raf); box.remove(); removeEventListener('keydown', esc, true); };
+  const esc = e => { if (e.key === 'Escape' || e.key === 'GoBack' || e.key === 'BrowserBack') { e.preventDefault(); e.stopPropagation(); close(); } };
+  addEventListener('keydown', esc, true);
+  box.querySelector('[data-x]').onclick = e => { e.stopPropagation(); close(); };
+  box.addEventListener('click', e => { if (e.target === box) close(); });
+  const btnCss = 'font:inherit;padding:10px 12px;border-radius:10px;background:#ffd23f;color:#111;border:0;text-align:left;width:100%';
+  if (wheelOk()) {
+    const b = document.createElement('button'); b.style.cssText = btnCss; b.textContent = 'Bluetooth-Lenkrad suchen';
+    b.onclick = async e => { e.stopPropagation(); close(); const w = await wheelConnect(); if (!w) return; wheelCmd(w, 2); done('wh:' + w.id); };
+    whBox.append(b);
+  } else whBox.innerHTML = '<div style="font-weight:400;font-size:14px;opacity:.85">' + (SHELL && /^android/.test(SHELL.platform || '') ? 'Braucht einmalig die App-Version 3.0.' :
+    SHELL ? 'Diese App-Version kann noch kein Bluetooth.' : 'Geht in Chrome oder Edge (Web Bluetooth, über https).') + '</div>';
+  gpH.textContent = navigator.getGamepads ? 'Gamepad mit diesem Gerät koppeln (Bluetooth oder Kabel), dann eine Taste drücken. Taste 1 s halten oder hier antippen = verbinden. Andere gekoppelte Geräte (z. B. Fernbedienung) bleiben außen vor.'
+    : 'Dieses Gerät unterstützt keine Gamepads.';
+  const rows = new Map(), held = new Map();
+  const claim = g => { PADS.add(padKey(g)); padsSave(); REC.ev('padClaimed', { index: g.index, id: g.id }); toast('🎮 ' + padName(g) + ' verbunden'); done('gp' + g.index); rows.delete(padKey(g)); };
+  const tick = () => {
+    if (!open) return;
+    const now = performance.now(), present = new Set();
+    for (const g of pads()) {
+      const k = padKey(g); if (PADS.has(k)) continue; present.add(k);
+      const down = (g.buttons || []).some(b => b.pressed || b.value > 0.5);
+      let r = rows.get(k);
+      if (!r) { r = document.createElement('button'); r.style.cssText = btnCss + ';display:flex;justify-content:space-between;gap:12px;background:#444;color:#fff'; r.innerHTML = '<span></span><span style="opacity:.75"></span>';
+        r.firstChild.textContent = padName(g); r.lastChild.textContent = 'Verbinden'; r.onclick = e => { e.stopPropagation(); const gg = pads().find(x => padKey(x) === k); if (gg) claim(gg); r.remove(); };
+        rows.set(k, r); gpBox.append(r); }
+      r.style.background = down ? '#ffd23f' : '#444'; r.style.color = down ? '#111' : '#fff';
+      if (down) { if (!held.has(k)) held.set(k, now); if (now - held.get(k) > 1000) { r.remove(); claim(g); held.delete(k); } } else held.delete(k);
+    }
+    for (const [k, r] of rows) if (!present.has(k)) { r.remove(); rows.delete(k); }
+    raf = requestAnimationFrame(tick);
+  };
+  document.body.append(box); tick();
+}
 // --- Rennen-Lobby: Fahrer, Rennen, Regeln ---
 let lobbyRender = null;
 window.addEventListener('gamepadconnected', () => { if (lobbyRender) lobbyRender(); });
@@ -2498,25 +2589,24 @@ function openLobby() {
           R.players.push({ name: 'Spieler ' + (R.players.length + 1), color: c, ctrl }); save(); render(); };
         body.append(add);
       }
-      const hint = document.createElement('div'); hint.className = 'hint'; hint.textContent = 'Symbol antippen wechselt die Steuerung. Gamepads erscheinen, sobald an ihnen eine Taste gedrückt wurde.'; body.append(hint);
+      const hint = document.createElement('div'); hint.className = 'hint';
+      hint.textContent = 'Symbol antippen wechselt die Steuerung. Lenkräder und Gamepads über „Controller verbinden“ – gekoppelte Geräte werden sonst nicht genutzt.'; body.append(hint);
       if (!wheelOk() && SHELL && /^android/.test(SHELL.platform || '')) {   // alte Android-Hülle (< 3) ohne Bluetooth-Baustein
         const h2 = document.createElement('div'); h2.className = 'hint'; h2.textContent = '🛞 Bluetooth-Lenkrad: braucht einmalig die App-Version 3.0 (die alte Hülle kann noch kein Bluetooth).'; body.append(h2);
       }
-      if (wheelOk()) {
-        const wb = document.createElement('button'); wb.className = 'addp'; wb.textContent = '🛞 Lenkrad verbinden';
-        wb.onclick = async e => { e.stopPropagation(); const w = await wheelConnect(); if (!w) return; const id = 'wh:' + w.id;
-          if (!R.players.some(q => q.ctrl === id)) { const p = R.players.find(q => !q.net && (q.ctrl === 'k1' || q.ctrl === 'k2' || !ctrlOptions().includes(q.ctrl)) && !(q.ctrl || '').startsWith('wh:'));
-            if (p) p.ctrl = id; else if (R.players.filter(q => !q.net).length < 6 && R.players.length < MAX_PLAYERS) { const used = new Set(R.players.map(q => q.color % CAR_COLORS.length)); let c = 0; while (used.has(c) && c < CAR_COLORS.length - 1) c++; R.players.push({ name: 'Lenkrad ' + w.nr, color: c, ctrl: id }); } }
-          wheelCmd(w, 2); save(); render(); };
-        body.append(wb);
-        for (const w of wheels()) {
-          const r2 = document.createElement('div'); r2.className = 'hint';
-          r2.textContent = `🛞 ${w.nr}: ${w.name} – ${w.conn ? 'verbunden' : 'getrennt, verbinde neu …'}`;
-          if (w.conn) { const cbt = document.createElement('button'); cbt.className = 'tg'; cbt.textContent = 'Mitte setzen'; cbt.style.marginLeft = '6px';
-            cbt.onclick = e => { e.stopPropagation(); wheelCmd(w, 1); toast('Lenkrad ' + w.nr + ': Mitte gespeichert'); }; r2.append(cbt); }
-          body.append(r2);
-        }
-      }
+      const cb2 = document.createElement('button'); cb2.className = 'addp'; cb2.textContent = '🎮 Controller verbinden';
+      cb2.onclick = e => { e.stopPropagation(); openCtrlDialog(id => { ctrlAssign(id); save(); render(); }); };
+      body.append(cb2);
+      // verbundene Controller mit Trennen (und beim Lenkrad „Mitte setzen“)
+      const devRow = (txt, btns) => { const r2 = document.createElement('div'); r2.className = 'hint'; r2.textContent = txt;
+        for (const [label, fn] of btns) { const bt = document.createElement('button'); bt.className = 'tg'; bt.textContent = label; bt.style.marginLeft = '6px';
+          bt.onclick = e => { e.stopPropagation(); fn(); }; r2.append(bt); } body.append(r2); };
+      const unassign = id => { for (const q of R.players) if (q.ctrl === id) q.ctrl = ctrlOptions().find(o => o !== id && !R.players.some(x => x.ctrl === o)) || 'k1'; };
+      for (const w of wheels()) devRow(`🛞 ${w.nr}: ${w.name} – ${w.conn ? 'verbunden' : 'getrennt, verbinde neu …' + (w.tries > 3 ? ' (Lenkrad an?)' : '')}`,
+        [...(w.conn ? [['Mitte setzen', () => { wheelCmd(w, 1); toast('Lenkrad ' + w.nr + ': Mitte gespeichert'); }]] : []),
+          ['Trennen', () => { wheelRemove(w); unassign('wh:' + w.id); save(); render(); }]]);
+      for (const g of myPads()) devRow(`🎮 ${g.index + 1}: ${padName(g)}`, [['Trennen', () => { PADS.delete(padKey(g)); padsSave(); REC.ev('padRemoved', g.index); unassign('gp' + g.index); save(); render(); }]]);
+      for (const k of PADS) if (!pads().some(g => padKey(g) === k)) devRow(`🎮 ${k.split('|')[1].slice(0, 40)} – nicht da (einschalten, Taste drücken)`, [['Vergessen', () => { PADS.delete(k); padsSave(); render(); }]]);
       if (NET.code) { const nh = document.createElement('div'); nh.className = 'hint nethint'; nh.innerHTML = '📱 Mit dem Handy mitfahren: diese Seite öffnen → „Spiel beitreten“ → Code <b></b>'; nh.querySelector('b').textContent = NET.code; body.append(nh); }
       // Optionen
       const grid2 = () => { const g = document.createElement('div'); g.className = 'opts'; body.append(g); return g; };
@@ -2541,6 +2631,7 @@ function openLobby() {
       };
       sec('Rennen');
       const g1 = grid2(); stepper(g1, 'Runden', 'laps', 1, 20); stepper(g1, 'Bots', 'bots', 0, 8);
+      toggle(g1, 'Aufzeichnen', 'rec');
       { const o = document.createElement('div'); o.className = 'opt' + (R.bots ? '' : ' off'); const l = document.createElement('span'); l.textContent = 'Bot-Stärke';
         const b = document.createElement('button'); b.className = 'tg'; b.textContent = botLvl().name; b.disabled = !R.bots; b.setAttribute('aria-label', 'Bot-Stärke: ' + botLvl().name);
         b.onclick = e => { e.stopPropagation(); R.botLvl = ((R.botLvl ?? 1) + 1) % BOT_LVL.length; save(); render(); }; o.append(l, b); g1.append(o); }
@@ -2678,6 +2769,7 @@ function startRace() {
   if (state.mode !== 'proj') setMode('proj');   // im Rennen nur Strecke und schwarze Objekte zeigen
   state.selected = null; KEYS.clear();
   race = buildRace(t, ents, R);
+  if (R.rec) recStart(t, R); else REC.save('neues Rennen ohne Aufzeichnung');
   buildLayers();
   updateRaceBtn();
   sndStart();
@@ -2736,7 +2828,35 @@ function buildRace(t, ents, R) {
   });
   return RC;
 }
+function recStart(t, R) {
+  const k = Math.max(1, Math.ceil(t.pts.length / 400));
+  REC.start({
+    app: { web: (SHELL && SHELL.web) || null, shell: SHELL ? SHELL.platform + ' ' + SHELL.shell : 'browser', ua: navigator.userAgent, screen: [SW, SH, DPR] },
+    settings: { laps: R.laps, bots: R.bots, botLvl: R.botLvl, damage: race.dmgOn, tires: race.tireOn },
+    track: { W, H, n: race.n, hw0: race.hw0, vmax: race.vmax, carL: race.carL, carW: race.carW, step: k, pts: t.pts.filter((_, i) => i % k === 0).map(p => [Math.round(p[0]), Math.round(p[1])]) },
+    obstacles: state.objects.filter(o => !o.piece).map(o => worldPoly(o).map(p => [Math.round(p[0]), Math.round(p[1])])),
+    cars: race.cars.map(c => ({ name: c.name, ctrl: c.ctrl || null, bot: !!c.bot, skill: c.skill })),
+    wheels: wheels().map(w => ({ nr: w.nr, name: w.name, id: w.id, conn: w.conn, maxDeg: w.maxDeg, feat: w.feat })),
+    pads: myPads().map(g => ({ index: g.index, id: g.id, mapping: g.mapping })),
+    drive: typeof DRIVE !== 'undefined' ? DRIVE.P : null,
+  });
+  recBadge(true);
+}
+function recBadge(on) {
+  let b = document.getElementById('recBadge');
+  if (!on) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement('div'); b.id = 'recBadge'; document.body.append(b);
+    b.style.cssText = 'position:fixed;left:50%;top:calc(4px + var(--sat,0px));transform:translateX(-50%);z-index:12;background:#000;color:#fff;font:600 12px/1.3 system-ui,sans-serif;padding:2px 8px;border-radius:6px;pointer-events:none;opacity:.85'; }
+  b.innerHTML = '<span style="color:#ff3b30">●</span> Aufzeichnung · F8 oder Lenkrad A+B = Markierung';
+}
+function recStop(reason) {
+  recBadge(false);
+  if (!REC.on) return;
+  const name = REC.save(reason);
+  if (name) toast('Aufzeichnung gespeichert: ' + name + (SHELL && SHELL.platform === 'windows' ? ' (Ordner „Aufzeichnungen“ neben der exe)' : ' (Downloads)'));
+}
 function endRace() {
+  recStop(race && race.phase === 'done' ? 'Rennende' : 'abgebrochen');
   cancelAnimationFrame(raceRaf); sndStop(); race = null; KEYS.clear(); netRaceEnd(); wheelFFBOff();
   document.querySelectorAll('.endrow').forEach(e => e.remove());
   draw();
@@ -2745,6 +2865,7 @@ function raceLoop(ts) {
   if (!race) return;
   const now = ts / 1000; let dt = race.last == null ? 0 : Math.min(0.05, now - race.last); race.last = now;
   raceStep(dt);
+  if (REC.on) { REC.frame(race, surfAt); for (const g of myPads()) REC.pad(g); }
   netHostTick();
   try { sndUpdate(dt); } catch (e) { console.warn('Sound', e); }   // Ton darf das Rennen nie anhalten
   renderRace();
@@ -2776,6 +2897,7 @@ function raceUpdate(dt) {
     let inp = NO_INPUT;
     if (running && !c.done && !c.broken && !c.pit) inp = c.bot ? botInput(c, dt) : readCtrl(c.ctrl);
     if (c.done) inp = NO_INPUT;
+    c.lastInp = inp;   // für den Fahrtenschreiber (REC)
     carActions(c, inp);
     stepCar(c, inp, dt);
     // Fortschritt entlang der Strecke (lokale Suche, damit Brücke/Kreuzung eindeutig bleibt)
@@ -2836,7 +2958,7 @@ function fxStep(dt) {
   RC.parts = RC.parts.filter(p => p.t < p.life).slice(-500);
 }
 function finishRace() {
-  const RC = race; RC.phase = 'done'; RC.endT = RC.clock;
+  const RC = race; RC.phase = 'done'; RC.endT = RC.clock; REC.ev('finish', RC.cars.map(c => c.done ? Math.round(c.finishT * 100) / 100 : null));
   RC.order = RC.cars.slice().sort((a, b) => (b.done - a.done) || (a.done ? a.finishT - b.finishT : b.prog - a.prog));
   const S = RC.m;
   RC.winBox = winnerBox(); const Q = RC.winBox.q, B = RC.winBox, h = RC.hud;
@@ -4062,7 +4184,7 @@ function tvTouch(a) {
 tvInit();
 // Samsung/Tizen: Seiten wechseln über die Hülle (sie lädt die Seite mit Schnittstelle und richtigem Stand)
 if (SHELL && typeof window.ObstacleShell.openPage === 'function') document.getElementById('hGuide').addEventListener('click', e => { e.preventDefault(); shellCall('openPage', 'anleitung.html'); });
-window.ObstacleRacer = { get race() { return race; }, TVC, tvKey, worldPoly, toScreen, stepCar, engVoice, engGear, openLobby, openSettings, showHelp, NET, SND, MUS, netKick, startRace, endRace, raceStep, renderRace, pieceGeom, passEnds, snapPiece, reverseRace, findJoins, FAIL, state, generateTrack, draw, save, attempt, params, prepare, syncPiece, countCurves };
+window.ObstacleRacer = { get race() { return race; }, ctrlOptions, openCtrlDialog, REC, TVC, tvKey, worldPoly, toScreen, stepCar, engVoice, engGear, openLobby, openSettings, showHelp, NET, SND, MUS, netKick, startRace, endRace, raceStep, renderRace, pieceGeom, passEnds, snapPiece, reverseRace, findJoins, FAIL, state, generateTrack, draw, save, attempt, params, prepare, syncPiece, countCurves };
 }
 </script>
 </body>

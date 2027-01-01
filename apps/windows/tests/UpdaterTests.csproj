@@ -10,6 +10,7 @@
     <Compile Include="../WebUpdater.cs" />
     <Compile Include="../Json.cs" />
     <Compile Include="../Portable.cs" />
+    <Compile Include="../BridgeJs.cs" />
   </ItemGroup>
   <!-- für den Test der Ein-Datei-exe: dieselben Ressourcen wie im echten Build (Web-Kopie + eine Lade-DLL) -->
   <Target Name="MakeWebZip" BeforeTargets="BeforeBuild">

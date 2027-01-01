@@ -70,7 +70,7 @@ von oben im Comic-Stil** generiert.
       - **Fahrer:** Spielerliste (hinzufügen bis 6, löschen). Jeder Fahrer hat:
         - eine Farbe (antippen schaltet durch, nur freie „nice colors“)
         - einen Namen
-        - eine Steuerung als Icon zum Durchschalten: Tastatur 1 (WASD), Tastatur 2 (Pfeiltasten), jedes verbundene Gamepad. Belegte Steuerungen werden übersprungen.
+        - eine Steuerung als Icon zum Durchschalten: Tastatur 1 (WASD), Tastatur 2 (Pfeiltasten), jedes über „🎮 Controller verbinden“ verbundene Gamepad oder Lenkrad. Belegte Steuerungen werden übersprungen.
       - **Rennen:** Runden (1–20), Bots (0–8), Bot-Stärke (Leicht / Mittel / Schwer)
       - **Regeln:** Schaden an/aus, Reifen an/aus, Boxenstopp-Dauer (1–20 s), Totalschaden-Dauer (1–30 s). **Ohne Boxengasse auf der Strecke sind Schaden und Reifen immer aus** (die Lobby zeigt das an).
     - Beim Start erscheint die Anzeige (Zeit, Gesamtrunden, Platzierung mit Fahrer und Runde x/N) mit dem ✕-Knopf zum Beenden. Sie liegt auf einer Fläche ohne Hindernis und ohne Strecke; Anzeige und Knopf dürfen nichts von der Strecke überdecken. Passt sie nicht, wird sie schrittweise reduziert: kleinere Schrift → ohne Namen (Farbe + Runde, in Spalten) → nur Zeit und Runde des Führenden → nur der ✕-Knopf. Danach kommt ein Countdown mit Startampel.
@@ -191,6 +191,11 @@ von oben im Comic-Stil** generiert.
     - **Lenkrad am Beamer nicht gefunden** (am PC und am Handy schon): Die Geräteauswahl erkennt jetzt die Ursache und sagt, was zu tun ist. Werden gar keine Geräte gefunden, blockiert Android (bis Version 11) die Suche wegen ausgeschaltetem Standort. Werden andere Geräte gefunden, aber kein Lenkrad, ist es meist noch mit Handy oder PC verbunden und dadurch unsichtbar. „Alle Geräte zeigen“ listet alles Gefundene.
     - **Kamera-Loch und runde Ecken:** QR-Code, Code, Knöpfe, Menüs, Renn-Anzeige und Handy-Controller dürfen nicht hinter der Kamera oder in abgerundeten Ecken liegen.
     - **Bots zu stark:** einstellbare Bot-Stärke Leicht / Mittel (Standard) / Schwer; bei Leicht und Mittel ein Gummiband, damit Rennen knapp bleiben.
+
+36. **Aufzeichnung, ein Dialog für alle Controller, Lenkrad in der Windows-App (2027-01-01):**
+    - **Fahrtenschreiber:** Weil das Lenkrad manchmal keine Eingaben mehr annimmt, lässt sich jedes Rennen aufzeichnen (Lobby: „Aufzeichnen“). Aufgezeichnet werden Lenkrad-Rohdaten, die Eingaben, die beim Auto ankommen, der Fahrzustand und Ereignisse wie Verbindungsabbrüche. Markierungen setzt man mit F8 oder A+B am Lenkrad. Die Datei wird beim Verlassen des Rennens gespeichert und mit `tools/rec_analyze.js` ausgewertet, um Steuerung und Fahrgefühl zu verbessern.
+    - **Ein Dialog für alle Controller** (Entscheidung des Nutzers: „Ein Dialog für alles“): „🎮 Controller verbinden“ sucht Bluetooth-Lenkräder und zeigt gekoppelte Gamepads. Was mit dem Renngerät gekoppelt ist (Gamepads, Fernbedienungen), wird ignoriert, bis man es dort auswählt (Taste 1 s halten oder antippen). Verbundene Geräte lassen sich in der Lobby trennen.
+    - **Lenkrad in der Windows-App:** WebView2 hat kein Web Bluetooth. Die Windows-Hülle bekommt deshalb denselben allgemeinen Bluetooth-Baustein wie Android (Hülle 2). Einmal die exe ersetzen; sie bleibt eine einzige portable Datei.
 
 ## Entscheidungen
 | Datum | Entscheidung | Begründung |
@@ -451,6 +456,8 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
     - Dazu `restart()`, `setOrientation('landscape'|'portrait'|'auto')`, `setUpdateUrl(url)` und `exit()`.
     - Ab Hülle 2 (Android): `keys(true)` – Fernbedienung und Zurück gehen als `window.ObstacleKeys(name, action, repeat)` an die Seite (`name` wie `DPAD_LEFT`, `BACK`; `action` 0 = ab, 1 = auf; Lautstärke/Home bleiben beim System; nach jedem Seitenwechsel wieder aus). `touch(action, x, y)` – echter Finger-Druck in CSS-Pixeln (0 ab, 1 auf, 2 bewegen, 3 abbrechen).
     - Geräteauswahl in `bleshim.js`: zählt alle gefundenen Geräte, auch die ausgefilterten. Nach Suchende ohne Treffer zeigt sie: bei 0 Geräten den Hinweis auf Standort (Android ≤ 11 liefert dann keine Ergebnisse), Bluetooth und Berechtigung; bei anderen Geräten den Hinweis „noch mit Handy/PC verbunden?“ und den Knopf „Alle Geräte zeigen“ (ohne Filter). Fehler „keine Berechtigung“/„ausgeschaltet“ bekommen eigene Hinweise.
+    - Windows ab Hülle 2: derselbe Baustein in `BleBridge.cs` (WinRT: `BluetoothLEAdvertisementWatcher` aktiv, Name und Dienste aus Werbung und Scan-Antwort je Adresse zusammengeführt; `BluetoothLEDevice` + `GattSession.MaintainConnection`; Aufträge je Gerät nacheinander, Zeitlimit 8 s). Die Aufrufe gehen als `postMessage({fn, args})` an die Hülle, die Antworten als Web-Nachricht `{"ble": {...}}`, die das eingefügte Skript an `window.ObstacleBLE` weiterreicht (`bleState()` liefert einen zwischengespeicherten Wert). Das Skript steht in `BridgeJs.cs`, damit der Test es ausgeben kann (`dotnet run --project apps/windows/tests -- --bridge datei.js`). **Wichtig:** kein `System.Runtime.WindowsRuntime` verwenden (kein `AsBuffer`/`ToArray`, kein direktes `await` auf WinRT-Aufrufe). .NET Framework 4.8 bringt nur Version 4.0.0.0 mit, das NuGet-Paket würde 4.0.14.0 verlangen. Stattdessen eigene Hilfen `W()` (Warten über `Completed`) und `DataWriter`/`DataReader`. Dazu `saveFile(name, text)`: schreibt nach `Aufzeichnungen\` neben der exe (sonst im Datenordner).
+    - `bleshim.js` ersetzt `navigator.bluetooth` immer, wenn die Hülle `bleScan` hat (per `Object.defineProperty`), auch wenn die WebView ein eigenes, nicht funktionierendes mitbringt.
     - Ab Hülle 3 (Android): Bluetooth LE als reiner GATT-Baustein (`Ble.java`): `bleState()` ('1'/'off'/'0'), `bleScan(ms)`, `bleStopScan()`, `bleConnect(id, req)`, `bleDisconnect(id)`, `bleRead(id, svc, chr, req)`, `bleWrite(id, svc, chr, base64, mitAntwort, req)`, `bleNotify(id, svc, chr, an, req)`. Antworten kommen als `window.ObstacleBLE({t, …})` (`found`, `scanEnd`, `connected` mit Diensten und Merkmalen, `done`, `value`, `disconnected`, `error`). Aufträge je Gerät laufen nacheinander (Zeitlimit 8 s). Rechte: ab Android 12 BLUETOOTH_SCAN/CONNECT, davor Standort; gefragt wird bei der ersten Suche. `bleshim.js` (Web-App) baut daraus `navigator.bluetooth` mit eigener Geräteauswahl (filtert nach Dienst/Namensanfang, bedienbar mit TV-Zeiger, Zurück bricht ab). Der Lenkrad-Code in `index.html` bleibt unverändert; mit alter Hülle (< 3) zeigt die Lobby einen Hinweis auf App-Version 3.0.
     - Samsung/Tizen: zusätzlich `openPage('anleitung.html')` (Seitenwechsel über den Lader), `keys()` meldet Kanal-/Farb-/Medientasten an. Tasten kommen dort als normale `keydown`-Ereignisse (Tizen-keyCodes, Zurück = 10009).
     - **Grundsatz: Hüllen enthalten keine Bedienlogik.** Alles Verhalten steckt in der Web-App, damit es per Update kommt. Neue Hüllen-Funktionen nur als allgemeine Bausteine (Tasten, Touch, Seite, Beenden) und abwärtskompatibel: Die Web-App prüft mit `typeof ObstacleShell.x === 'function'`.
@@ -478,6 +485,7 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
     - Datenordner: `ObstacleRacer-Daten` neben der exe (portabel, z. B. USB-Stick). Gibt es schon eine alte Installation in `%LOCALAPPDATA%\ObstacleRacer` (mit WebView2-Profil), wird die weiter genutzt, damit Strecken erhalten bleiben. Ist der exe-Ordner nicht beschreibbar, dient LocalAppData als Ausweichort.
     - Voraussetzung bleibt die WebView2-Laufzeit (auf Windows 10/11 vorinstalliert).
     - Bauen (auch unter Linux): `apps/windows/build.sh` erzeugt `dist/ObstacleRacer.exe` (~1,4 MB). `copy_web.py --zip` erzeugt die eingebettete Web-Kopie.
+    - Bluetooth und Speichern: siehe „Windows ab Hülle 2“ oben. `ShellVersion` 2, Dateiversion 2.0.0. Paket `Microsoft.Windows.SDK.Contracts` 10.0.19041.2 (nur Verweise, keine zusätzlichen DLLs).
     - Updater-Test: `dotnet run --project apps/windows/tests` (19 Prüfungen, davon 5 für das Entpacken aus den Ressourcen).
   - iOS (`apps/ios`):
     - `ShellViewController`: WKWebView, `LocalServer` (Network.framework, nur Loopback, Port 38217 ff.; startet nach dem Hintergrund neu), Kamera über `requestMediaCapturePermissionFor`.
@@ -489,6 +497,23 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
     - Bauen: `apps/samsung-tv/build.sh` → `build/` und `dist/ObstacleRacer-SamsungTV-unsigniert.wgt`; signieren muss der Nutzer mit seinem Samsung-Zertifikat (Tizen Studio, siehe `apps/README.md`).
     - Braucht Tizen 6.5+ (Modelljahr 2022+), weil `index.html` moderne Syntax (`??`, `?.`) nutzt.
   - Symbole/Banner: `python3 tools/make_icons.py` (Pillow, Bangers-Schrift).
+
+## Controller, Aufzeichnung
+- **Controller verbinden** (`openCtrlDialog(done)` in `index.html`): ein Dialog mit „Bluetooth-Lenkrad suchen“ (→ `wheelConnect`) und der Liste der gekoppelten, noch nicht verbundenen Gamepads (Abfrage per `requestAnimationFrame`; gedrückte Taste = gelb; 1 s halten oder antippen = verbinden). `ctrlAssign(id)` gibt das Gerät einem Fahrer mit Tastatur oder fehlendem Gerät, sonst legt es einen neuen Fahrer an.
+- Gamepads: `PADS` (localStorage `obstacleracer.pads`, Schlüssel `index|id`) = ausdrücklich verbundene. `myPads()` filtert `navigator.getGamepads()` darauf; nur diese erscheinen in `ctrlOptions()` und liefern in `readCtrl` Eingaben. Die Lobby listet verbundene Lenkräder (Mitte setzen, Trennen → `wheelRemove`) und Gamepads (Trennen) sowie gemerkte, aber nicht anwesende Gamepads (Vergessen).
+- Lenkrad-Robustheit: `readCtrl` verwirft Lenkradwerte erst nach `WHEEL.STALE` = 1500 ms ohne Meldung (vorher 500 ms). Übergänge werden als `wheelStale`/`wheelFresh` aufgezeichnet. `wheelRetry` verbindet nach einem Abbruch unbegrenzt neu (Abstand bis 5 s), bis man trennt; nach Wiederverbinden wird der alte Listener entfernt. `ffbSend` misst Dauer und Fehler und gibt einen hängenden Schreibvorgang nach 1 s frei (`ffbStuck`).
+- **Aufzeichnung** `rec.js` (`window.REC`): Lobby-Schalter `state.race.rec`. `recStart()` beim Rennstart speichert die Metadaten: App, Einstellungen, Strecke (ausgedünnt), Hindernisse, Autos, Lenkräder, Gamepads, `DRIVE.P`. Während des Rennens zeigt `#recBadge` den Hinweis. Tabellen mit Spaltennamen in `cols`:
+  - `f`: Autozustand je Bild (Menschen jedes Bild, Bots jedes 6.) inklusive `c.lastInp`, der Eingabe, die die Physik bekam.
+  - `w`: jede Lenkrad-Meldung roh.
+  - `g`: Gamepad-Rohwerte.
+  - `e`: Ereignisse (Verbindung, Abbruch, Retry, FFB, lange Bilder > 50 ms, Sichtbarkeit/Fokus, Rennereignisse).
+  - `m`: Markierungen (F8, Lenkrad A+B).
+  - `recStop()` in `endRace()` speichert: Hülle mit `saveFile`, sonst Download.
+- **Auswertung** `node tools/rec_analyze.js <datei>`:
+  - je Lenkrad: Rate, Abstände (Median/99 %/max), Pausen > 150 ms, verlorene Meldungen (Nummernsprünge), Anteil unveränderter Meldungen (zeigt, ob die Firmware nur bei Änderung sendet);
+  - wichtige Ereignisse;
+  - je Fahrer: Zeiträume „Lenkrad meldet Eingabe, Auto bekommt keine“ (≥ 50 ms), Rasen-/Bandenzeit, Treffer, voller Einschlag, Ø Tempo, Rundenzeiten;
+  - je Markierung: das Umfeld −3 … +1 s.
 
 ## Lenkrad-Protokoll (Bluetooth LE)
 Das Lenkrad ist ein BLE-Peripheriegerät mit einem eigenen GATT-Dienst. Alle Zahlen sind Little Endian.
@@ -596,6 +621,12 @@ Der ESP rechnet daraus das Motormoment (Anteile von −1…1, Summe begrenzt): `
   - Beitreten per Code, Spieler erscheint in der Lobby, Rennstart erreicht das Handy, Gas und Lenken per Touch steuern das Auto auf dem Host.
   - Zustandsbilder im Abstand von 16,7 ms; die Handy-Position weicht nur wenige Pixel (≈ 35 ms Puffer) vom Host ab.
   - Kicken, Umbenennen, Beitritt während des Rennens („pending“ beim Host, Zuschauen am Handy, danach in der Liste), Verbindungsabbruch mit automatischem Wiederverbinden (Auto bleibt), Neuladen des Hosts (Handy kommt von selbst zurück), Ergebnisbild am Handy.
+  - Version 7.7: Aufzeichnung, ein Dialog für alle Controller, Lenkrad in der Windows-App (Anforderung 36). Getestet:
+    - Ende-zu-Ende mit nachgebildetem Lenkrad, Rennen mit Aufzeichnung, Funklöchern von 0,82 s und 2,5 s und zwei Markierungen. Das kurze Funkloch kostet keine Eingabe mehr (vorher Abbruch nach 0,5 s). Das lange erkennt `rec_analyze.js` als „Lenkrad meldet Eingabe, Auto bekommt keine: 1× 1,00 s, letzte Meldung 1513 ms alt“, mit `wheelStale`/`wheelFresh`. Beide Markierungen erscheinen mit Umfeld.
+    - Dialog: Vor dem Verbinden bietet die Lobby nur Tastaturen an. Die Liste zeigt das Gamepad und die „Fernbedienung“; 1,3 s Halten verbindet das Gamepad (`gp0`), die Fernbedienung bleibt außen vor. Lenkrad über denselben Dialog; Lobby mit Trennen.
+    - Windows-Bridge: das echte Skript aus `BridgeJs.cs` im Browser mit nachgebildetem Host. Ablauf Suche (Name aus getrennter Scan-Antwort) → Verbinden → Lesen → Benachrichtigung → Schreiben, das Auto bekommt Gas 0,78 / Lenkung 0,21, `saveFile` erhält gültiges JSON. Ein vorhandenes `navigator.bluetooth` wird ersetzt.
+    - exe baut ohne Warnungen und verweist nur auf Bibliotheken von .NET Framework 4.8 und Windows (geprüft mit System.Reflection.Metadata). C#-Tests 19/19. **Nicht unter Windows gestartet**, Bluetooth dort ungetestet.
+    - Regressionstests (Mehrspieler mit Gamepad am Beamer, Handy, TV, Hüllen, Überlagerung, Bots, Lenkrad, Kontextmenü) bestehen.
   - Version 7.6: Lenkrad-Suche mit Fehlerdiagnose, sichere Fläche am Handy, Bot-Stärke (Anforderung 35). Alles per Web-Update, keine neue App nötig. Getestet:
     - Geräteauswahl mit nachgebildeter Hülle: ohne Geräte → Standort-Hinweis; nur fremde Geräte → „2 Bluetooth-Geräte in der Nähe, aber kein Lenkrad“ plus Verbindungs-Hinweis, „Alle Geräte zeigen“ listet beide; mit Lenkrad → nur das Lenkrad.
     - Sichere Fläche: App quer 34/14/34/14 px, App hochkant 14/34/14/34, Browser-Handy 14 ringsum, Beamer 0. Code, QR-Code, Rennen- und Vollbild-Knopf liegen jeweils innerhalb. Überlagerungstest (30 Fälle) weiter ohne Überlagerung.
@@ -649,6 +680,8 @@ Der ESP rechnet daraus das Motormoment (Anteile von −1…1, Summe begrenzt): `
 
 ## Offene Punkte / Nächste Schritte
 - [ ] Fahrgefühl mit echten Spielern bewerten und gezielt in `drive.js` nachstellen (Prüfstand vorher und nachher laufen lassen)
+- [ ] **Lenkrad-Aussetzer klären:** Der Nutzer fährt mit der Windows-App (exe 2.0) und „Aufzeichnen“; Aufzeichnungen mit `tools/rec_analyze.js` auswerten. Dann Ursache beheben (Firmware sendet nur bei Änderung? Windows staut Meldungen? Force Feedback?) und Fahrgefühl in `drive.js` nachstellen
+- [ ] Windows-App 2.0 auf echtem Windows: Start, Bluetooth-Suche, Lenkrad, Speichern der Aufzeichnung
 - [ ] Lenkrad am echten Android-TV (XGIMI Halo) mit App 3.0: wird noch nicht gefunden (Stand 2027-01-01). Die Diagnose der Geräteauswahl sagt die Ursache. Falls der Beamer keinen Standort-Schalter hat, braucht die Hülle einen Baustein, der den Standort prüft und die Einstellungen öffnet (Hülle 4). Danach Lenkwerte, Force Feedback und Wiederverbinden testen
 - [ ] Bot-Stärke mit echten Spielern abstimmen (`BOT_LVL`)
 - [ ] Windows-exe auf einem echten Windows-PC testen (Start vom USB-Stick, Datenordner, Update)

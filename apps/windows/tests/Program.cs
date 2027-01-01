@@ -69,6 +69,10 @@ static class T
 
     static int Main()
     {
+        // --bridge <datei>: nur das eingefügte Skript der Windows-Hülle ausgeben (für den Browsertest)
+        var av = Environment.GetCommandLineArgs();
+        int bi = Array.IndexOf(av, "--bridge");
+        if (bi >= 0 && bi + 1 < av.Length) { File.WriteAllText(av[bi + 1], BridgeJs.Build("{\"platform\":\"windows\",\"shell\":2}", "1")); return 0; }
         string tmp = Path.Combine(Path.GetTempPath(), "updtest-" + Guid.NewGuid().ToString("N"));
         string bundle = Path.Combine(tmp, "bundle"), srvDir = Path.Combine(tmp, "srv"), root = Path.Combine(tmp, "data");
         var files = Base();
