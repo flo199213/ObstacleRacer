@@ -21,7 +21,7 @@ Auch die Bedienung (Fernbedienungs-Zeiger, Scrollen, Greifen, Zurück, Beenden) 
    - Vom PC mit `adb install ObstacleRacer-AndroidTV.apk` (Netzwerk-Debugging in den Entwickleroptionen einschalten).
 3. ObstacleRacer erscheint in der App-Leiste (mit Banner).
 
-Ab Version 2.0 der TV-App kommen alle Verbesserungen an Spiel und Bedienung per Update. **Version 3.0** bringt einmalig Bluetooth für das Lenkrad dazu; wer kein Lenkrad nutzt, kann bei 2.0 bleiben. Installiert wird einfach über die alte Version (gleiche Signatur), Strecken bleiben erhalten.
+Ab Version 2.0 der TV-App kommen alle Verbesserungen an Spiel und Bedienung per Update. **Version 3.0** bringt einmalig Bluetooth für das Lenkrad dazu; wer kein Lenkrad nutzt, kann bei 2.0 bleiben. **Version 4.0** (TV- und Handy-App) bringt einmalig die Vibration dazu (die Android-WebView kann selbst nicht vibrieren). Installiert wird einfach über die alte Version (gleiche Signatur), Strecken bleiben erhalten.
 
 **Bluetooth-Lenkrad** (ab App 3.0): Rennen-Menü → *🛞 Lenkrad verbinden*. Beim ersten Mal fragt Android nach „Geräte in der Nähe“; bitte erlauben. Lenkrad einschalten, in der Liste auswählen. Bluetooth muss am Beamer eingeschaltet sein.
 

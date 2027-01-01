@@ -11,6 +11,10 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.os.VibratorManager;
+import android.os.VibrationAttributes;
 import android.util.Log;
 import android.view.InputDevice;
 import android.view.KeyEvent;
@@ -51,7 +55,7 @@ import java.util.concurrent.TimeUnit;
  */
 public abstract class ShellActivity extends Activity {
     /** Version dieser Hülle. Nur erhöhen, wenn sich die Schnittstelle zur Web-App ändert (→ minShell im Manifest). */
-    public static final int SHELL_VERSION = 3;   // 2: keys() und touch() – Bedienlogik liegt ganz in der Web-App; 3: allgemeiner Bluetooth-LE-Baustein (ble*)
+    public static final int SHELL_VERSION = 4;   // 2: keys() und touch() – Bedienlogik liegt ganz in der Web-App; 3: allgemeiner Bluetooth-LE-Baustein (ble*); 4: vibrate(Muster)
     static final int REQ_BLE = 8;
     private Ble ble;
     public static final String ORIGIN = "https://appassets.androidplatform.net/";
@@ -295,6 +299,34 @@ public abstract class ShellActivity extends Activity {
         }
     }
 
+    // ---------- Vibration (Hülle 4) ----------
+    private void doVibrate(String json) {
+        try {
+            String t = json == null ? "" : json.replaceAll("[\\[\\]\\s]", "");
+            if (t.isEmpty()) return;
+            String[] parts = t.split(",");
+            long[] ms = new long[parts.length];
+            for (int i = 0; i < parts.length; i++) ms[i] = Math.max(0, Math.min(5000, Math.round(Double.parseDouble(parts[i]))));
+            Vibrator v;
+            if (Build.VERSION.SDK_INT >= 31) { VibratorManager vm = (VibratorManager) getSystemService(VIBRATOR_MANAGER_SERVICE); v = vm == null ? null : vm.getDefaultVibrator(); }
+            else v = (Vibrator) getSystemService(VIBRATOR_SERVICE);
+            if (v == null || !v.hasVibrator()) return;
+            boolean all0 = true; for (long x : ms) if (x > 0) { all0 = false; break; }
+            if (all0) { v.cancel(); return; }
+            if (Build.VERSION.SDK_INT >= 26) {
+                long[] tim = new long[ms.length + 1]; int[] amp = new int[ms.length + 1];
+                tim[0] = 0; amp[0] = 0;
+                for (int i = 0; i < ms.length; i++) { tim[i + 1] = ms[i]; amp[i + 1] = i % 2 == 0 ? (int) Math.min(255, 70 + ms[i] * 2) : 0; }
+                VibrationEffect e = VibrationEffect.createWaveform(tim, v.hasAmplitudeControl() ? amp : null, -1);
+                if (Build.VERSION.SDK_INT >= 33) v.vibrate(e, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_MEDIA));
+                else v.vibrate(e);
+            } else {
+                long[] pat = new long[ms.length + 1]; pat[0] = 0; System.arraycopy(ms, 0, pat, 1, ms.length);
+                v.vibrate(pat, -1);
+            }
+        } catch (Exception e) { Log.w(TAG, "vibrate", e); }
+    }
+
     // ---------- Schnittstelle zur Web-App: window.ObstacleShell ----------
 
     private final class Bridge {
@@ -307,6 +339,9 @@ public abstract class ShellActivity extends Activity {
         }
         /** Seite neu laden – mit der neuesten installierten Version. */
         @JavascriptInterface public void restart() { ui.post(() -> recreate()); }
+        /** Allgemeiner Baustein: Vibrationsmuster wie navigator.vibrate, als JSON-Liste [an, aus, an, …] in ms.
+         *  Die Android-WebView setzt navigator.vibrate nicht um; deshalb vibriert die Hülle selbst (Stärke nach Pulslänge). */
+        @JavascriptInterface public void vibrate(String json) { ui.post(() -> doVibrate(json)); }
         /** "landscape", "portrait" oder "auto" */
         @JavascriptInterface public void setOrientation(String o) {
             ui.post(() -> setRequestedOrientation("landscape".equals(o) ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE

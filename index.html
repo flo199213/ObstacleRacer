@@ -550,11 +550,25 @@ function minFilterSmooth(a, R) {
   return mn.map((_, i) => { let s = 0; for (let k = -R; k <= R; k++) s += mn[mod(i + k, n)]; return s / (2 * R + 1); });
 }
 
-// Saubere Bande statt überlappender Wiesen (v7.14, Wunsch des Nutzers): Reicht der Rasen einer Seite in den Bereich eines anderen
-// Streckenabschnitts (enge Schleifen, nahe Geraden) oder bleibt in engen Kurven nur ein dünner Streifen (< 0,25 Fahrbahnbreite),
-// entfällt der Rasen dort ganz: Die Bande liegt direkt hinter dem Curb. Übergänge weich (Minimum + Glättung), einmal je Strecke.
+// Wiesen teilen statt überlappen (v7.15, Wunsch des Nutzers): Reicht der Rasen einer Seite in den Bereich eines anderen
+// Streckenabschnitts, endet er auf halber Strecke dazwischen – beide Abschnitte behalten ihren Teil. Nur wenn kaum Platz
+// bleibt (Fahrbahn an Fahrbahn, Rest < 0,1 Fahrbahnbreite), entfällt er; an Hindernissen kürzt schon der Generator.
+// Übergänge weich (Minimum ±3 Punkte + Glättung). t.gFix = 2; v7.14 (gFix 1) hatte Rasen ganz entfernt → neu berechnen.
+function regrassV1(t) {
+  const P = params(), k = (t.hw0 || P.hw) / P.hw, F = buildField(), pts = t.pts, n = pts.length, N = normals(pts, true);
+  const r2 = radii(pts, true, 2), r4 = radii(pts, true, 4), gmax = (t.hw0 || P.hw) * 0.64, margin = P.margin * k;
+  const side = sg => minFilterSmooth(pts.map((p, i) => {
+    const e = t.hw[i] + t.kerbW, q = [p[0] + N[i][0] * sg * e, p[1] + N[i][1] * sg * e];
+    let g = F.at(q[0], q[1]) - margin * 0.5;
+    const a = pts[mod(i - 1, n)], b = pts[(i + 1) % n], inner = Math.sign(V.cross(V.sub(p, a), V.sub(b, p))) === sg;
+    if (inner) g = Math.min(g, Math.min(r2[i], r4[i]) * SMOOTH - t.hw[i] - t.kerbW);
+    return clamp(g, 0, gmax);
+  }), 4);
+  t.gw = side(1); t.gw2 = side(-1);
+}
 function fixGrass(t) {
-  if (!t || t.gFix || !t.pts || !t.gw) return t;
+  if (!t || !t.pts || !t.gw || t.gFix === 2) return t;
+  if (t.gFix === 1) { try { regrassV1(t); } catch (e) { console.warn('regrass', e); } }
   const pts = t.pts, n = pts.length, hw0 = t.hw0 || Math.max(...t.hw), sp = t.sp || 4, N = normals(pts, true);
   const gw2 = t.gw2 || t.gw.slice(), K = Math.max(6, Math.ceil(hw0 * 2.6 / sp));
   const G = 2 * hw0, gx = Math.ceil(t.W / G) + 2, gy = Math.ceil(t.H / G) + 2, cell = Array.from({ length: gx * gy }, () => []);
@@ -565,16 +579,16 @@ function fixGrass(t) {
         for (const j of cell[yy * gx + xx]) { const d = (pts[j][0] - q[0]) ** 2 + (pts[j][1] - q[1]) ** 2; if (d < bd) { bd = d; bi = j; } } }
       if (bi >= 0 && Math.sqrt(bd) < (r - 0.5) * G) break; }
     return bi; };
+  const step = Math.max(1.5, sp * 0.3);
   const side = (g0, sg) => minFilterSmooth(g0.map((g, i) => {
-    if (g < hw0 * 0.25) return 0;
     const road = t.hw[i] + t.kerbW;
-    for (let d = road * 0.6; d <= road + g + 0.01; d += Math.max(2, sp * 0.5)) {
+    for (let d = road * 0.6; d <= road + g + 0.01; d += step) {
       const j = nearest([pts[i][0] + N[i][0] * d * sg, pts[i][1] + N[i][1] * d * sg]); let dj = Math.abs(j - i); dj = Math.min(dj, n - dj);
-      if (dj > K) return 0;
+      if (dj > K) return Math.max(0, d - step * 0.5 - road);   // hier beginnt das Gebiet des anderen Abschnitts: Rasen endet an der Mitte
     }
     return g;
-  }), 3).map(v => v < hw0 * 0.2 ? 0 : Math.round(v * 10) / 10);
-  t.gw = side(t.gw, 1); t.gw2 = side(gw2, -1); t.gFix = 1;
+  }), 3).map(v => v < hw0 * 0.1 ? 0 : Math.round(v * 10) / 10);
+  t.gw = side(t.gw, 1); t.gw2 = side(gw2, -1); t.gFix = 2;
   return t;
 }
 
@@ -2935,7 +2949,7 @@ function buildLayers() {
 }
 function startRace() {
   closeMenu(); lobbyRender = null; const t = state.track; if (!t) return;
-  if (!t.gFix) { fixGrass(t); save(); }   // ältere Strecken: überlappende Wiesen einmalig zur Bande machen
+  if (t.gFix !== 2) { fixGrass(t); save(); }   // ältere Strecken: überlappende Wiesen einmalig teilen
   if (NET.role === 'host') netPendingIn();   // wartende Handy-Spieler fahren jetzt mit
   const R = state.race, ents = [];
   R.players.forEach((p, i) => { if (!p.off) ents.push({ name: (p.name || '').trim() || 'Spieler ' + (i + 1), color: CAR_COLORS[p.color % CAR_COLORS.length], ctrl: p.ctrl, bot: false }); });
@@ -4146,10 +4160,13 @@ const VIB = { spin: () => [60, 40, 60, 40, 60], gift: () => [15, 30, 15], shoot:
 // Vibrieren am Handy: iOS-App über den Hüllen-Baustein (ObstacleShell.vibrate), sonst Vibration API.
 // Lehnt der Browser ab (Rückgabe false, z. B. ohne vorheriges Antippen), einmal Hinweis; Ergebnis geht zur Aufzeichnung an den Host.
 const shellVib = () => { const o = window.ObstacleShell; return o && typeof o.vibrate === 'function' ? v => o.vibrate(v) : null; };
-function vibrateC(pt) {
+let VIB_ON = true; try { VIB_ON = localStorage.getItem('obstacleracer.vib') !== '0'; } catch (e) {}
+function vibrateC(pt, force) {
+  if (!VIB_ON && !force) return false;
   let ok = false; const sh = shellVib();
   try { if (sh) { sh(JSON.stringify(Array.isArray(pt) ? pt : [pt])); ok = true; } else if (navigator.vibrate) ok = navigator.vibrate(pt) !== false; } catch (e) {}
   if (NET.vibRep === undefined || (ok && !NET.vibRep)) { NET.vibRep = ok; try { sendCtl(NET.conn, { t: 'diag', k: 'vib', ok, api: !!navigator.vibrate, shell: !!sh, ua: navigator.userAgent }); } catch (e) {} }
+  if (force) return sh ? 'shell' : !navigator.vibrate ? 'none' : ok;
   if (!ok && !NET.vibHint) { NET.vibHint = true; if (!navigator.vibrate && !sh) return; toast('📳 Vibration: einmal auf den Bildschirm tippen, dann kann der Browser vibrieren.', 5000); }
 }
 function clientHaptics(dt) {
@@ -4212,11 +4229,13 @@ function clientHud() {
 // Steuerung am Rand: mehrere Finger gleichzeitig, Wischen zwischen den Tasten wechselt sofort.
 // Zwei Ansichten: Tasten (◀ ▶ / Bremse, Gas) oder analoge Joysticks (links lenken, rechts Gas/Bremse); Feuer und Ablegen gibt es in beiden.
 const PAD = { l: 0, r: 0, g: 0, b: 0, f: 0, d: 0 }, padPtr = new Map(), JOY = { s: { x: 0, y: 0, id: null }, t: { x: 0, y: 0, id: null } };
-let CMODE = 'stick'; try { if (localStorage.getItem('obstacleracer.cmode') === 'btn') CMODE = 'btn'; } catch (e) {}   // Standard: Joysticks (v7.13)
+// Standard: Joysticks. v7.15: neuer Schlüssel, damit eine früher gespeicherte Wahl „Tasten“ den neuen Standard nicht mehr überdeckt.
+const CMODE_KEY = 'obstacleracer.cmode2';
+let CMODE = 'stick'; try { if (localStorage.getItem(CMODE_KEY) === 'btn') CMODE = 'btn'; } catch (e) {}
 function setCMode(m) {
-  CMODE = m === 'stick' ? 'stick' : 'btn'; try { localStorage.setItem('obstacleracer.cmode', CMODE); } catch (e) {}
+  CMODE = m === 'stick' ? 'stick' : 'btn'; try { localStorage.setItem(CMODE_KEY, CMODE); } catch (e) {}
   document.body.classList.toggle('cstick', CMODE === 'stick'); padPtr.clear(); for (const k in JOY) joyRelease(k); padEval();
-  cpanel.querySelectorAll('.cmode button').forEach(b => b.classList.toggle('on', b.dataset.m === CMODE)); updateClientBtns(); clientSendInput(true);
+  cpanel.querySelectorAll('.cmode button[data-m]').forEach(b => b.classList.toggle('on', b.dataset.m === CMODE)); updateClientBtns(); clientSendInput(true);
 }
 function joyEl(k) { return cpad.querySelector(`.jzone[data-j="${k}"]`); }
 function joySize(z) { const r = z.getBoundingClientRect(); return Math.max(50, Math.min(r.width, r.height) * 0.36); }   // Radius
@@ -4315,8 +4334,14 @@ function clientScreen(kind, text) {
       cpanel.innerHTML = `<div class="clobby"><h2>Du bist dabei!</h2><p class="sub">Spiel <b class="code">${esc(NET.code)}</b></p>
         <div class="crow"><button class="sw" aria-label="Farbe wechseln"></button><input maxlength="14" aria-label="Dein Name"></div>
         <div class="sec">Steuerung am Handy</div><div class="cmode"><button data-m="btn">🔘 Tasten</button><button data-m="stick">🕹️ Joysticks</button></div>
+        <div class="cmode cvib"><button data-v="1">📳 Vibration an</button><button data-v="0">aus</button></div><p class="info vibinfo"></p>
         <div class="sec">Fahrer</div><ul class="plist"></ul><p class="info"></p><div class="wait">Warte auf den Start …</div></div>`;
-      cpanel.querySelectorAll('.cmode button').forEach(b => { b.classList.toggle('on', b.dataset.m === CMODE); b.onclick = () => setCMode(b.dataset.m); });
+      cpanel.querySelectorAll('.cmode button[data-m]').forEach(b => { b.classList.toggle('on', b.dataset.m === CMODE); b.onclick = () => setCMode(b.dataset.m); });
+      const vbtn = () => cpanel.querySelectorAll('.cvib button').forEach(b => b.classList.toggle('on', (b.dataset.v === '1') === VIB_ON));
+      vbtn(); cpanel.querySelectorAll('.cvib button').forEach(b => b.onclick = () => { VIB_ON = b.dataset.v === '1'; try { localStorage.setItem('obstacleracer.vib', VIB_ON ? '1' : '0'); } catch (e) {} vbtn();
+        const vi = cpanel.querySelector('.vibinfo'); if (!VIB_ON) { vi.textContent = ''; return; }
+        const r = vibrateC([180], true); vi.textContent = r === 'shell' || r === true ? 'Spürst du es nicht? In den Handy-Einstellungen „Vibration/Haptik“ (auch Medien- bzw. Berührungsvibration) einschalten, Lautlos-/Energiesparmodus prüfen.'
+          : r === 'none' ? 'Dieser Browser kann nicht vibrieren (iPhone: nur in der App).' : 'Der Browser hat das Vibrieren abgelehnt.'; });
       const inp = cpanel.querySelector('input'); inp.value = NET.name;
       let nt = 0; inp.addEventListener('input', () => { clearTimeout(nt); nt = setTimeout(() => { NET.name = cleanName(inp.value); try { localStorage.setItem(JOIN_KEY, JSON.stringify({ code: NET.code, name: NET.name })); } catch (e) {} sendCtl(NET.conn, { t: 'name', name: NET.name }); }, 250); });
       inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') inp.blur(); });

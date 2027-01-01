@@ -254,6 +254,13 @@ von oben im Comic-Stil** generiert.
     - **Vibration:** Gamepad-Fahrbahn leiser (schwacher Motor 0,012–0,04). Handy: Fahrbahnpulse 10–14 ms alle 420–160 ms (kürzere spüren viele Handys nicht); Aufruf über `vibrateC`, der die iOS-Hülle (`ObstacleShell.vibrate`) oder die Vibration API nimmt. Lehnt der Browser ab, einmal ein Hinweis; das Ergebnis (`ok`, API vorhanden, Browserkennung) geht als `diag` an den Host und steht in dessen Aufzeichnung (`clientDiag`). Ursache „Android-Browser vibriert nicht“ noch unbestätigt.
     - **iOS-Hülle 2:** allgemeiner Baustein `ObstacleShell.vibrate(JSON-Muster)` über Core Haptics (kurze Pulse als Tipp, längere als Dauer-Vibration, Stärke nach Länge), sonst `UIImpactFeedbackGenerator`. Nicht gebaut/getestet (kein Mac in der Session).
 
+38. **Rückmeldung zu v7.14 (v7.15):**
+    - „Am Handy sind immer noch die Tasten Standard“: Ursache war eine früher gespeicherte Wahl „Tasten“ (`obstacleracer.cmode`). Neuer Schlüssel `obstacleracer.cmode2`; alle starten jetzt mit Joysticks, eine neue Wahl wird wieder gemerkt.
+    - „Keine Vibration, weder in der App noch im Browser“:
+      - App: Die Android-WebView setzt `navigator.vibrate` nicht um. **Android-Hülle 4** (App 4.0, TV- und Handy-APK) hat deshalb den allgemeinen Baustein `ObstacleShell.vibrate(JSON-Muster)`: `VibrationEffect.createWaveform` mit Stärke nach Pulslänge (70 + 2·ms, höchstens 255), ab Android 13 als Medien-Vibration (`USAGE_MEDIA`), sonst klassisch. Einmal die neue APK über die alte installieren (gleiche Signatur).
+      - Browser: Ursache unbekannt. Chrome vibriert nur nach einem Antippen der Seite und hält sich an die System-Einstellungen (Vibration/Haptik, Lautlos, Energiesparen). Neu am Handy im Warteraum: Schalter **„📳 Vibration an / aus“** (gespeichert als `obstacleracer.vib`). Antippen vibriert sofort 180 ms (mit Nutzergeste) und zeigt: abgelehnt / Browser kann nicht / „spürst du es nicht? Einstellungen prüfen“.
+    - „Wiesen nicht entfernen, sondern aufteilen“: `fixGrass` v2 (`t.gFix = 2`): Reicht der Rasen in den Bereich eines anderen Abschnitts, endet er an der Mitte dazwischen; beide Seiten behalten ihren Teil. Nur wenn der Rest unter 0,1 Fahrbahnbreite liegt (Fahrbahn an Fahrbahn), entfällt er; an Hindernissen kürzt wie bisher der Generator. Strecken mit `gFix 1` (v7.14 hatte Rasen entfernt) bekommen ihren Rasen über `regrassV1` aus den Hindernissen neu berechnet (gleiche Formel wie der Generator), dann Teilung. Geprüft: Haarnadel mit 34 px Lücke → je Seite 17,7 px; mit 8 px Lücke → 0; Reparatur einer v7.14-Strecke bringt den Rasen zurück.
+
 ## Entscheidungen
 | Datum | Entscheidung | Begründung |
 |---|---|---|
@@ -682,6 +689,7 @@ Der ESP rechnet daraus das Motormoment (Anteile von −1…1, Summe begrenzt): `
   - Beitreten per Code, Spieler erscheint in der Lobby, Rennstart erreicht das Handy, Gas und Lenken per Touch steuern das Auto auf dem Host.
   - Zustandsbilder im Abstand von 16,7 ms; die Handy-Position weicht nur wenige Pixel (≈ 35 ms Puffer) vom Host ab.
   - Kicken, Umbenennen, Beitritt während des Rennens („pending“ beim Host, Zuschauen am Handy, danach in der Liste), Verbindungsabbruch mit automatischem Wiederverbinden (Auto bleibt), Neuladen des Hosts (Handy kommt von selbst zurück), Ergebnisbild am Handy.
+  - Version 7.15: Anforderung 38. Getestet: alte Wahl „Tasten“ gespeichert → Joysticks; Vibrationsschalter vibriert (Browser und nachgebildete App-Hülle 4), Markierungen bleiben richtig; Android-Hülle 4 kompiliert, 27 Updater-Prüfungen OK; Wiesen wie oben; Regressionstests bestehen.
   - Version 7.14: Anforderung 37. Getestet:
     - Rennen mit 5 Bots: 8–25 Schüsse, Abpraller, Einschläge, Dreher, Geschenke und Öl ohne Fehler; Dreher auf der Geraden: Endwinkel −8,3/−7,6/−1,4°, Fahrtrichtung bleibt, ~80 % Tempo. Bilder von Geschenk, Öl, Geschoss und Munitionsanzeige geprüft.
     - Handy sieht Geschosse, Munition und Vorrat; Handy-Pulse 10–21 ms.
