@@ -2,7 +2,7 @@
 
 > Zentrales Projektgedächtnis. Eine neue Session muss allein mit dieser Datei weiterarbeiten können.
 > Aufbau: erst **Arbeitsweise** (wie man hier baut, testet, veröffentlicht), dann **was das Spiel kann**, dann **wie es gebaut ist**,
-> am Ende **Entscheidungen, Versionen, offene Punkte**. Aktueller Stand: **Version 7.17** (2027-01-01).
+> am Ende **Entscheidungen, Versionen, offene Punkte**. Aktueller Stand: **Version 7.18** (2027-01-01).
 
 - Spielen im Browser: https://flo199213.github.io/ObstacleRacer/ (GitHub Pages, Branch `main`, Wurzelordner)
 - Vorschau als Artifact (am Handy testbar): https://claude.ai/artifact/9EKjEW1z5QpnULU2NFeeoe
@@ -68,7 +68,7 @@ nur als **allgemeine, abwärtskompatible Bausteine** (Tasten, Touch, Bluetooth L
 
 ---
 
-## 3. Funktionsumfang (Stand 7.17)
+## 3. Funktionsumfang (Stand 7.18)
 
 ### 3.1 Einrichten
 - **Plattform:** reine Browser-App, Hauptdatei `index.html` (Vanilla JS, Canvas 2D, keine Build-Schritte), läuft offline und am Handy.
@@ -147,16 +147,32 @@ nur als **allgemeine, abwärtskompatible Bausteine** (Tasten, Touch, Bluetooth L
 |---|---|---|---|---|
 | Tastatur 1 | A / D | W / S | Strg links / Shift links | – |
 | Tastatur 2 | ← / → | ↑ / ↓ | Strg rechts / Shift rechts | – |
-| Gamepad (PlayStation-Profil) | linker Stick (analog), Steuerkreuz | R2 / L2 stufenlos (L2 = 0,65·v^1,7), Steuerkreuz ↑/↓ | ✕ / ○ | Vibration (zwei Motoren) |
+| Gamepad (PlayStation-Profil) | linker Stick (analog), Steuerkreuz | R2 / L2 stufenlos, Steuerkreuz ↑/↓ | ✕ / ○ | Vibration (zwei Motoren) |
 | Lenkrad (Bluetooth, Eigenbau) | ±90° = voller Einschlag | Abzug ziehen / drücken | Taster A / B | Force Feedback |
 | Handy – Joysticks (Standard) | linker Joystick | rechter Joystick hoch / runter | Knöpfe Feuer / Ablegen | Vibration |
 | Handy – Tasten | ◀ ▶ | Gas / Bremse | Knöpfe Feuer / Ablegen | Vibration |
 
-- Analoge Eingaben (Stick, Lenkrad, Joystick) werden ohne Tastatur-Glättung und mit feinerer Mitte verarbeitet (`analog: true`).
-- **Feedback-Stellen** (je Gerät auf seine Art): Stoß an Bande und Gegner, Totalschaden, Rasen, Drift/Rutschen, durchdrehende Räder,
-  sachtes Fahrbahn-Rubbeln nach Tempo; dazu am Handy Muster für Ereignisse (Treffer, Dreher, Schuss, Geschenk, Runde, Ziel, Start, Boost,
-  Überholen). Lenkrad zusätzlich Rückstellkraft und Gegenlenken beim Driften.
-  *Offen:* gezielter Abgleich aller Steuerungen auf gleiche Voraussetzungen (Lenkwinkel, Pedalwege, Feedback an gleichen Stellen), siehe 7.
+**Gleiche Voraussetzungen** (geprüft in v7.18; Unterschiede nur, wo die Bedienart sie erzwingt):
+- **Lenkwinkel:** Jede Steuerung erreicht vollen Einschlag ±1. Tastatur/Tasten digital (mit Glättung), Stick, Lenkrad und Joystick analog
+  (`analog: true`: ohne Tastatur-Glättung, feinere Mitte über `steerExpo`). Totzonen werden umgerechnet statt abgeschnitten (`dzMap`):
+  Stick 0,15 innen / 0,95 außen, Lenkrad 1,5° (voll bei 90°), Handy-Joystick 12 %.
+- **Gas:** überall linear 0…1 (Tasten = voll); das Auto fährt Höchsttempo·Gas^(1/3).
+- **Bremse/Rückwärts:** eine Kennlinie für alle Menschen `brkH(v) = 0,65·v^1,7` (halb ≈ 0,2, voll 0,65 ≈ Stopp aus Höchsttempo in 0,5 s).
+  Tasten zählen als voll durchgetreten. Bots bremsen unverändert mit 1.
+- **Feedback an denselben Stellen:**
+
+| Stelle | Lenkrad | Gamepad | Handy |
+|---|---|---|---|
+| Fahrbahn (nach Tempo) | Rubbeln 0,04–0,12, 18–60 Hz | schwach 0,012–0,04 | Pulse 14–20 ms alle 420–160 ms |
+| Rasen | Rubbeln 0,2–0,55, 14 Hz | schwach 0,25–0,65 | Pulse 20–42 ms alle 45 ms |
+| Rutschen/Drift | Gegenlenken + Rubbeln 38 Hz | schwach bis 0,7 | Pulse 17–36 ms alle 50 ms |
+| Durchdrehende Räder | Rubbeln 55 Hz | schwach 0,15 | Pulse 14 ms alle 60 ms |
+| Bande/Gegner leicht | Stoß (`ffbKick`) | stark, klingt ab | `bump` 14–34 ms |
+| Bande/Gegner kräftig | Stoß | stark | `hit` 35–98 ms |
+| Getroffen/Öl (Dreher) | Stoß + Rubbeln 22 Hz, leichtes Lenkrad | Stoß + schwach 0,5 | Muster + Pulse während des Drehens |
+| Totalschaden | Schlag, dann schlaff + 8 Hz | Stoß + Rütteln | Pulse 42 ms alle 70 ms |
+| Schuss, Öl ablegen, Geschenk, Boost, Überholen, Runde, letzte Runde, Ziel, Startampel | Rubbel-Impuls (`HAP`) | Impuls (`HAP`) | Muster (`VIB`) |
+
 - **Gamepad-Vibration:** über `vibrationActuator` (Originale, Xbox) oder direkt per **WebHID** (DualShock 4 / DualSense inkl. Nachbauten,
   USB und Bluetooth). Das HID-Auswahlfenster kommt automatisch beim Verbinden, aber nur, wenn das Pad nicht selbst vibrieren kann.
 - **Handy-Vibration:** Android-App (Hülle 4) immer; Android-Browser nur, wenn am Handy „Vibration beim Klingeln“ an ist (Android/Chrome,
@@ -311,13 +327,14 @@ Asphalt, Tusche, Mittellinie, Startaufstellung, Pfeile, Deko (Boxengasse, Kuppe,
 - Auto gegen Auto und Bremsspuren in `index.html` (`collideCars`, `skidMark`).
 
 ### 4.6 Haptik (je Gerät)
-- `ffbKick(c, Richtung, Stärke)` merkt Stöße am Auto (Bande, Gegner, Totalschaden, Dreher).
+- `ffbKick(c, Richtung, Stärke)` merkt Stöße am Auto (Bande, Gegner, Totalschaden, Dreher). Leichte Stöße unterhalb von `hit` lösen zusätzlich `bump` aus (fürs Handy).
+- `hapEv()` (aus `raceEvent`, nur Host) setzt für Gamepad und Lenkrad einen Impuls `c.hxUntil`/`c.hxS` nach Tabelle `HAP`; Start-Signale gehen an alle Menschen.
 - Lenkrad: `wheelFFB(dt)` baut alle ~30 ms das 10-Byte-Paket (Rückstellkraft, Mitte, Dämpfung, Rubbeln, Stoß), Fahrbahn-Rubbeln
   0,04 + 0,08·Tempo bei 18–60 Hz.
 - Gamepad: `padFFB` → `padRumble` (WebHID `PSHID`/`psSend` für DS4/DS5 USB 0x05/0x02 und Bluetooth 0x11/0x31 mit CRC32, sonst
   `vibrationActuator`); stark = Stöße, schwach = Rasen/Drift/Räder/Fahrbahn (0,012–0,04). `psAuto` beim Verbinden, außer
   `padVibSelf(g)` (Xbox oder Original-Sony `PS_ORIG` 05c4/09cc/0ba0/0ce6/0df2).
-- Handy: `clientHaptics` (Pulse: Stärke = Länge, Dichte = Abstand; Fahrbahn, Räder, Rasen, Totalschaden) und Ereignis-Muster `VIB`;
+- Handy: `clientHaptics` (Pulse: Stärke = Länge, Dichte = Abstand; Fahrbahn, Räder, Rasen, Rutschen aus Querschlupf, Dreher, Totalschaden) und Ereignis-Muster `VIB` (inkl. `bump`, `oil`);
   alle an-Zeiten ×`VIB_GAIN` 1,4; Aufruf `vibrateC()` → `ObstacleShell.vibrate(JSON)` falls vorhanden, sonst `navigator.vibrate`.
   Ergebnis einmal als `{t:'diag', k:'vib'}` an den Host (Aufzeichnung `clientDiag`).
 
@@ -404,6 +421,7 @@ ESP: `Kraft·(Mitte − Winkel/max) − Dämpfung·Lenkgeschwindigkeit + Rubbeln
 | 2027-01-01 | Gamepad im PlayStation-Profil; PS-Vibration per WebHID, Auswahl automatisch beim Verbinden, übersprungen wenn das Pad selbst vibriert | Nachbauten vibrieren sonst nicht; keine Extra-Knöpfe (Wunsch des Nutzers) |
 | 2027-01-01 | Handy-Standard Joysticks (`cmode2`); Vibration ohne Schalter und ohne Hinweise | Wunsch des Nutzers: übersichtlich, „geht, wo es geht“ |
 | 2027-01-01 | Wiesen zwischen nahen Abschnitten teilen statt entfernen | Wunsch des Nutzers; kein Festfahren, trotzdem Rasen |
+| 2027-01-01 | Alle Steuerungen mit gleichen Voraussetzungen: eine Bremskennlinie, umgerechnete Totzonen, Feedback an denselben Stellen (Tabelle 3.3) | Wunsch des Nutzers; Unterschiede nur, wo die Bedienart sie erzwingt |
 | 2027-01-01 | Aufzeichnen nur im Diagnosemodus (5× „Rennen“ oder `?diag=1`) | Diagnose gehört nicht ins normale Menü (Wunsch des Nutzers) |
 | 2027-01-01 | Magnet-Idee (Zug zur Streckenmitte): nicht umgesetzt; falls, dann nur schwach, nur am Rand/auf Rasen, beim aktiven Lenken ausgeblendet, als zuschaltbare Fahrhilfe | ein starker Magnet nimmt Können aus dem Spiel |
 
@@ -411,9 +429,7 @@ ESP: `Kraft·(Mitte − Winkel/max) − Dämpfung·Lenkgeschwindigkeit + Rubbeln
 
 ## 7. Offene Punkte
 **Als Nächstes**
-- [ ] **Steuerungen gleichstellen** (Wunsch 2027-01-01): Tastatur, Gamepad, Lenkrad, Handy (Tasten/Joysticks) auf gleiche Voraussetzungen
-  prüfen – erreichbarer Lenkwinkel, Gas-/Bremswege, haptisches Feedback an denselben Stellen (Treffer, Dreher, Schaden, Fahrbahn, Rutschen,
-  Bande …). Unterschiede nur, wo die Bedienart sie erzwingt; Ergebnis hier dokumentieren.
+- [ ] Gleichstellung der Steuerungen (v7.18) mit echten Geräten nachfühlen: Stärken in der Feedback-Tabelle (3.3) ggf. angleichen.
 - [ ] Die Browser-Testskripte ins Repo holen (z. B. `tools/tests/`), damit sie Sessions überleben.
 
 **Mit echter Hardware testen**
@@ -464,4 +480,5 @@ ESP: `Kraft·(Mitte − Winkel/max) − Dämpfung·Lenkgeschwindigkeit + Rubbeln
 | 7.14 | Schießen/Öl/Geschenke/Dreher, App-Empfehlung, iOS-Hülle 2 (Vibration) |
 | 7.15 | Joysticks wirklich Standard (`cmode2`), Android-Hülle 4 (Vibration), Wiesen teilen statt entfernen |
 | 7.16–7.16.1 | „Falsche Richtung“ am Handy, Handy-Vibration stärker, Vibrationsschalter wieder entfernt |
+| 7.18 | Steuerungen gleichgestellt (Bremse, Totzonen, Ereignis- und Dreher-Feedback an Gamepad/Lenkrad, Rutschen/Dreher/leichte Stöße am Handy) |
 | 7.17 | Boxengasse wieder befahrbar (Kantenglättungs-Nähte in der Maske, Trichter, kürzere Mauer, Einfahrtszone), Aufzeichnen nur im Diagnosemodus, README neu gegliedert |
