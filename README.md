@@ -705,7 +705,7 @@ Der ESP rechnet daraus das Motormoment (Anteile von −1…1, Summe begrenzt): `
   - Ältere Tests (Rennen, Abkürzungssperre, Vollbild, Einpassen, Streckenbau) laufen weiter; sie müssen jetzt zuerst „Neues Spiel starten“ antippen.
   - Bei kleiner Runde mit Schwierigkeit „Schwer“ passen nur wenige Kurven auf die Fläche.
   - Ist der beste Versuch ein Fehlschlag, kann seine rote Linie selbst verschlungen aussehen. Sie zeigt nur, wo es zu eng ist.
-- Am Handy aufrufbar unter https://claude.ai/artifact/9EKjEW1z5QpnULU2NFeeoe. Nach Änderungen muss das Artifact neu veröffentlicht werden (Slug `42a551e6-7b12-4ec1-9488-0230a6b8444d`, zuletzt Version `1798834925-c651` (v7.8), Dateien `index.html`, `drive.js`, `bleshim.js`, `anleitung.html`, `peerjs.min.js`, `qrcode.min.js`, `jsQR.min.js`, `manifest.json`, `fonts/bangers.css`, `fonts/bangers-latin.woff2`, `fonts/bangers-latin-ext.woff2`).
+- Am Handy aufrufbar unter https://claude.ai/artifact/9EKjEW1z5QpnULU2NFeeoe. Nach Änderungen muss das Artifact neu veröffentlicht werden (Slug `42a551e6-7b12-4ec1-9488-0230a6b8444d`, zuletzt Version `1798835774-7222` (v7.9), Dateien `index.html`, `drive.js`, `bleshim.js`, `anleitung.html`, `peerjs.min.js`, `qrcode.min.js`, `jsQR.min.js`, `manifest.json`, `fonts/bangers.css`, `fonts/bangers-latin.woff2`, `fonts/bangers-latin-ext.woff2`).
 
 ## Offene Punkte / Nächste Schritte
 - [ ] Fahrgefühl mit echten Spielern bewerten und gezielt in `drive.js` nachstellen (Prüfstand vorher und nachher laufen lassen)
