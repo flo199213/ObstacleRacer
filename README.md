@@ -71,7 +71,7 @@ von oben im Comic-Stil** generiert.
         - eine Farbe (antippen schaltet durch, nur freie „nice colors“)
         - einen Namen
         - eine Steuerung als Icon zum Durchschalten: Tastatur 1 (WASD), Tastatur 2 (Pfeiltasten), jedes verbundene Gamepad. Belegte Steuerungen werden übersprungen.
-      - **Rennen:** Runden (1–20), Bots (0–8)
+      - **Rennen:** Runden (1–20), Bots (0–8), Bot-Stärke (Leicht / Mittel / Schwer)
       - **Regeln:** Schaden an/aus, Reifen an/aus, Boxenstopp-Dauer (1–20 s), Totalschaden-Dauer (1–30 s). **Ohne Boxengasse auf der Strecke sind Schaden und Reifen immer aus** (die Lobby zeigt das an).
     - Beim Start erscheint die Anzeige (Zeit, Gesamtrunden, Platzierung mit Fahrer und Runde x/N) mit dem ✕-Knopf zum Beenden. Sie liegt auf einer Fläche ohne Hindernis und ohne Strecke; Anzeige und Knopf dürfen nichts von der Strecke überdecken. Passt sie nicht, wird sie schrittweise reduziert: kleinere Schrift → ohne Namen (Farbe + Runde, in Spalten) → nur Zeit und Runde des Führenden → nur der ✕-Knopf. Danach kommt ein Countdown mit Startampel.
     - Autos fahren nur auf Straße und Rasen. Sonst prallen sie an der Bande ab, ebenso an der Mauer der Boxengasse.
@@ -186,6 +186,11 @@ von oben im Comic-Stil** generiert.
     - **Bluetooth-Lenkrad am Beamer (Android TV).** Die Android-WebView hat kein Web Bluetooth. Die Android-Hülle bekommt deshalb einen allgemeinen Bluetooth-LE-Baustein (Hülle 3). Die Web-App baut daraus `navigator.bluetooth` nach, mit eigener, fernbedienbarer Geräteauswahl. Dafür ist einmalig die App-Version 3.0 nötig.
     - **Keine Kontextmenüs beim Greifen am Beamer.** Die Android-WebView meldet langes Halten des Fingers zusätzlich als `contextmenu`. Das wird jetzt ignoriert; bei Touch öffnet nur das eigene lange Drücken ein Menü, beim Greifen gar keins.
     - **Windows als eine einzige portable exe.** `ObstacleRacer.exe` allein reicht, ohne ZIP und ohne Installation. Daten liegen neben der exe.
+
+35. **Lenkrad-Suche am Beamer, sichere Fläche am Handy, Bot-Stärke (2027-01-01):**
+    - **Lenkrad am Beamer nicht gefunden** (am PC und am Handy schon): Die Geräteauswahl erkennt jetzt die Ursache und sagt, was zu tun ist. Werden gar keine Geräte gefunden, blockiert Android (bis Version 11) die Suche wegen ausgeschaltetem Standort. Werden andere Geräte gefunden, aber kein Lenkrad, ist es meist noch mit Handy oder PC verbunden und dadurch unsichtbar. „Alle Geräte zeigen“ listet alles Gefundene.
+    - **Kamera-Loch und runde Ecken:** QR-Code, Code, Knöpfe, Menüs, Renn-Anzeige und Handy-Controller dürfen nicht hinter der Kamera oder in abgerundeten Ecken liegen.
+    - **Bots zu stark:** einstellbare Bot-Stärke Leicht / Mittel (Standard) / Schwer; bei Leicht und Mittel ein Gummiband, damit Rennen knapp bleiben.
 
 ## Entscheidungen
 | Datum | Entscheidung | Begründung |
@@ -411,6 +416,8 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
   - Vollbild: `toggleFS()` ruft `requestFullscreen({navigationUI:'hide'})` bzw. die webkit-Variante auf; Fehler oder `fullscreenEnabled = false` → `fsHelp(why)`. Getestet: oberste Ebene wechselt hin und zurück; ein fremd eingebetteter Rahmen ohne `allow="fullscreen"` zeigt die Erklärung (gleiche Herkunft ist in Chromium automatisch erlaubt).
   - Effekte: `drawFx()` (Ringe, Text-Pops über dem Auto), Auspuffflamme in `drawCar` (`c.boost`, `c.accN`). Bremsspuren verblassen alle 0,5 s um 4 %.
   - `botInput()`: Zielpunkt voraus auf der Mittellinie mit seitlichem Versatz, Zieltempo aus den kommenden Kurvenradien, Box bei Schaden > 0,7 oder Reifen < 0,25, rückwärts bei Festfahren.
+    - Bot-Stärke `state.race.botLvl` (0–2, Standard 1) → `BOT_LVL`: Tempoanteil `c.skill` zufällig je Bot (Leicht 0,62–0,70, Mittel 0,72–0,80, Schwer 0,86–0,97 = früheres Verhalten), Schwanken um die Mittellinie (`wob` × Fahrbahnbreite: 0,6 / 0,45 / 0,35).
+    - Gummiband `botBand(c)` (Leicht Stärke 1, Mittel 0,7, Schwer aus): Liegt ein Bot mehr als 0,05 Runden vor dem besten Menschen, der noch fährt, sinkt sein Zieltempo um bis zu 30 % × Stärke. Liegt er mehr als 0,3 Runden dahinter, steigt es um bis zu 8 % × Stärke. Ohne Menschen im Rennen wirkt es nicht.
   - Steuerung `readCtrl()`:
     - k1: WASD; k2: Pfeiltasten
     - Gamepad: Stick/D-Pad lenken, R2/A/D-Pad-hoch Gas, L2/B/X/D-Pad-runter Bremse/rückwärts
@@ -443,9 +450,11 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
     - `info()` liefert JSON `{platform, shell, web, source, pending, publicUrl, updateUrl}`.
     - Dazu `restart()`, `setOrientation('landscape'|'portrait'|'auto')`, `setUpdateUrl(url)` und `exit()`.
     - Ab Hülle 2 (Android): `keys(true)` – Fernbedienung und Zurück gehen als `window.ObstacleKeys(name, action, repeat)` an die Seite (`name` wie `DPAD_LEFT`, `BACK`; `action` 0 = ab, 1 = auf; Lautstärke/Home bleiben beim System; nach jedem Seitenwechsel wieder aus). `touch(action, x, y)` – echter Finger-Druck in CSS-Pixeln (0 ab, 1 auf, 2 bewegen, 3 abbrechen).
+    - Geräteauswahl in `bleshim.js`: zählt alle gefundenen Geräte, auch die ausgefilterten. Nach Suchende ohne Treffer zeigt sie: bei 0 Geräten den Hinweis auf Standort (Android ≤ 11 liefert dann keine Ergebnisse), Bluetooth und Berechtigung; bei anderen Geräten den Hinweis „noch mit Handy/PC verbunden?“ und den Knopf „Alle Geräte zeigen“ (ohne Filter). Fehler „keine Berechtigung“/„ausgeschaltet“ bekommen eigene Hinweise.
     - Ab Hülle 3 (Android): Bluetooth LE als reiner GATT-Baustein (`Ble.java`): `bleState()` ('1'/'off'/'0'), `bleScan(ms)`, `bleStopScan()`, `bleConnect(id, req)`, `bleDisconnect(id)`, `bleRead(id, svc, chr, req)`, `bleWrite(id, svc, chr, base64, mitAntwort, req)`, `bleNotify(id, svc, chr, an, req)`. Antworten kommen als `window.ObstacleBLE({t, …})` (`found`, `scanEnd`, `connected` mit Diensten und Merkmalen, `done`, `value`, `disconnected`, `error`). Aufträge je Gerät laufen nacheinander (Zeitlimit 8 s). Rechte: ab Android 12 BLUETOOTH_SCAN/CONNECT, davor Standort; gefragt wird bei der ersten Suche. `bleshim.js` (Web-App) baut daraus `navigator.bluetooth` mit eigener Geräteauswahl (filtert nach Dienst/Namensanfang, bedienbar mit TV-Zeiger, Zurück bricht ab). Der Lenkrad-Code in `index.html` bleibt unverändert; mit alter Hülle (< 3) zeigt die Lobby einen Hinweis auf App-Version 3.0.
     - Samsung/Tizen: zusätzlich `openPage('anleitung.html')` (Seitenwechsel über den Lader), `keys()` meldet Kanal-/Farb-/Medientasten an. Tasten kommen dort als normale `keydown`-Ereignisse (Tizen-keyCodes, Zurück = 10009).
     - **Grundsatz: Hüllen enthalten keine Bedienlogik.** Alles Verhalten steckt in der Web-App, damit es per Update kommt. Neue Hüllen-Funktionen nur als allgemeine Bausteine (Tasten, Touch, Seite, Beenden) und abwärtskompatibel: Die Web-App prüft mit `typeof ObstacleShell.x === 'function'`.
+  - **Sichere Fläche** `SA {l,t,r,b}` (CSS-px, `safeArea()` in `resize()`): `viewport-fit=cover` plus `env(safe-area-inset-*)` über ein unsichtbares Mess-Element. Ältere Android-WebViews melden nichts, obwohl die App-Hülle bis in die Kamera-Aussparung zeichnet (`SHORT_EDGES`). Darum gelten auf Handys (kleinste Seite < 600 px, Touch, nicht TV) Mindestabstände: an den kurzen Seiten 34 px, wenn Vollbild/App/Standalone, sonst 14 px; an den langen Seiten 14 px (reicht für runde Ecken bis ~50 px Radius). Die Werte stehen auch als CSS-Variablen `--sal/--sat/--sar/--sab`. Genutzt von `uiEd()` (Eck-Block, Rennen- und Vollbild-Knopf), `placePopup`, `findFree` (Renn-Anzeige, in Weltkoordinaten umgerechnet) und im CSS für Leisten, Startbildschirm, Siegerknöpfe und den Handy-Controller (`.cside`, `.chud`, `.cbtns`).
   - Fernbedienungs-Zeiger in der Web-App (`TVC`, `tvInit()` … `tvTouch()` in `index.html`), aktiv bei `platform` `android-tv` (mit `keys`) und `tizen`:
     - Zeiger als DOM-Element (`#tvCur`), Bewegung per `requestAnimationFrame` (2 → 22 px je Bild), Ausblenden nach 6 s.
     - Rand-Scrollen über `tvScrollAt()` (44-px-Randstreifen des scrollbaren Elements unter dem Zeiger, sonst die Seite), Kanal/Seite ± blättert 60 %.
@@ -587,6 +596,17 @@ Der ESP rechnet daraus das Motormoment (Anteile von −1…1, Summe begrenzt): `
   - Beitreten per Code, Spieler erscheint in der Lobby, Rennstart erreicht das Handy, Gas und Lenken per Touch steuern das Auto auf dem Host.
   - Zustandsbilder im Abstand von 16,7 ms; die Handy-Position weicht nur wenige Pixel (≈ 35 ms Puffer) vom Host ab.
   - Kicken, Umbenennen, Beitritt während des Rennens („pending“ beim Host, Zuschauen am Handy, danach in der Liste), Verbindungsabbruch mit automatischem Wiederverbinden (Auto bleibt), Neuladen des Hosts (Handy kommt von selbst zurück), Ergebnisbild am Handy.
+  - Version 7.6: Lenkrad-Suche mit Fehlerdiagnose, sichere Fläche am Handy, Bot-Stärke (Anforderung 35). Alles per Web-Update, keine neue App nötig. Getestet:
+    - Geräteauswahl mit nachgebildeter Hülle: ohne Geräte → Standort-Hinweis; nur fremde Geräte → „2 Bluetooth-Geräte in der Nähe, aber kein Lenkrad“ plus Verbindungs-Hinweis, „Alle Geräte zeigen“ listet beide; mit Lenkrad → nur das Lenkrad.
+    - Sichere Fläche: App quer 34/14/34/14 px, App hochkant 14/34/14/34, Browser-Handy 14 ringsum, Beamer 0. Code, QR-Code, Rennen- und Vollbild-Knopf liegen jeweils innerhalb. Überlagerungstest (30 Fälle) weiter ohne Überlagerung.
+    - Bots (3 Runden, 3 Bots, gleiche Strecke), Zielzeiten nur mit Bots: Leicht 36–38 s, Mittel 33–35 s, Schwer 27–28 s (wie vorher). Mit einem stehenden Menschen: Leicht 51–55 s, Mittel 41–42 s, Schwer unverändert (Gummiband).
+    - Regressionstests (Mehrspieler, Handy, TV, Hüllen, Bot-Rennen, Lenkrad, Kontextmenü) bestehen.
+  - Version 7.5: Fahrphysik `drive.js`, Lenkrad am Android-TV, Kontextmenü-Fix, portable Windows-exe (Anforderung 34). Getestet:
+    - Prüfstand `tools/drive_test.js`: alle 10 Prüfungen bestehen. Die alte Physik fällt bei 5 durch: Wendekreis 1,98 statt 1,47 Wagenlängen; nach dem Bandentreffer nie wieder frei; 2 % Tempo nach 3 s bzw. beim Schrammen (neu: 155 % bzw. 110 %).
+    - Bot-Rennen fahren zu Ende; Mehrspieler-, Handy-, TV-, Hüllen- und Überlagerungstests bestehen.
+    - Kontextmenü (echte Eingaben in Chromium): Maus-Rechtsklick öffnet das Menü. Touch-Halten mit gemeldetem `contextmenu` und Greifen öffnen keins mehr (vorher je 1 Menü).
+    - Lenkrad über eine nachgebildete Android-Hülle 3: Auswahl filtert, Verbinden, Lesen, Benachrichtigung, Schreiben, selbstständiges Wiederverbinden.
+    - APKs: TV versionCode 5 (3.0), Handy 3 (3.0), gleiches Zertifikat, Bluetooth optional. Windows: C#-Tests 19/19. Nicht auf echter Hardware getestet.
   - Version 7.4: Hüllen ohne Logik, Samsung-TV (Anforderung 33). Getestet in Chromium:
     - Android TV mit nachgebildeter Hülle 2, Finger-Drücke als echte Touch-Ereignisse (CDP): Zeiger bewegt sich (0,6 s → 227 px), OK tippt „Neues Spiel“, OK halten öffnet das Menü, Zurück schließt es, Doppel-OK greift ein Hindernis und zieht es 532 px ohne Menü, Rand-Scrollen im Rennen-Menü bis genau zum Ende, Zurück zweimal → `exit()`, Menü-Taste schaltet den Zeiger aus.
     - Samsung mit dem echten Lader aus `apps/samsung-tv/build` und echten Tastenereignissen (Tizen-keyCodes): ohne Netz mitgelieferte Kopie, mit Netz (CORS-Server als Update-Adresse) Online-Fassung mit demselben Spielstand, danach offline die gemerkte Fassung. Tippen, Halten → Menü, Zurück, Greifen + Ziehen (575 px), Anleitung per `openPage` mit Pfeil-Scrollen und Zurück zum Spiel (Hindernis noch da).
@@ -629,7 +649,8 @@ Der ESP rechnet daraus das Motormoment (Anteile von −1…1, Summe begrenzt): `
 
 ## Offene Punkte / Nächste Schritte
 - [ ] Fahrgefühl mit echten Spielern bewerten und gezielt in `drive.js` nachstellen (Prüfstand vorher und nachher laufen lassen)
-- [ ] Lenkrad am echten Android-TV (XGIMI Halo) mit App 3.0 testen: Rechteabfrage, Suche, Verbindung, Lenkwerte, Force Feedback, Wiederverbinden
+- [ ] Lenkrad am echten Android-TV (XGIMI Halo) mit App 3.0: wird noch nicht gefunden (Stand 2027-01-01). Die Diagnose der Geräteauswahl sagt die Ursache. Falls der Beamer keinen Standort-Schalter hat, braucht die Hülle einen Baustein, der den Standort prüft und die Einstellungen öffnet (Hülle 4). Danach Lenkwerte, Force Feedback und Wiederverbinden testen
+- [ ] Bot-Stärke mit echten Spielern abstimmen (`BOT_LVL`)
 - [ ] Windows-exe auf einem echten Windows-PC testen (Start vom USB-Stick, Datenordner, Update)
 - [ ] Samsung-TV: auf dem echten Fernseher testen (Laden online/offline, Fernbedienung, Sound, Mehrspieler/WebRTC, Leistung)
 - [ ] **Kreativere Strecken bei „Schwer“** (Wunsch vom 2027-01-01): Der Generator soll von sich aus Streckenteile einbauen, etwa die Brücke (Achterschleife) oder Haarnadelkurven. Die Boxengasse nur, wenn man sie selbst eingefügt hat

@@ -80,29 +80,58 @@
       var st = S.bleState ? S.bleState() : '1';
       if (st === '0') { rej(err('NotFoundError', 'Dieses Gerät hat kein Bluetooth LE.')); return; }
       if (st === 'off') { rej(err('NotFoundError', 'Bluetooth ist ausgeschaltet – bitte in den Einstellungen einschalten.')); return; }
-      var seen = {}, box = document.createElement('div'), done = false;
+      var seen = {}, all = {}, nAll = 0, showAll = false, box = document.createElement('div'), done = false;
       box.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;font:600 16px system-ui,sans-serif';
       box.innerHTML = '<div style="background:#222;color:#fff;border:3px solid #ffd23f;border-radius:14px;padding:16px 18px;min-width:min(420px,86vw);max-width:92vw">' +
         '<div style="font-size:20px;margin-bottom:8px">Lenkrad verbinden</div><div data-s style="opacity:.8;margin-bottom:10px">Suche läuft … Lenkrad einschalten.</div>' +
         '<div data-l style="display:flex;flex-direction:column;gap:8px;max-height:50vh;overflow:auto"></div>' +
-        '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button data-r style="font:inherit;padding:8px 14px;border-radius:10px">Neu suchen</button><button data-x style="font:inherit;padding:8px 14px;border-radius:10px">Abbrechen</button></div></div>';
-      var list = box.querySelector('[data-l]'), stat = box.querySelector('[data-s]');
-      function end(v, e) { if (done) return; done = true; scanL = null; try { S.bleStopScan(); } catch (x) {} box.remove(); window.removeEventListener('keydown', esc, true); if (e) rej(e); else res(v); }
-      function esc(e) { if (e.key === 'Escape' || e.key === 'GoBack' || e.key === 'BrowserBack') { e.preventDefault(); e.stopPropagation(); end(null, err('NotFoundError', 'abgebrochen')); } }
-      box.querySelector('[data-x]').onclick = function () { end(null, err('NotFoundError', 'abgebrochen')); };
-      box.querySelector('[data-r]').onclick = function () { stat.textContent = 'Suche läuft …'; S.bleScan('20000'); };
-      box.addEventListener('click', function (e) { if (e.target === box) end(null, err('NotFoundError', 'abgebrochen')); });
-      window.addEventListener('keydown', esc, true);
-      scanL = function (m) {
-        if (m.t === 'scanEnd') { stat.textContent = list.children.length ? 'Gerät antippen zum Verbinden.' : 'Kein Lenkrad gefunden. Eingeschaltet und in der Nähe?'; return; }
-        if (m.t === 'error') { stat.textContent = 'Bluetooth: ' + m.msg; return; }
-        if (!opts.acceptAllDevices && !matches(opts.filters, m)) return;
-        if (seen[m.id]) { seen[m.id].lastChild.textContent = m.rssi + ' dBm'; return; }
+        '<div data-h style="display:none;margin-top:10px;padding:8px 10px;border-radius:10px;background:#333;font-weight:400;font-size:14px;line-height:1.4"></div>' +
+        '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px"><button data-a style="font:inherit;padding:8px 14px;border-radius:10px;display:none">Alle Geräte zeigen</button><button data-r style="font:inherit;padding:8px 14px;border-radius:10px">Neu suchen</button><button data-x style="font:inherit;padding:8px 14px;border-radius:10px">Abbrechen</button></div></div>';
+      var list = box.querySelector('[data-l]'), stat = box.querySelector('[data-s]'), help = box.querySelector('[data-h]'), btnAll = box.querySelector('[data-a]');
+      function hint(html) { help.style.display = html ? 'block' : 'none'; help.innerHTML = html || ''; }
+      // Nichts gefunden: Ursache eingrenzen. Gar keine Geräte = die Suche selbst liefert nichts (Android bis 11: Standort aus);
+      // andere Geräte ja, Lenkrad nein = Lenkrad sendet nicht (meist noch mit Handy/PC verbunden) oder meldet sich anders.
+      function diagnose() {
+        if (list.children.length) { stat.textContent = 'Gerät antippen zum Verbinden.'; hint(''); return; }
+        if (!nAll) {
+          stat.textContent = 'Die Suche findet gar keine Bluetooth-Geräte.';
+          hint('<b>Standort einschalten:</b> Android (bis Version 11, z. B. viele Beamer und TVs) liefert bei ausgeschaltetem Standort keine Suchergebnisse. ' +
+            'Einstellungen → <i>Geräteeinstellungen</i> → <i>Standort</i> (bzw. <i>Standortstatus</i>) einschalten, dann „Neu suchen“.<br>' +
+            'Außerdem: Bluetooth an? Die Frage nach Standort bzw. „Geräte in der Nähe“ erlaubt? (sonst: Einstellungen → Apps → ObstacleRacer → Berechtigungen)');
+        } else {
+          stat.textContent = nAll + ' Bluetooth-' + (nAll === 1 ? 'Gerät' : 'Geräte') + ' in der Nähe, aber kein Lenkrad.';
+          hint('<b>Ist das Lenkrad noch mit einem Handy oder PC verbunden?</b> Dann ist es für andere unsichtbar – dort die Seite schließen oder das Lenkrad kurz aus- und einschalten. ' +
+            'Danach „Neu suchen“. Mit „Alle Geräte zeigen“ siehst du, was gefunden wurde.');
+          btnAll.style.display = '';
+        }
+      }
+      function addBtn(m) {
         var b = document.createElement('button');
         b.style.cssText = 'font:inherit;display:flex;justify-content:space-between;gap:16px;padding:10px 12px;border-radius:10px;background:#ffd23f;color:#111;border:0;text-align:left';
         b.innerHTML = '<span></span><span style="opacity:.6"></span>'; b.firstChild.textContent = m.name || m.id; b.lastChild.textContent = m.rssi + ' dBm';
         b.onclick = function () { var d = devs[m.id] || (devs[m.id] = new Dev(m.id, m.name)); if (m.name) d.name = m.name; end(d); };
-        seen[m.id] = b; list.appendChild(b); stat.textContent = 'Gerät antippen zum Verbinden.';
+        seen[m.id] = b; list.appendChild(b);
+      }
+      btnAll.onclick = function () { showAll = true; btnAll.style.display = 'none'; for (var k in all) if (!seen[k]) addBtn(all[k]); diagnose(); };
+      function end(v, e) { if (done) return; done = true; scanL = null; try { S.bleStopScan(); } catch (x) {} box.remove(); window.removeEventListener('keydown', esc, true); if (e) rej(e); else res(v); }
+      function esc(e) { if (e.key === 'Escape' || e.key === 'GoBack' || e.key === 'BrowserBack') { e.preventDefault(); e.stopPropagation(); end(null, err('NotFoundError', 'abgebrochen')); } }
+      box.querySelector('[data-x]').onclick = function () { end(null, err('NotFoundError', 'abgebrochen')); };
+      box.querySelector('[data-r]').onclick = function () { stat.textContent = 'Suche läuft …'; hint(''); S.bleScan('20000'); };
+      box.addEventListener('click', function (e) { if (e.target === box) end(null, err('NotFoundError', 'abgebrochen')); });
+      window.addEventListener('keydown', esc, true);
+      scanL = function (m) {
+        if (m.t === 'scanEnd') { diagnose(); return; }
+        if (m.t === 'error') {
+          stat.textContent = 'Bluetooth: ' + m.msg;
+          if (/Berechtigung/.test(m.msg)) hint('Ohne die Erlaubnis für „Geräte in der Nähe“ bzw. Standort kann Android nicht suchen. Einstellungen → Apps → ObstacleRacer → Berechtigungen, dann „Neu suchen“.');
+          else if (/ausgeschaltet/.test(m.msg)) hint('Bluetooth in den Einstellungen des Geräts einschalten, dann „Neu suchen“.');
+          return;
+        }
+        if (!all[m.id]) nAll++;
+        all[m.id] = m;
+        if (seen[m.id]) { seen[m.id].lastChild.textContent = m.rssi + ' dBm'; if (m.name) seen[m.id].firstChild.textContent = m.name; return; }
+        if (!showAll && !opts.acceptAllDevices && !matches(opts.filters, m)) return;
+        addBtn(m); stat.textContent = 'Gerät antippen zum Verbinden.'; hint('');
       };
       document.body.appendChild(box);
       S.bleScan('20000');

@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>ObstacleRacer</title>
@@ -54,7 +54,7 @@ body.proj.mhide #cv{cursor:none}
 .box button{min-height:44px;padding:10px 18px;font:700 16px inherit;font-family:inherit;border:3px solid #111;border-radius:10px;background:#ffd23f;color:#111;cursor:pointer}
 .box.busy{box-shadow:8px 8px 0 #ffd23f;text-align:center}
 .box.busy h2{color:#111;margin:0}
-.bar{position:fixed;z-index:8;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;
+.bar{position:fixed;z-index:8;left:50%;bottom:calc(16px + var(--sab,0px));transform:translateX(-50%);display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;
   background:#16161a;border:3px solid #fff;border-radius:14px;box-shadow:5px 5px 0 #ffd23f;padding:8px 10px;width:max-content;max-width:calc(100vw - 16px)}
 .bar span{font-size:14px;color:#ccc;padding:0 4px}
 .bar button{min-height:44px;padding:8px 14px;font:700 15px inherit;font-family:inherit;border:2px solid #fff;border-radius:9px;background:#2a2a31;color:#fff;cursor:pointer}
@@ -76,7 +76,7 @@ body.proj.mhide #cv{cursor:none}
 /* Vollbild-Knopf: dauerhaft oben rechts, in der Projektion unaufdringlich */
 html.shell .racebtn.fsbtn{display:none!important}
 #sndBtn{width:44px;height:44px;min-height:0}   /* Grundgröße; im Rennen setzt placeRaceBtn() die Maße */
-.racebtn.fsbtn{left:auto;right:10px;top:10px;width:44px;height:44px;min-height:0;z-index:31;font-size:20px;box-shadow:3px 3px 0 #ffd23f;transition:opacity .2s}
+.racebtn.fsbtn{left:auto;right:calc(10px + var(--sar,0px));top:calc(10px + var(--sat,0px));width:44px;height:44px;min-height:0;z-index:31;font-size:20px;box-shadow:3px 3px 0 #ffd23f;transition:opacity .2s}
 body.proj .racebtn.fsbtn{opacity:.28}
 body.proj .racebtn.fsbtn:hover,body.proj .racebtn.fsbtn:focus-visible{opacity:1}
 .racebtn.stop{background:#16161a;color:#fff;border-color:#fff;box-shadow:4px 4px 0 #ffd23f;font-size:18px}
@@ -105,11 +105,11 @@ body.proj .racebtn.fsbtn:hover,body.proj .racebtn.fsbtn:focus-visible{opacity:1}
 .gobtn{display:block;margin:12px 8px 6px;width:calc(100% - 16px);min-height:54px;font:400 28px/1 Bangers,Impact,sans-serif;letter-spacing:1px;background:#ffd23f;color:#111;
   border:3px solid #fff;border-radius:12px;box-shadow:4px 4px 0 #e8312f;cursor:pointer}
 .hint{font-size:12px;color:#888;padding:2px 10px 4px}
-.endrow{position:fixed;left:50%;bottom:3%;transform:translateX(-50%);z-index:12;display:flex;gap:12px}
+.endrow{position:fixed;left:50%;bottom:calc(3% + var(--sab,0px));transform:translateX(-50%);z-index:12;display:flex;gap:12px}
 .endrow button{font:400 26px/1 Bangers,Impact,sans-serif;letter-spacing:1px;padding:12px 24px;min-height:52px;background:#ffd23f;color:#111;border:4px solid #111;border-radius:14px;box-shadow:5px 5px 0 #e8312f;cursor:pointer}
 .endrow button+button{background:#fff}
 /* Startmenü */
-.home{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto;
+.home{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:max(16px,var(--sat,0px)) max(16px,var(--sar,0px)) max(16px,var(--sab,0px)) max(16px,var(--sal,0px));overflow:auto;
   background:radial-gradient(circle at 1px 1px,rgba(255,210,63,.13) 1.4px,transparent 1.6px) 0 0/14px 14px,#000}
 .home::before,.home::after{content:"";position:fixed;left:0;right:0;height:18px;background:repeating-conic-gradient(#fff 0 25%,#111 0 50%) 0 0/18px 18px}
 .home::before{top:0}.home::after{bottom:0}
@@ -146,7 +146,7 @@ body.proj .racebtn.fsbtn:hover,body.proj .racebtn.fsbtn:focus-visible{opacity:1}
 .nethint b{color:#ffd23f;letter-spacing:1px}
 .prow.off{opacity:.45}
 .ibtn.fixed{cursor:default;border-style:dashed}
-.pendbar{position:fixed;left:4px;bottom:3px;z-index:12;font:11px/1.2 system-ui,sans-serif;color:#ccc;background:#000;padding:1px 5px;border-radius:3px;pointer-events:none;max-width:60vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pendbar{position:fixed;left:calc(4px + var(--sal,0px));bottom:calc(3px + var(--sab,0px));z-index:12;font:11px/1.2 system-ui,sans-serif;color:#ccc;background:#000;padding:1px 5px;border-radius:3px;pointer-events:none;max-width:60vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* Handy als Controller */
 body.client #cv{cursor:default}
 .cpad .cside{position:fixed;z-index:6;display:flex;flex-direction:column;gap:10px;padding:10px;touch-action:none}
@@ -174,14 +174,15 @@ body.cstick .cpad .jzone{display:block}
 .cmode{display:flex;gap:6px;background:#0d0d10;border-radius:12px;padding:4px;margin:4px 0 6px}
 .cmode button{flex:1;border:0;border-radius:9px;padding:9px 6px;background:transparent;color:#bbb;font:400 19px/1 Bangers,Impact,sans-serif;letter-spacing:.5px;cursor:pointer}
 .cmode button.on{background:#ffd23f;color:#111}
-.cpad .cl{left:0}.cpad .cr{right:0}
+.cpad .cl{left:0;padding-left:calc(10px + var(--sal,0px))}.cpad .cr{right:0;padding-right:calc(10px + var(--sar,0px))}
+body.port .cpad .cside{padding-bottom:calc(10px + var(--sab,0px))}
 .cpad button{flex:1;min-width:0;border:4px solid #fff;border-radius:20px;background:rgba(22,22,26,.92);color:#fff;font:400 28px/1 Bangers,Impact,sans-serif;letter-spacing:1px;
   touch-action:none;-webkit-user-select:none;user-select:none;display:flex;align-items:center;justify-content:center;box-shadow:4px 4px 0 #ffd23f;padding:0;transition:transform .05s}
 .cpad button svg{width:46%;max-width:72px;fill:currentColor}
 .cpad .gas{background:rgba(31,61,34,.95);flex:1.5}.cpad .brk{background:rgba(70,26,26,.95)}
 .cpad .brk,.cpad .gas{font-size:clamp(17px,5.2vmin,30px)}
 .cpad button.on{background:#ffd23f;color:#111;transform:translate(3px,3px);box-shadow:1px 1px 0 #e8312f}
-.chud{position:fixed;z-index:7;left:calc(var(--vx) + 8px);top:8px;display:flex;flex-direction:column;gap:2px;pointer-events:none;
+.chud{position:fixed;z-index:7;left:calc(max(var(--vx),var(--sal,0px)) + 8px);top:calc(8px + var(--sat,0px));display:flex;flex-direction:column;gap:2px;pointer-events:none;
   background:rgba(22,22,26,.82);border:2px solid #fff;border-radius:12px;padding:6px 10px;box-shadow:3px 3px 0 #ffd23f;min-width:104px}
 .chud .hp{font:400 34px/1 Bangers,Impact,sans-serif;color:#ffd23f}.chud .hp small{font-size:18px;color:#fff}
 .chud .hl,.chud .ht{font:400 18px/1.1 Bangers,Impact,sans-serif;letter-spacing:.5px}
@@ -199,7 +200,7 @@ body.cstick .cpad .jzone{display:block}
 .cmsg .wait,.cpanel .wait{color:#aaa;font-size:13px}
 .cbanner{position:fixed;z-index:9;left:calc(var(--vx) + var(--vw) / 2);transform:translateX(-50%);bottom:calc(100% - var(--vh) + 10px);max-width:calc(var(--vw) - 20px);background:#ffd23f;color:#111;
   border:3px solid #111;border-radius:10px;padding:6px 12px;font-weight:700;font-size:14px;text-align:center;pointer-events:none}
-.cbtns{position:fixed;z-index:11;right:62px;top:10px;display:flex;gap:8px}
+.cbtns{position:fixed;z-index:11;right:calc(62px + var(--sar,0px));top:calc(10px + var(--sat,0px));display:flex;gap:8px}
 .cbtns .racebtn{position:static;width:44px;height:44px;min-height:0;font-size:18px;box-shadow:3px 3px 0 #ffd23f}
 .cpanel{position:fixed;z-index:10;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,calc(100vw - 24px));max-height:calc(100vh - 80px);overflow:auto;
   background:#16161a;border:4px solid #fff;border-radius:18px;box-shadow:6px 6px 0 #ffd23f;padding:16px 18px;text-align:left}
@@ -352,7 +353,7 @@ function drawViewFrame() {
   if (state.mode !== 'edit' || (VX < 1 && VY < 1)) return;
   ctx.save(); ctx.setLineDash([8, 8]); ctx.lineWidth = 2 / VS; ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.strokeRect(0, 0, W, H); ctx.restore();
 }
-const RACE_DEF = { laps: 3, bots: 2, damage: true, tires: true, pitTime: 4, smokeTime: 5, sound: true, players: [{ name: 'Spieler 1', color: 0, ctrl: 'k1' }] };
+const RACE_DEF = { laps: 3, bots: 2, botLvl: 1, damage: true, tires: true, pitTime: 4, smokeTime: 5, sound: true, players: [{ name: 'Spieler 1', color: 0, ctrl: 'k1' }] };
 const state = { objects: [], track: null, mode: 'edit', selected: null, drawFree: null, guide: [], drawGuide: false, settings: { size: 'medium', diff: 'medium', scale: 1 }, failTrack: null, race: JSON.parse(JSON.stringify(RACE_DEF)) };
 let nextId = 1;
 // Netzwerk-Zustand (Details im Abschnitt „Netzwerk“ weiter unten)
@@ -566,10 +567,29 @@ function load() {
 }
 
 /* ---------- Canvas ---------- */
+// Sichere Fläche (CSS-px je Seite): Kamera-Loch/Notch und abgerundete Ecken. Das System meldet sie über env(safe-area-inset-*);
+// ältere Android-WebViews (App-Hülle zeichnet bis in die Aussparung) melden nichts, darum auf Handys feste Mindestabstände:
+// an den kurzen Seiten (dort sitzt die Kamera) 34 px im Vollbild, sonst 14 px (genug für runde Ecken bis ~50 px Radius).
+const SA = { l: 0, t: 0, r: 0, b: 0 };
+const saProbe = document.createElement('div');
+saProbe.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)';
+function safeArea() {
+  if (!saProbe.isConnected) document.documentElement.append(saProbe);
+  const cs = getComputedStyle(saProbe), e = k => parseFloat(cs['padding' + k]) || 0;
+  const tv = SHELL && /tv|tizen/.test(SHELL.platform || '');
+  const phone = !tv && Math.min(SW, SH) < 600 && (matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0);
+  const full = !!(SHELL || document.fullscreenElement || document.webkitFullscreenElement || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches);
+  const sh = phone ? (full ? 34 : 14) : 0, lo = phone ? 14 : 0, land = SW >= SH;
+  SA.l = Math.max(e('Left'), land ? sh : lo); SA.r = Math.max(e('Right'), land ? sh : lo);
+  SA.t = Math.max(e('Top'), land ? lo : sh); SA.b = Math.max(e('Bottom'), land ? lo : sh);
+  const st = document.documentElement.style;
+  st.setProperty('--sal', SA.l + 'px'); st.setProperty('--sar', SA.r + 'px'); st.setProperty('--sat', SA.t + 'px'); st.setProperty('--sab', SA.b + 'px');
+}
 function resize() {
   DPR = Math.min(window.devicePixelRatio || 1, 3);
   const de = document.documentElement;
   SW = Math.max(1, de.clientWidth || window.innerWidth); SH = Math.max(1, de.clientHeight || window.innerHeight);
+  safeArea();
   if (NET.role === 'client') { clientResize(); checkRotate(); return; }
   fitView();
   cv.width = Math.round(SW * DPR); cv.height = Math.round(SH * DPR);
@@ -922,16 +942,16 @@ function uiKeep() {
 // passt es in voller Höhe nirgends hin, wird es niedriger und scrollt. soft: Kontextmenü, darf zur Not überdecken.
 function placePopup(el, px, py, soft) {
   el.style.maxHeight = ''; el.style.transform = 'none';
-  const r0 = el.getBoundingClientRect(), w = Math.min(r0.width, SW - 16), keep = uiKeep(), g = 6, st = 8;
+  const r0 = el.getBoundingClientRect(), w = Math.min(r0.width, SW - 16 - SA.l - SA.r), keep = uiKeep(), g = 6, st = 8;
   const hit = (x, y, h) => keep.some(k => x < k.x + k.w + g && k.x < x + w + g && y < k.y + k.h + g && k.y < y + h + g);
-  let H = Math.min(r0.height, SH - 16), best = null;
+  let H = Math.min(r0.height, SH - 16 - SA.t - SA.b), best = null;
   for (let tries = 0; tries < 40 && !best; tries++) {
     let bd = Infinity;
-    for (let y = 8; y <= SH - H - 8 + 0.5; y += st) for (let x = 8; x <= SW - w - 8 + 0.5; x += st) {
+    for (let y = 8 + SA.t; y <= SH - H - 8 - SA.b + 0.5; y += st) for (let x = 8 + SA.l; x <= SW - w - 8 - SA.r + 0.5; x += st) {
       if (hit(x, y, H)) continue; const d = Math.hypot(x - px, y - py); if (d < bd) { bd = d; best = { x, y, h: H }; } }
     if (!best) { if (soft || H <= 160) break; H = Math.max(160, H - 24); }
   }
-  if (!best) best = { x: clamp(px, 8, Math.max(8, SW - w - 8)), y: clamp(py, 8, Math.max(8, SH - H - 8)), h: H };
+  if (!best) best = { x: clamp(px, 8 + SA.l, Math.max(8 + SA.l, SW - w - 8 - SA.r)), y: clamp(py, 8 + SA.t, Math.max(8 + SA.t, SH - H - 8 - SA.b)), h: H };
   el.style.left = best.x + 'px'; el.style.top = best.y + 'px';
   if (best.h < r0.height - 0.5) el.style.maxHeight = best.h + 'px';
 }
@@ -2521,6 +2541,9 @@ function openLobby() {
       };
       sec('Rennen');
       const g1 = grid2(); stepper(g1, 'Runden', 'laps', 1, 20); stepper(g1, 'Bots', 'bots', 0, 8);
+      { const o = document.createElement('div'); o.className = 'opt' + (R.bots ? '' : ' off'); const l = document.createElement('span'); l.textContent = 'Bot-Stärke';
+        const b = document.createElement('button'); b.className = 'tg'; b.textContent = botLvl().name; b.disabled = !R.bots; b.setAttribute('aria-label', 'Bot-Stärke: ' + botLvl().name);
+        b.onclick = e => { e.stopPropagation(); R.botLvl = ((R.botLvl ?? 1) + 1) % BOT_LVL.length; save(); render(); }; o.append(l, b); g1.append(o); }
       sec('Regeln');
       const hasPit = (state.track.decor || []).some(d => d.type === 'pit');
       const g2 = grid2(); toggle(g2, 'Schaden', 'damage', !hasPit); toggle(g2, 'Reifen', 'tires', !hasPit);
@@ -2592,10 +2615,11 @@ function occGrid() {
 function findFree(w, h, soft) {
   const { cs, gw, gh, S } = race.occ || (race.occ = occGrid());
   const sum = (x0, y0, x1, y1) => S[y1 * (gw + 1) + x1] - S[y0 * (gw + 1) + x1] - S[y1 * (gw + 1) + x0] + S[y0 * (gw + 1) + x0];
-  const ed = 6;
+  const ed = 6, xa = Math.max(ed, (SA.l + 4 - VX) / VS), ya = Math.max(ed, (SA.t + 4 - VY) / VS),   // sichere Fläche in Weltkoordinaten
+    xb = Math.min(W - ed, (SW - SA.r - 4 - VX) / VS), yb = Math.min(H - ed, (SH - SA.b - 4 - VY) / VS);
   for (const mg of soft ? [0] : [24, 14, 6, 0]) {
     let best = null;
-    for (let y = ed; y + h + ed <= H; y += 4) for (let x = ed; x + w + ed <= W; x += 4) {
+    for (let y = ya; y + h <= yb; y += 4) for (let x = xa; x + w <= xb; x += 4) {
       const x0 = Math.max(0, Math.floor((x - mg) / cs)), y0 = Math.max(0, Math.floor((y - mg) / cs)), x1 = Math.min(gw, Math.ceil((x + w + mg) / cs)), y1 = Math.min(gh, Math.ceil((y + h + mg) / cs));
       const ov = sum(x0, y0, x1, y1); if (ov && !soft) continue;
       const sc = ov * 1e4 + Math.min(x, W - x - w) + Math.min(y, H - y - h);   // lieber nah am Rand
@@ -2622,7 +2646,7 @@ function hudLayout(nCars) {
   for (const mode of ['full', 'compact', 'mini']) for (const k of [1, 0.85, 0.72, 0.6]) tries.push(mk(mode, k));
   tries.push(mk('btn', 1));
   for (const L of tries) { const p = findFree(L.w, L.h); if (p) return { ...L, x: p[0], y: p[1], free: true }; }
-  const L = mk('mini', 0.6), p = findFree(L.w, L.h, true) || [W - L.w - 6, 6];
+  const L = mk('mini', 0.6), p = findFree(L.w, L.h, true) || [Math.min(W - L.w - 6, (SW - SA.r - 4 - VX) / VS - L.w), Math.max(6, (SA.t + 4 - VY) / VS)];
   return { ...L, x: p[0], y: p[1], free: false };
 }
 function placeRaceBtn() {
@@ -2707,7 +2731,7 @@ function buildRace(t, ents, R) {
   ents.forEach((e, k) => {
     const back = (k + 1) * slot, i = mod(t.start - back, n), side = k % 2 ? -1 : 1, p = t.pts[i], nn = N[i], h = t.hw[i] * 0.5;
     RC.cars.push({ ...e, x: p[0] + nn[0] * side * h, y: p[1] + nn[1] * side * h, a: ang(tan[i]), vx: 0, vy: 0, idx: i, prog: -back,
-      dmg: 0, tire: 1, broken: 0, pit: 0, still: 0, pitDone: false, done: false, finishT: 0, skill: e.bot ? rnd(0.86, 0.97) : 1, seed: Math.random() * 10,
+      dmg: 0, tire: 1, broken: 0, pit: 0, still: 0, pitDone: false, done: false, finishT: 0, skill: e.bot ? rnd(...botLvl().sk) : 1, seed: Math.random() * 10,
       lane: null, li: 0, stuck: 0, rev: 0, puff: 0, lapN: Math.floor(-back / n), drift: 0, boost: 0, ovT: 0 });
   });
   return RC;
@@ -2829,6 +2853,23 @@ function finishRace() {
     const B = RC.winBox, k = clamp(B.q / 300, 0.6, 1), q = toScreen({ x: B.x + (B.w - 5) / 2, y: B.y + B.h - 5 - 14 - 56 * k }); row.style.cssText = `left:${q.x}px;top:${q.y}px;bottom:auto;transform:translateX(-50%) scale(${k * VS});transform-origin:50% 0`;
   }, 1400);
 }
+// Bot-Stärke: Tempoanteil (zufällig je Bot im Bereich sk), Fahrfehler (Linie schwankt) und Gummiband zu den Menschen.
+// band: Bots mit Vorsprung vor dem besten Menschen fahren langsamer (ab 0,05 Runden, bis −30 %), weit dahinter etwas schneller.
+const BOT_LVL = [
+  { name: 'Leicht', sk: [0.62, 0.70], wob: 0.6, band: 1 },
+  { name: 'Mittel', sk: [0.72, 0.80], wob: 0.45, band: 0.7 },
+  { name: 'Schwer', sk: [0.86, 0.97], wob: 0.35, band: 0 },
+];
+const botLvl = () => BOT_LVL[clamp(state.race.botLvl ?? 1, 0, BOT_LVL.length - 1)];
+function botBand(c) {   // Faktor aufs Zieltempo
+  const L = botLvl(); if (!L.band || race.phase !== 'run') return 1;
+  let lead = -Infinity; for (const o of race.cars) if (!o.bot && !o.done) lead = Math.max(lead, o.prog);
+  if (lead === -Infinity) return 1;   // keine Menschen (mehr) im Rennen
+  const gap = (c.prog - lead) / race.n;   // in Runden, > 0 = Bot vorne
+  if (gap > 0.05) return 1 - L.band * Math.min(0.3, (gap - 0.05) * 1.2);
+  if (gap < -0.3) return 1 + L.band * Math.min(0.08, (-gap - 0.3) * 0.2);
+  return 1;
+}
 function botInput(c, dt) {
   const RC = race, R = state.race, t = RC.t, n = RC.n, sp = Math.hypot(c.vx, c.vy), hw0 = RC.hw0;
   // Boxenstopp nötig?
@@ -2844,10 +2885,11 @@ function botInput(c, dt) {
   }
   if (!tgt) {
     const la = clamp(sp * 0.42, hw0 * 1.4, hw0 * 5), k = Math.max(2, Math.round(la / t.sp)), j = (c.idx + k) % n;
-    const off = Math.sin(RC.clock * 0.35 + c.seed) * t.hw[j] * 0.35, nn = RC.N[j];
+    const off = Math.sin(RC.clock * 0.35 + c.seed) * t.hw[j] * botLvl().wob, nn = RC.N[j];
     tgt = [t.pts[j][0] + nn[0] * off, t.pts[j][1] + nn[1] * off];
     const K = Math.round(hw0 * 9 / t.sp), lat = (RC.vmax * 0.6) ** 2 / (hw0 * 1.3); vt = RC.vmax * c.skill;
     for (let q = 2; q < K; q++) { const r = RC.rad[(c.idx + q) % n]; const v = Math.sqrt(lat * r) * c.skill * (1 + q / K * 0.6); if (v < vt) vt = v; }
+    vt *= botBand(c);
     if (surfAt(c.x, c.y) === 1) vt = Math.min(vt, RC.vmax * 0.5);
   }
   let da = ang(V.sub(tgt, [c.x, c.y])) - c.a; while (da > Math.PI) da -= TAU; while (da < -Math.PI) da += TAU;
@@ -3326,6 +3368,7 @@ const codeQR = document.getElementById('codeQR'), qrBig = document.getElementByI
 // --- Code+QR-Code und „Rennen“-Knopf: jeder weicht für sich Objekten (ganze Fläche), Teilen, Handzeichnung und Strecke aus ---
 // Beide sitzen am Bildschirmrand; ist ihr Platz belegt, rücken sie zur nächsten freien Stelle am Rand.
 const UI_ED = 4, UI_GAP = 8;
+const uiEd = () => ({ l: UI_ED + SA.l, t: UI_ED + SA.t, r: UI_ED + SA.r, b: UI_ED + SA.b });   // Randabstand je Seite inkl. sicherer Fläche
 const UIP = { qr: null, btn: null, fs: null };   // Bildschirm-px; alle drei weichen Objekten, Strecke und einander aus
 let raceBtnSz = null;
 const fsShown = () => !!fsBtn.offsetWidth;
@@ -3340,7 +3383,7 @@ function uiWorld(k, gen) {   // Rechteck in Weltkoordinaten; am Rand anliegende 
   const r = uiRect(k); if (!r || (k !== 'fs' && (NET.role !== 'host' || !NET.code))) return null;
   const pad = gen ? 6 : 2, out = 40;
   let x0 = r.x - pad, y0 = r.y - pad, x1 = r.x + r.w + pad, y1 = r.y + r.h + pad;
-  if (r.x <= UI_ED + 1) x0 = -out; if (r.y <= UI_ED + 1) y0 = -out; if (r.x + r.w >= SW - UI_ED - 1) x1 = SW + out; if (r.y + r.h >= SH - UI_ED - 1) y1 = SH + out;
+  const E = uiEd(); if (r.x <= E.l + 1) x0 = -out; if (r.y <= E.t + 1) y0 = -out; if (r.x + r.w >= SW - E.r - 1) x1 = SW + out; if (r.y + r.h >= SH - E.b - 1) y1 = SH + out;
   return { x0: (x0 - VX) / VS, y0: (y0 - VY) / VS, x1: (x1 - VX) / VS, y1: (y1 - VY) / VS };
 }
 function uiOcc() {   // Belegung des Bildschirms in 6-px-Zellen (Summenfeld für schnelle Rechteckabfragen)
@@ -3367,7 +3410,7 @@ function uiOcc() {   // Belegung des Bildschirms in 6-px-Zellen (Summenfeld für
   return { c, gw, gh, S };
 }
 function uiCost(G, x, y, w, h, other) {
-  if (x < UI_ED - 0.5 || y < UI_ED - 0.5 || x + w > SW - UI_ED + 0.5 || y + h > SH - UI_ED + 0.5) return 1e9;
+  const E = uiEd(); if (x < E.l - 0.5 || y < E.t - 0.5 || x + w > SW - E.r + 0.5 || y + h > SH - E.b + 0.5) return 1e9;
   for (const o of [].concat(other || [])) if (o && x < o.x + o.w + UI_GAP && o.x < x + w + UI_GAP && y < o.y + o.h + UI_GAP && o.y < y + h + UI_GAP) return 1e8;
   const { c, gw, gh, S } = G, x0 = Math.max(0, Math.floor(x / c)), y0 = Math.max(0, Math.floor(y / c)), x1 = Math.min(gw, Math.ceil((x + w) / c)), y1 = Math.min(gh, Math.ceil((y + h) / c));
   return S[y1 * (gw + 1) + x1] - S[y0 * (gw + 1) + x1] - S[y1 * (gw + 1) + x0] + S[y0 * (gw + 1) + x0];
@@ -3375,19 +3418,20 @@ function uiCost(G, x, y, w, h, other) {
 function uiFind(G, k, other) {   // aktueller Platz, wenn frei; sonst die nächste freie Stelle am Rand
   const [w, h] = uiSize(k), cur = UIP[k];
   if (cur && uiCost(G, cur.x, cur.y, w, h, other) === 0) return cur;
-  const cand = [], st = 6, xs = [UI_ED, SW - w - UI_ED], ys = [UI_ED, SH - h - UI_ED];
-  for (let x = UI_ED; x <= SW - w - UI_ED; x += st) for (const y of ys) cand.push([x, y]);
-  for (let y = UI_ED; y <= SH - h - UI_ED; y += st) for (const x of xs) cand.push([x, y]);
-  const ref = cur || { x: UI_ED, y: UI_ED }; let best = null, bc = Infinity, bd = Infinity;
+  const E = uiEd(), cand = [], st = 6, xs = [E.l, SW - w - E.r], ys = [E.t, SH - h - E.b];
+  for (let x = E.l; x <= SW - w - E.r; x += st) for (const y of ys) cand.push([x, y]);
+  for (let y = E.t; y <= SH - h - E.b; y += st) for (const x of xs) cand.push([x, y]);
+  const ref = cur || { x: E.l, y: E.t }; let best = null, bc = Infinity, bd = Infinity;
   for (const [x, y] of cand) { const k2 = uiCost(G, x, y, w, h, other), d = Math.hypot(x - ref.x, y - ref.y);
     if (k2 < bc || (k2 === bc && d < bd)) { bc = k2; bd = d; best = { x, y }; } }
   return best || ref;
 }
 function placeCorner(styleOnly) {
   if (NET.role !== 'host' || !NET.code) return;
-  if (!UIP.qr) { UIP.qr = { x: UI_ED, y: UI_ED }; UIP.btn = { x: UI_ED + uiSize('qr')[0] + 10, y: UI_ED + 3 }; }
+  const E = uiEd();
+  if (!UIP.qr) { UIP.qr = { x: E.l, y: E.t }; UIP.btn = { x: E.l + uiSize('qr')[0] + 10, y: E.t + 3 }; }
   const fsOn = fsShown();
-  if (!fsOn) UIP.fs = null; else if (!UIP.fs) { const [w] = uiSize('fs'); UIP.fs = { x: SW - w - 10, y: 10 }; }
+  if (!fsOn) UIP.fs = null; else if (!UIP.fs) { const [w] = uiSize('fs'); UIP.fs = { x: SW - w - 10 - SA.r, y: 10 + SA.t }; }
   if (!styleOnly && !race && !raceBuilding && !generating) {
     const G = uiOcc();
     if (fsOn) UIP.fs = uiFind(G, 'fs', null);
