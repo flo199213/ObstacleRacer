@@ -4163,16 +4163,12 @@ const VIB = { spin: () => [60, 40, 60, 40, 60], gift: () => [15, 30, 15], shoot:
 // Vibrieren am Handy: iOS-App über den Hüllen-Baustein (ObstacleShell.vibrate), sonst Vibration API.
 // Lehnt der Browser ab (Rückgabe false, z. B. ohne vorheriges Antippen), einmal Hinweis; Ergebnis geht zur Aufzeichnung an den Host.
 const shellVib = () => { const o = window.ObstacleShell; return o && typeof o.vibrate === 'function' ? v => o.vibrate(v) : null; };
-let VIB_ON = true; try { VIB_ON = localStorage.getItem('obstacleracer.vib') !== '0'; } catch (e) {}
 const VIB_GAIN = 1.4;   // v7.16: alles etwas stärker – an-Zeiten länger
-function vibrateC(pt, force) {
-  if (!VIB_ON && !force) return false;
+function vibrateC(pt) {
   pt = (Array.isArray(pt) ? pt : [pt]).map((x, i) => i % 2 ? x : Math.round(x * VIB_GAIN));
   let ok = false; const sh = shellVib();
   try { if (sh) { sh(JSON.stringify(Array.isArray(pt) ? pt : [pt])); ok = true; } else if (navigator.vibrate) ok = navigator.vibrate(pt) !== false; } catch (e) {}
   if (NET.vibRep === undefined || (ok && !NET.vibRep)) { NET.vibRep = ok; try { sendCtl(NET.conn, { t: 'diag', k: 'vib', ok, api: !!navigator.vibrate, shell: !!sh, ua: navigator.userAgent }); } catch (e) {} }
-  if (force) return sh ? 'shell' : !navigator.vibrate ? 'none' : ok;
-  if (!ok && !NET.vibHint) { NET.vibHint = true; if (!navigator.vibrate && !sh) return; toast('📳 Vibration: einmal auf den Bildschirm tippen, dann kann der Browser vibrieren.', 5000); }
 }
 function clientHaptics(dt) {
   const RC = race, me = RC && RC.me >= 0 ? RC.cars[RC.me] : null; if (!me || !(navigator.vibrate || shellVib())) return;
@@ -4354,14 +4350,8 @@ function clientScreen(kind, text) {
       cpanel.innerHTML = `<div class="clobby"><h2>Du bist dabei!</h2><p class="sub">Spiel <b class="code">${esc(NET.code)}</b></p>
         <div class="crow"><button class="sw" aria-label="Farbe wechseln"></button><input maxlength="14" aria-label="Dein Name"></div>
         <div class="sec">Steuerung am Handy</div><div class="cmode"><button data-m="btn">🔘 Tasten</button><button data-m="stick">🕹️ Joysticks</button></div>
-        <div class="cmode cvib"><button data-v="1">📳 Vibration an</button><button data-v="0">aus</button></div><p class="info vibinfo"></p>
         <div class="sec">Fahrer</div><ul class="plist"></ul><p class="info"></p><div class="wait">Warte auf den Start …</div></div>`;
       cpanel.querySelectorAll('.cmode button[data-m]').forEach(b => { b.classList.toggle('on', b.dataset.m === CMODE); b.onclick = () => setCMode(b.dataset.m); });
-      const vbtn = () => cpanel.querySelectorAll('.cvib button').forEach(b => b.classList.toggle('on', (b.dataset.v === '1') === VIB_ON));
-      vbtn(); cpanel.querySelectorAll('.cvib button').forEach(b => b.onclick = () => { VIB_ON = b.dataset.v === '1'; try { localStorage.setItem('obstacleracer.vib', VIB_ON ? '1' : '0'); } catch (e) {} vbtn();
-        const vi = cpanel.querySelector('.vibinfo'); if (!VIB_ON) { vi.textContent = ''; return; }
-        const r = vibrateC([180], true); vi.textContent = r === 'shell' || r === true ? (r === 'shell' ? 'Spürst du es nicht? In den Handy-Einstellungen „Vibration/Haptik“ einschalten.' : 'Spürst du es nicht? Im Browser vibriert Android nur, wenn „Vibration beim Klingeln“ an ist – oder die App nehmen.')
-          : r === 'none' ? 'Dieser Browser kann nicht vibrieren (iPhone: nur in der App).' : 'Der Browser hat das Vibrieren abgelehnt.'; });
       const inp = cpanel.querySelector('input'); inp.value = NET.name;
       let nt = 0; inp.addEventListener('input', () => { clearTimeout(nt); nt = setTimeout(() => { NET.name = cleanName(inp.value); try { localStorage.setItem(JOIN_KEY, JSON.stringify({ code: NET.code, name: NET.name })); } catch (e) {} sendCtl(NET.conn, { t: 'name', name: NET.name }); }, 250); });
       inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') inp.blur(); });

@@ -266,6 +266,8 @@ von oben im Comic-Stil** generiert.
     - **Handy-Vibration stärker:** `VIB_GAIN` 1,4 – alle an-Zeiten (Fahrbahn, Rasen, Ereignisse) 40 % länger; in der Android-App steigt damit auch die Amplitude (70 + 2·ms). Fahrbahn jetzt 14–20 ms.
     - **Falsche Richtung** (`clientWrongWay`, nur Handy): Läuft die Geschwindigkeit länger als 1,5 s mit mehr als 12 % vmax gegen die Streckenrichtung (Tangente aus Punkt idx ± 3, Anteil < −0,5), blinkt ein rotes, durchsichtiges Overlay „⛔ Falsche Richtung!“ (`#cwrong`, 0,8-s-Takt, durchklickbar), dazu einmal Vibration 80/80/80. Richtig herum fahren baut den Zähler 4-mal so schnell ab; nach ~0,4 s ist es weg. Nicht während Dreher, Box, Totalschaden, Ziel.
 
+40. **Kein Vibrationsschalter (v7.16.1, Wunsch des Nutzers):** Schalter „📳 Vibration an/aus“ und der Toast „einmal tippen“ sind wieder weg – macht die Oberfläche unübersichtlich. Vibration ist überall an, wo das Gerät/der Browser es kann; sonst geht sie eben nicht. Die Diagnose (`clientDiag` in der Host-Aufzeichnung) bleibt.
+
 ## Entscheidungen
 | Datum | Entscheidung | Begründung |
 |---|---|---|
@@ -694,6 +696,7 @@ Der ESP rechnet daraus das Motormoment (Anteile von −1…1, Summe begrenzt): `
   - Beitreten per Code, Spieler erscheint in der Lobby, Rennstart erreicht das Handy, Gas und Lenken per Touch steuern das Auto auf dem Host.
   - Zustandsbilder im Abstand von 16,7 ms; die Handy-Position weicht nur wenige Pixel (≈ 35 ms Puffer) vom Host ab.
   - Kicken, Umbenennen, Beitritt während des Rennens („pending“ beim Host, Zuschauen am Handy, danach in der Liste), Verbindungsabbruch mit automatischem Wiederverbinden (Auto bleibt), Neuladen des Hosts (Handy kommt von selbst zurück), Ergebnisbild am Handy.
+  - Version 7.16.1: Anforderung 40.
   - Version 7.16: Anforderung 39. Getestet: rückwärts geschobenes Handy-Auto → nach 0,8 s noch kein Overlay, nach 2,2 s Overlay plus Muster 112/80/112; 0,8 s richtig herum → weg. Pulse 15–17 ms. Regressionstests bestehen.
   - Version 7.15: Anforderung 38. Getestet: alte Wahl „Tasten“ gespeichert → Joysticks; Vibrationsschalter vibriert (Browser und nachgebildete App-Hülle 4), Markierungen bleiben richtig; Android-Hülle 4 kompiliert, 27 Updater-Prüfungen OK; Wiesen wie oben; Regressionstests bestehen.
   - Version 7.14: Anforderung 37. Getestet:
