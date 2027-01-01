@@ -670,6 +670,17 @@ Der ESP rechnet daraus das Motormoment (Anteile von −1…1, Summe begrenzt): `
   - Beitreten per Code, Spieler erscheint in der Lobby, Rennstart erreicht das Handy, Gas und Lenken per Touch steuern das Auto auf dem Host.
   - Zustandsbilder im Abstand von 16,7 ms; die Handy-Position weicht nur wenige Pixel (≈ 35 ms Puffer) vom Host ab.
   - Kicken, Umbenennen, Beitritt während des Rennens („pending“ beim Host, Zuschauen am Handy, danach in der Liste), Verbindungsabbruch mit automatischem Wiederverbinden (Auto bleibt), Neuladen des Hosts (Handy kommt von selbst zurück), Ergebnisbild am Handy.
+  - Version 7.13: Joysticks als Standard am Handy, Dauer-Vibration am Handy, sachtes Fahrbahn-Feedback überall.
+    - Handy: `CMODE` startet mit `'stick'`; nur wer selbst auf Tasten umgeschaltet hat (`obstacleracer.cmode = 'btn'`), behält Tasten.
+    - Handy-Vibration wie Gamepad und Lenkrad (`clientHaptics`): Die Vibrations-Schnittstelle kennt nur an/aus, deshalb Stärke = Pulslänge, Dichte = Abstand.
+      - Fahrbahn 4–9 ms alle 260–90 ms je nach Tempo;
+      - durchdrehende Räder 10 ms alle 60 ms;
+      - Rasen 14–30 ms alle 45 ms;
+      - Totalschaden 30/70 ms.
+      - Ereignis-Muster (Treffer, Runde, Ziel …) haben Vorrang (`NET.vibUntil`).
+      - Geht im Android-Browser und in der Android-App (Recht VIBRATE ist da). iPhone/iPad geben Webseiten und WKWebView keine Vibrations-Schnittstelle; dafür bräuchte die iOS-Hülle einen Baustein.
+    - Fahrbahn-Feedback ganz sachte, mit dem Tempo stärker: Lenkrad Rubbeln 0,04–0,12 bei 18–60 Hz; Gamepad schwacher Motor 0,03–0,10; Handy-Pulse wie oben. Rasen, Drift und Stöße liegen deutlich darüber.
+    - Frage des Nutzers: Geht PS-Vibration auch „auf dem normalen Weg“? Über die Gamepad-Schnittstelle (`vibrationActuator`) nur, wenn der Browser den Controller als Original erkennt: Chrome/Edge kennen die Sony-Kennungen von DualShock 4 und DualSense und senden dann selbst. Nachbauten wie der Data-Frog-Controller melden sich oft anders oder verstehen Chromes Meldung nicht, darum WebHID. Original-PS-Controller, die den normalen Weg können, lösen trotzdem einmalig die Geräteauswahl aus (nur Xbox wird ausgelassen); das kann bei Bedarf verfeinert werden.
   - Version 7.12.1: Die WebHID-Vibration funktioniert beim Nutzer (Data-Frog-PS4-Nachbau). Wunsch: kein Testknopf und keine eigene Freigabe, „das muss automatisch in einem klappen“.
     - Knöpfe „Vibration testen“ und „PS-Vibration freigeben“ samt `padVibTest` entfernt.
     - `psAuto(g, click)` beim Verbinden eines Gamepads im Dialog: Kann das Gamepad nicht schon selbst vibrieren (Xbox/XInput/045e werden ausgelassen) und ist noch kein passendes HID-Gerät freigegeben, öffnet der Browser sein Auswahlfenster. Das ist nur direkt nach einem Klick erlaubt: beim Antippen „Verbinden“ sofort, beim Verbinden per Tastendruck am Controller mit dem nächsten Klick (z. B. „Fertig“). Danach kurze Bestätigungsvibration.

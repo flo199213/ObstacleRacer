@@ -2464,6 +2464,7 @@ function wheelFFB(dt) {
     // Driften: das Lenkrad zieht in die Gegenlenkung (rutscht das Heck nach links, zieht es nach rechts)
     let center = clamp((c.slipS || 0) * 2.5, -0.6, 0.6);
     let damper = 0.15 + 0.25 * fr, rumble = 0, hz = 0, flags = 1;
+    if (fr > 0.04) { rumble = 0.04 + 0.08 * fr; hz = Math.round(18 + 42 * fr); }                  // Fahrbahn: ganz sachtes Rubbeln, mit dem Tempo stärker und feiner
     if (grass && fr > 0.05) { rumble = 0.2 + 0.35 * fr; hz = 14; }                                 // Rasen rubbelt
     if (slip > 0.15 && slip * 0.6 > rumble) { rumble = Math.min(0.6, slip * 0.6); hz = 38; }     // Drift / Traktionsverlust
     if (!grass && (c.accN || 0) > 0.55 && fr < 0.35 && rumble < 0.15) { rumble = 0.15; hz = 55; } // Anfahren mit durchdrehenden Rädern
@@ -2491,6 +2492,7 @@ function padFFB(dt) {
     const fr = clamp(Math.hypot(c.vx, c.vy) / RC.vmax, 0, 1), grass = surfAt(c.x, c.y) === 1, slip = clamp(Math.abs(c.slipS || 0) * 3, 0, 1);
     let weak = 0, strong = c.padJ;
     if (running && !c.done && !c.pit) {
+      if (fr > 0.04) weak = 0.03 + 0.07 * fr;                 // Fahrbahn: ganz sachte, mit dem Tempo stärker
       if (grass && fr > 0.05) weak = 0.25 + 0.4 * fr;
       if (slip > 0.15) weak = Math.max(weak, Math.min(0.7, slip * 0.7));
       if (!grass && (c.accN || 0) > 0.55 && fr < 0.35) weak = Math.max(weak, 0.15);
@@ -3909,13 +3911,29 @@ function renderClient() {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
 const VIB = { hit: m => [Math.round(25 + 45 * clamp(m, 0, 1))], drift: () => [12], boost: () => [45], overtake: () => [15, 40, 15], lap: () => [25, 50, 25], lastlap: () => [40, 60, 40], finish: () => [60, 60, 140], beep: () => [20], go: () => [90] };
+// Dauer-Rückmeldung am Handy wie beim Gamepad und Lenkrad: Fahrbahn ganz sachte (je schneller, desto dichter), Rasen deutlich,
+// Drift und durchdrehende Räder dazwischen. Die Vibrations-Schnittstelle kennt nur an/aus: Stärke = Pulslänge, Dichte = Abstand.
+// Ereignis-Muster (Treffer, Runde, Ziel …) haben Vorrang. Android (Browser und App); iPhone bietet Webseiten keine Vibration.
+function clientHaptics(dt) {
+  const RC = race, me = RC && RC.me >= 0 ? RC.cars[RC.me] : null; if (!me || !navigator.vibrate) return;
+  const now = performance.now(), running = RC.clock >= COUNT && RC.phase !== 'done';
+  if (!running || me.done || me.pit > 0 || now < (NET.vibUntil || 0) || now < (NET.vibNext || 0)) return;
+  const fr = clamp(Math.hypot(me.vx, me.vy) / RC.vmax, 0, 1); if (fr < 0.04) return;
+  const grass = RC.mask && surfAt(me.x, me.y) === 1;
+  let on = 4 + 5 * fr, gap = 260 - 170 * fr;                                  // Fahrbahn: 4–9 ms alle 260–90 ms
+  if ((me.accN || 0) > 0.55 && fr < 0.35) { on = 10; gap = 60; }               // Anfahren mit durchdrehenden Rädern
+  if (grass) { on = 14 + 16 * fr; gap = 45; }                                  // Rasen rubbelt
+  if (me.broken > 0) { on = 30; gap = 70; }
+  try { navigator.vibrate(Math.round(on)); } catch (e) {}
+  NET.vibNext = now + on + gap;
+}
 function clientEvents() {
   const RC = race, evs = RC.ev; RC.ev = [];
   const me = RC.me >= 0 ? RC.cars[RC.me] : null;
   for (const e of evs) {
     if (e.c && e.c !== me) continue;   // nur eigene Ereignisse (und Start-Signale) am Handy
     if (sndOn()) try { playEvent(e); } catch (err) {}
-    const vb = VIB[e.type]; if (vb && navigator.vibrate) try { navigator.vibrate(vb(e.mag)); } catch (err) {}
+    const vb = VIB[e.type]; if (vb && navigator.vibrate) try { const pt = vb(e.mag); navigator.vibrate(pt); NET.vibUntil = performance.now() + pt.reduce((a, b) => a + b, 0) + 20; } catch (err) {}
   }
 }
 function clientEngine(on) {
@@ -3956,7 +3974,7 @@ function clientHud() {
 // Steuerung am Rand: mehrere Finger gleichzeitig, Wischen zwischen den Tasten wechselt sofort.
 // Zwei Ansichten: Tasten (◀ ▶ / Bremse, Gas) oder analoge Joysticks (links lenken, rechts Gas/Bremse); Feuer und Ablegen gibt es in beiden.
 const PAD = { l: 0, r: 0, g: 0, b: 0, f: 0, d: 0 }, padPtr = new Map(), JOY = { s: { x: 0, y: 0, id: null }, t: { x: 0, y: 0, id: null } };
-let CMODE = 'btn'; try { if (localStorage.getItem('obstacleracer.cmode') === 'stick') CMODE = 'stick'; } catch (e) {}
+let CMODE = 'stick'; try { if (localStorage.getItem('obstacleracer.cmode') === 'btn') CMODE = 'btn'; } catch (e) {}   // Standard: Joysticks (v7.13)
 function setCMode(m) {
   CMODE = m === 'stick' ? 'stick' : 'btn'; try { localStorage.setItem('obstacleracer.cmode', CMODE); } catch (e) {}
   document.body.classList.toggle('cstick', CMODE === 'stick'); padPtr.clear(); for (const k in JOY) joyRelease(k); padEval();
@@ -4018,7 +4036,7 @@ function clientLoop() {
   const now = performance.now(), dt = cLast ? Math.min(0.05, (now - cLast) / 1000) : 0; cLast = now;
   clientSendInput(false);
   const RC = race; if (!RC || !RC.client) return;
-  if (clientInterp(now)) { for (const c of RC.cars) carPuff(c, dt); fxStep(dt); clientEvents(); clientEngineUpdate(); clientHud(); }
+  if (clientInterp(now)) { for (const c of RC.cars) carPuff(c, dt); fxStep(dt); clientEvents(); clientHaptics(dt); clientEngineUpdate(); clientHud(); }
   clientCam(dt); renderClient();
 }
 function clientBanner(t) { const b = document.getElementById('cbanner'); b.classList.toggle('hidden', !t); if (t) b.textContent = t; }
