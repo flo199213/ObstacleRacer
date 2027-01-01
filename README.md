@@ -641,6 +641,10 @@ Der ESP rechnet daraus das Motormoment (Anteile von −1…1, Summe begrenzt): `
   - Beitreten per Code, Spieler erscheint in der Lobby, Rennstart erreicht das Handy, Gas und Lenken per Touch steuern das Auto auf dem Host.
   - Zustandsbilder im Abstand von 16,7 ms; die Handy-Position weicht nur wenige Pixel (≈ 35 ms Puffer) vom Host ab.
   - Kicken, Umbenennen, Beitritt während des Rennens („pending“ beim Host, Zuschauen am Handy, danach in der Liste), Verbindungsabbruch mit automatischem Wiederverbinden (Auto bleibt), Neuladen des Hosts (Handy kommt von selbst zurück), Ergebnisbild am Handy.
+  - Version 7.9.1: Handy-Layout.
+    - Abstand zwischen „App beenden“ und dem Beitreten-Formular (`.hexit` unten 18 px).
+    - Zahlenfelder in der Lobby: Wird es zu eng, rutschen die Knöpfe unter den Text (`.opt` mit `flex-wrap`), statt ihn zu überdecken; weiche Trennung in „Boxen­stopp“.
+    - Geprüft bei 360 und 412 px Breite: keine Überschneidung von Text und Knöpfen, Abstand 18 px.
   - Version 7.9: zweite Aufzeichnung ausgewertet, Fahrverhalten verbessert (Anforderung 36). Getestet:
     - Prüfstand 13/13: Höchsttempo 100 % (alt 155 %), Halbgas 79 % (alt 128 %), Einlenken 133 ms Tastatur / 83 ms analog (alt 133/133), 0→90 % in 0,70 s (alt 0,52 s), engster Bogen 1,27 WL, Bande frei nach 0,15 s, Oval 10,88 s ohne Bandenkontakt.
     - Bots (3 Runden, nur Bots): Leicht 38–40 s, Mittel 33 s, Schwer 26–29 s. Mit stehendem Menschen: 48–51 / 43 / 29 s.
