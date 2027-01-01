@@ -22,8 +22,8 @@ body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webki
 *{box-sizing:border-box}
 #cv{position:fixed;left:0;top:0;touch-action:none;display:block}
 body.proj.mhide #cv{cursor:none}
-.backdrop{position:fixed;inset:0;z-index:9}
-.menu{position:fixed;z-index:10;background:#16161a;border:3px solid #fff;border-radius:14px;box-shadow:6px 6px 0 #ffd23f;
+.backdrop{position:fixed;inset:0;z-index:13}
+.menu{position:fixed;z-index:14;background:#16161a;border:3px solid #fff;border-radius:14px;box-shadow:6px 6px 0 #ffd23f;
   padding:6px;min-width:250px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:auto}
 .menu h3{font:400 22px/1.1 Bangers,Impact,sans-serif;letter-spacing:.5px;margin:6px 10px 6px;color:#ffd23f}
 .menu button.it{display:block;width:100%;min-height:46px;font:600 17px/1.2 inherit;font-family:inherit;padding:11px 14px;background:none;border:0;
@@ -75,6 +75,7 @@ body.proj.mhide #cv{cursor:none}
 .hbtn{display:flex;align-items:center;justify-content:center;padding:0}
 /* Vollbild-Knopf: dauerhaft oben rechts, in der Projektion unaufdringlich */
 html.shell .racebtn.fsbtn{display:none!important}
+#sndBtn{width:44px;height:44px;min-height:0}   /* Grundgröße; im Rennen setzt placeRaceBtn() die Maße */
 .racebtn.fsbtn{left:auto;right:10px;top:10px;width:44px;height:44px;min-height:0;z-index:31;font-size:20px;box-shadow:3px 3px 0 #ffd23f;transition:opacity .2s}
 body.proj .racebtn.fsbtn{opacity:.28}
 body.proj .racebtn.fsbtn:hover,body.proj .racebtn.fsbtn:focus-visible{opacity:1}
@@ -898,11 +899,37 @@ function doResize(g, p) {
 /* ---------- Menüs ---------- */
 let menuEl = null, backdropEl = null, addTab = 'obst';
 function closeMenu() { if (menuEl) { menuEl.remove(); backdropEl.remove(); menuEl = backdropEl = null; } updateStartBtn(); }
+// Sichtbare Bedienelemente (Code + QR-Code, Rennen-Knopf, Vollbild, Zeichenleisten …) als Bildschirm-Rechtecke
+function uiKeep() {
+  const out = [];
+  for (const el of [codeTag, codeQR, raceBtn, fsBtn, sndBtn, startBtn, document.getElementById('guidebar'), document.getElementById('freebar'), document.getElementById('pendBar')]) {
+    if (!el || el.classList.contains('hidden')) continue;
+    const cs = getComputedStyle(el); if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+    const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue;
+    out.push({ x: r.left, y: r.top, w: r.width, h: r.height });
+  }
+  return out;
+}
+// Popup (Rennen-Menü, Einstellungen, Hinweise) so legen, dass es keine Bedienelemente verdeckt – möglichst nah an (px, py);
+// passt es in voller Höhe nirgends hin, wird es niedriger und scrollt. soft: Kontextmenü, darf zur Not überdecken.
+function placePopup(el, px, py, soft) {
+  el.style.maxHeight = ''; el.style.transform = 'none';
+  const r0 = el.getBoundingClientRect(), w = Math.min(r0.width, SW - 16), keep = uiKeep(), g = 6, st = 8;
+  const hit = (x, y, h) => keep.some(k => x < k.x + k.w + g && k.x < x + w + g && y < k.y + k.h + g && k.y < y + h + g);
+  let H = Math.min(r0.height, SH - 16), best = null;
+  for (let tries = 0; tries < 40 && !best; tries++) {
+    let bd = Infinity;
+    for (let y = 8; y <= SH - H - 8 + 0.5; y += st) for (let x = 8; x <= SW - w - 8 + 0.5; x += st) {
+      if (hit(x, y, H)) continue; const d = Math.hypot(x - px, y - py); if (d < bd) { bd = d; best = { x, y, h: H }; } }
+    if (!best) { if (soft || H <= 160) break; H = Math.max(160, H - 24); }
+  }
+  if (!best) best = { x: clamp(px, 8, Math.max(8, SW - w - 8)), y: clamp(py, 8, Math.max(8, SH - H - 8)), h: H };
+  el.style.left = best.x + 'px'; el.style.top = best.y + 'px';
+  if (best.h < r0.height - 0.5) el.style.maxHeight = best.h + 'px';
+}
 function placeMenu(p) {
-  const r = menuEl.getBoundingClientRect();
   const q = p.scr ? p : toScreen(p);   // Menüs liegen in Bildschirmkoordinaten
-  menuEl.style.left = clamp(q.x + 8, 8, Math.max(8, SW - r.width - 8)) + 'px';
-  menuEl.style.top = clamp(q.y + 8, 8, Math.max(8, SH - r.height - 8)) + 'px';
+  placePopup(menuEl, q.x + 8, q.y + 8, !p.scr);
 }
 function showMenu(p, build) {
   closeMenu();
@@ -1112,6 +1139,7 @@ function closeBox() { if (boxEl) { boxEl.remove(); boxEl = null; } updateStartBt
 function showBox(html, cls) {
   closeBox(); boxEl = document.createElement('div'); boxEl.className = 'box' + (cls ? ' ' + cls : ''); boxEl.innerHTML = html;
   document.body.append(boxEl); updateStartBtn(); const b = boxEl.querySelector('button'); if (b) { b.onclick = closeBox; b.focus(); }
+  const r = boxEl.getBoundingClientRect(); placePopup(boxEl, (SW - r.width) / 2, (SH - r.height) / 2, false);
 }
 function showError(t, msg) { showBox('<h2></h2><p></p><div class="row"><button>OK</button></div>'); boxEl.querySelector('h2').textContent = t; boxEl.querySelector('p').textContent = msg; }
 function showHelp() {
@@ -1157,7 +1185,7 @@ function buildField() {
     for (const [x, y] of p) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
     return { p, x0, y0, x1, y1 };
   });
-  for (const k of ['qr', 'btn']) { const cb = uiWorld(k, true);   // Code/QR-Code und „Rennen“-Knopf: die Strecke lässt sie aus
+  for (const k of ['qr', 'btn', 'fs']) { const cb = uiWorld(k, true);   // Code/QR-Code und „Rennen“-Knopf: die Strecke lässt sie aus
     if (cb) polys.push({ p: [[cb.x0, cb.y0], [cb.x1, cb.y0], [cb.x1, cb.y1], [cb.x0, cb.y1]], ...cb }); }
   for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
     const x = i * cs, y = j * cs; let d = Math.min(x, y, W - x, H - y) + BORD;
@@ -1383,6 +1411,8 @@ const SMOOTH = 0.75;
 function attempt(P, prep, S) {
   const { F, G, ghosts } = prep, sp = P.sp, u = P.u, edge = P.hw + P.kerb + P.margin;
   const sz = SIZE[S.size], df = DIFF[S.diff];
+  // Abstand der äußersten Stützpunkte zum Rand; bei „Groß“ passt so auch die volle Wiese noch ins Bild
+  const inset = sz.out ? edge + P.grassMax : edge * 0.6, keepC = edge + P.grassMax + u * 1.2;   // keepC: Mindestabstand der Rundenmitte zum Rand
   const N = df.n[0] + Math.floor(Math.random() * (df.n[1] - df.n[0] + 1));
   const radial = () => Math.random() < df.inP ? rnd(.25, .5) : rnd(df.rmin, 1);
   const passes = []; let bridge = null;
@@ -1397,8 +1427,8 @@ function attempt(P, prep, S) {
   const legacyItems = () => {
   let items;
   if (!bridge) {
-    const cx = W / 2 + rnd(-sz.jit, sz.jit) * W, cy = H / 2 + rnd(-sz.jit, sz.jit) * H, C = [cx, cy];
-    const rx = Math.max(u, (Math.min(cx, W - cx) - edge * 0.6) * sz.f), ry = Math.max(u, (Math.min(cy, H - cy) - edge * 0.6) * sz.f);
+    const cx = clamp(W / 2 + rnd(-sz.jit, sz.jit) * W, Math.min(W / 2, keepC), Math.max(W / 2, W - keepC)), cy = clamp(H / 2 + rnd(-sz.jit, sz.jit) * H, Math.min(H / 2, keepC), Math.max(H / 2, H - keepC)), C = [cx, cy];
+    const rx = Math.max(u, (Math.min(cx, W - cx) - inset) * sz.f), ry = Math.max(u, (Math.min(cy, H - cy) - inset) * sz.f);
     let s = Math.random() < .5 ? 1 : -1;
     const fx = passes.filter(p => p.fixed);
     if (fx.length) { let v = 0; for (const p of fx) v += Math.sign(V.cross(V.sub(pmid(p), C), pdir(p))); s = v >= 0 ? 1 : -1; }
@@ -1532,8 +1562,8 @@ function attempt(P, prep, S) {
     return tot(r) < tot(seq) ? r : seq;
   };
   const fillers = (count, avoid) => {
-    const cx = W / 2 + rnd(-sz.jit, sz.jit) * W, cy = H / 2 + rnd(-sz.jit, sz.jit) * H;
-    const rx = Math.max(u, (Math.min(cx, W - cx) - edge * 0.6) * sz.f), ry = Math.max(u, (Math.min(cy, H - cy) - edge * 0.6) * sz.f), ph = Math.random() * TAU, out = [];
+    const cx = clamp(W / 2 + rnd(-sz.jit, sz.jit) * W, Math.min(W / 2, keepC), Math.max(W / 2, W - keepC)), cy = clamp(H / 2 + rnd(-sz.jit, sz.jit) * H, Math.min(H / 2, keepC), Math.max(H / 2, H - keepC));
+    const rx = Math.max(u, (Math.min(cx, W - cx) - inset) * sz.f), ry = Math.max(u, (Math.min(cy, H - cy) - inset) * sz.f), ph = Math.random() * TAU, out = [];
     for (let i = 0; i < count; i++) {
       const a = ph + (i + rnd(-.3, .3)) * TAU / count, f = sz.out && i % 2 === 0 ? rnd(.93, 1) : radial(), q = ringPt(cx, cy, rx, ry, a, f, sz.sq);
       if (!avoid(q) && F.at(q[0], q[1]) > P.hw + P.kerb) out.push({ kind: 'pt', p: q });
@@ -1791,6 +1821,10 @@ function attempt(P, prep, S) {
     return clamp(g, 0, P.grassMax);
   }), 4);
   let gw = grassSide(1), gw2 = grassSide(-1);
+  // Wiese (bzw. Curb) außerhalb des Bildes nur, wenn es nicht anders geht: kräftiger Abzug je betroffenem Punkt
+  let outside = 0;
+  for (let i = 0; i < n; i++) { const [x, y] = pts[i], e = hw[i] + P.kerb + Math.max(gw[i], gw2[i]); if (Math.min(x, y, W - x, H - y) < e - 1) outside++; }
+  const scoreAll = score + outside / n * 40;
   const kerbOn = kerbFlags(rad, P.hw);
   let start = A.startIdx;
   if (start < 0) {
@@ -1800,7 +1834,7 @@ function attempt(P, prep, S) {
   }
   if (!anyFixed && !guide.any && Math.random() < 0.5) { pts.reverse(); hw.reverse(); [gw, gw2] = [gw2.reverse(), gw.reverse()]; kerbOn.reverse(); start = n - 1 - start; }
   const r1 = v => Math.round(v * 10) / 10;
-  return { score, curves, ext, narrow,
+  return { score: scoreAll, curves, ext, narrow, outside,
     track: { W, H, sp, kerbW: P.kerb, hw0: P.hw, pts: pts.map(p => [r1(p[0]), r1(p[1])]), hw: hw.map(r1), gw: gw.map(r1), gw2: gw2.map(r1), kerbOn, start, decor: G.flatMap(g => g.decor) } };
 }
 const FAIL = {};
@@ -2024,7 +2058,7 @@ const ICON_SND_OFF = '<svg viewBox="0 0 24 24" width="60%" height="60%" fill="no
 const ICON_FS_IN = '<svg viewBox="0 0 24 24" width="60%" height="60%" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>';
 const ICON_FS_OUT = '<svg viewBox="0 0 24 24" width="60%" height="60%" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg>';
 function updateHudBtns() {
-  const on = !!race && !race.hudHidden;
+  const on = !!race && !race.hudHidden && NET.role !== 'client';   // Handy hat eigene Knöpfe (#cbtns)
   sndBtn.classList.toggle('hidden', !on);
   const snd = state.race.sound !== false;
   sndBtn.innerHTML = snd ? ICON_SND_ON : ICON_SND_OFF; sndBtn.setAttribute('aria-label', snd ? 'Ton aus' : 'Ton an');
@@ -2474,13 +2508,13 @@ function buildMask(t) {
 const surfAt = (x, y) => { const M = race.mask; if (x < 0 || y < 0 || x >= M.w || y >= M.h) return 0; return M.surf[(y | 0) * M.w + (x | 0)]; };
 // freie Stelle für die Anzeige (mit Beenden-Knopf): kein Hindernis, keine Strecke inkl. Rasen
 function reserveTL(occ, gw, gh, cs) {   // Block aus Code, QR-Code und „Rennen“-Knopf freihalten
-  for (const k of ['qr', 'btn']) { const r = uiWorld(k); if (!r) continue;
+  for (const k of ['qr', 'btn', 'fs']) { const r = uiWorld(k); if (!r) continue;
   for (let y = Math.max(0, Math.floor(r.y0 / cs)); y < Math.min(gh, Math.ceil(r.y1 / cs)); y++) for (let x = Math.max(0, Math.floor(r.x0 / cs)); x < Math.min(gw, Math.ceil(r.x1 / cs)); x++) occ[y * gw + x] = 1; }
 }
 function occGrid() {
   const M = race.mask, cs = 6, gw = Math.ceil(M.w / cs), gh = Math.ceil(M.h / cs), occ = new Uint8Array(gw * gh);
   for (let y = 0; y < M.h; y++) for (let x = 0; x < M.w; x++) { const i = y * M.w + x; if (M.surf[i] || M.obst[i]) occ[Math.floor(y / cs) * gw + Math.floor(x / cs)] = 1; }
-  for (let y = 0; y < Math.ceil((62 - VY) / VS / cs); y++) for (let x = Math.floor((SW - 62 - VX) / VS / cs); x < gw; x++) if (y < gh && x >= 0) occ[y * gw + x] = 1;   // Vollbild-Knopf
+  if (!UIP.fs) for (let y = 0; y < Math.ceil((62 - VY) / VS / cs); y++) for (let x = Math.floor((SW - 62 - VX) / VS / cs); x < gw; x++) if (y < gh && x >= 0) occ[y * gw + x] = 1;   // Vollbild-Knopf (sonst über reserveTL)
   reserveTL(occ, gw, gh, cs);   // Code, QR-Code und Rennen-Knopf
   // alles Sichtbare des Streckenbildes (Garagen, Schilder, Brücke …) zählt ebenfalls als belegt
   for (const L of [race.bg, race.br]) {
@@ -2979,7 +3013,7 @@ function burst(cx, cy, r1, r2, k, rot) { ctx.beginPath(); for (let i = 0; i < k 
 function winnerBox() {
   const M = race.mask, cs = 6, gw = Math.ceil(M.w / cs), gh = Math.ceil(M.h / cs), S = new Int32Array((gw + 1) * (gh + 1)), occ = new Uint8Array(gw * gh);
   for (let y = 0; y < M.h; y++) for (let x = 0; x < M.w; x++) if (M.obst[y * M.w + x]) occ[Math.floor(y / cs) * gw + Math.floor(x / cs)] = 1;
-  for (let y = 0; y < Math.ceil((62 - VY) / VS / cs); y++) for (let x = Math.floor((SW - 62 - VX) / VS / cs); x < gw; x++) if (y < gh && x >= 0) occ[y * gw + x] = 1;   // Vollbild-Knopf
+  if (!UIP.fs) for (let y = 0; y < Math.ceil((62 - VY) / VS / cs); y++) for (let x = Math.floor((SW - 62 - VX) / VS / cs); x < gw; x++) if (y < gh && x >= 0) occ[y * gw + x] = 1;   // Vollbild-Knopf (sonst über reserveTL)
   reserveTL(occ, gw, gh, cs);   // Code, QR-Code und Rennen-Knopf
   for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) S[(y + 1) * (gw + 1) + x + 1] = occ[y * gw + x] + S[y * (gw + 1) + x + 1] + S[(y + 1) * (gw + 1) + x] - S[y * (gw + 1) + x];
   const sum = (x0, y0, x1, y1) => S[y1 * (gw + 1) + x1] - S[y0 * (gw + 1) + x1] - S[y1 * (gw + 1) + x0] + S[y0 * (gw + 1) + x0];
@@ -3273,16 +3307,18 @@ const codeQR = document.getElementById('codeQR'), qrBig = document.getElementByI
 // --- Code+QR-Code und „Rennen“-Knopf: jeder weicht für sich Objekten (ganze Fläche), Teilen, Handzeichnung und Strecke aus ---
 // Beide sitzen am Bildschirmrand; ist ihr Platz belegt, rücken sie zur nächsten freien Stelle am Rand.
 const UI_ED = 4, UI_GAP = 8;
-const UIP = { qr: null, btn: null };
+const UIP = { qr: null, btn: null, fs: null };   // Bildschirm-px; alle drei weichen Objekten, Strecke und einander aus
 let raceBtnSz = null;
+const fsShown = () => !!fsBtn.offsetWidth;
 function uiSize(k) {
+  if (k === 'fs') return [fsBtn.offsetWidth || 44, fsBtn.offsetHeight || 44];
   if (k === 'qr') { const q = NET.qrW || 0; return [Math.max(q, codeTag.offsetWidth || 96), 17 + q]; }
   if (!raceBtn.classList.contains('hidden') && !race && raceBtn.offsetWidth) raceBtnSz = [raceBtn.offsetWidth + 4, raceBtn.offsetHeight + 4];
   return raceBtnSz || [150, 52];
 }
 function uiRect(k) { const p = UIP[k]; if (!p) return null; const [w, h] = uiSize(k); return { x: p.x, y: p.y, w, h }; }
 function uiWorld(k, gen) {   // Rechteck in Weltkoordinaten; am Rand anliegende Seiten ragen hinaus, damit dort kein Spalt bleibt
-  const r = uiRect(k); if (!r || NET.role !== 'host' || !NET.code) return null;
+  const r = uiRect(k); if (!r || (k !== 'fs' && (NET.role !== 'host' || !NET.code))) return null;
   const pad = gen ? 6 : 2, out = 40;
   let x0 = r.x - pad, y0 = r.y - pad, x1 = r.x + r.w + pad, y1 = r.y + r.h + pad;
   if (r.x <= UI_ED + 1) x0 = -out; if (r.y <= UI_ED + 1) y0 = -out; if (r.x + r.w >= SW - UI_ED - 1) x1 = SW + out; if (r.y + r.h >= SH - UI_ED - 1) y1 = SH + out;
@@ -3305,7 +3341,7 @@ function uiOcc() {   // Belegung des Bildschirms in 6-px-Zellen (Summenfeld für
   const t = state.track; if (t) { const e = (t.hw0 || 0) + (t.kerbW || 0); for (const [x, y] of t.pts) mark(x, y, e * 0.6); }   // Fahrbahn (der Generator hält ohnehin Abstand)
   for (const st of state.guide || []) for (const [x, y] of st) mark(x, y, 2);
   if (state.drawFree) for (const [x, y] of state.drawFree.pts || []) mark(x, y, 2);
-  const fs = fsBtn.getBoundingClientRect(); if (fs.width) for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {   // Vollbild-Knopf
+  const fs = fsBtn.getBoundingClientRect(); if (fs.width && !UIP.fs) for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {   // Vollbild-Knopf
     const x = i * c, y = j * c; if (x + c > fs.left - 6 && x < fs.right + 10 && y + c > fs.top - 6 && y < fs.bottom + 10) occ[j * gw + i] = 1; }
   const S = new Int32Array((gw + 1) * (gh + 1));
   for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) S[(y + 1) * (gw + 1) + x + 1] = occ[y * gw + x] + S[y * (gw + 1) + x + 1] + S[(y + 1) * (gw + 1) + x] - S[y * (gw + 1) + x];
@@ -3313,7 +3349,7 @@ function uiOcc() {   // Belegung des Bildschirms in 6-px-Zellen (Summenfeld für
 }
 function uiCost(G, x, y, w, h, other) {
   if (x < UI_ED - 0.5 || y < UI_ED - 0.5 || x + w > SW - UI_ED + 0.5 || y + h > SH - UI_ED + 0.5) return 1e9;
-  if (other && x < other.x + other.w + UI_GAP && other.x < x + w + UI_GAP && y < other.y + other.h + UI_GAP && other.y < y + h + UI_GAP) return 1e8;
+  for (const o of [].concat(other || [])) if (o && x < o.x + o.w + UI_GAP && o.x < x + w + UI_GAP && y < o.y + o.h + UI_GAP && o.y < y + h + UI_GAP) return 1e8;
   const { c, gw, gh, S } = G, x0 = Math.max(0, Math.floor(x / c)), y0 = Math.max(0, Math.floor(y / c)), x1 = Math.min(gw, Math.ceil((x + w) / c)), y1 = Math.min(gh, Math.ceil((y + h) / c));
   return S[y1 * (gw + 1) + x1] - S[y0 * (gw + 1) + x1] - S[y1 * (gw + 1) + x0] + S[y0 * (gw + 1) + x0];
 }
@@ -3331,10 +3367,15 @@ function uiFind(G, k, other) {   // aktueller Platz, wenn frei; sonst die nächs
 function placeCorner(styleOnly) {
   if (NET.role !== 'host' || !NET.code) return;
   if (!UIP.qr) { UIP.qr = { x: UI_ED, y: UI_ED }; UIP.btn = { x: UI_ED + uiSize('qr')[0] + 10, y: UI_ED + 3 }; }
+  const fsOn = fsShown();
+  if (!fsOn) UIP.fs = null; else if (!UIP.fs) { const [w] = uiSize('fs'); UIP.fs = { x: SW - w - 10, y: 10 }; }
   if (!styleOnly && !race && !raceBuilding && !generating) {
-    const G = uiOcc(), q = uiFind(G, 'qr', null); UIP.qr = q;
-    const b = uiFind(G, 'btn', uiRect('qr')); UIP.btn = b;
+    const G = uiOcc();
+    if (fsOn) UIP.fs = uiFind(G, 'fs', null);
+    UIP.qr = uiFind(G, 'qr', uiRect('fs'));
+    UIP.btn = uiFind(G, 'btn', [uiRect('fs'), uiRect('qr')]);
   }
+  if (fsOn) { fsBtn.style.left = UIP.fs.x + 'px'; fsBtn.style.top = UIP.fs.y + 'px'; fsBtn.style.right = 'auto'; }
   const q = UIP.qr;
   codeTag.style.left = q.x + 'px'; codeTag.style.top = q.y + 'px';
   codeQR.style.left = q.x + 'px'; codeQR.style.top = q.y + 17 + 'px';
@@ -3808,7 +3849,7 @@ document.body.classList.toggle('proj', state.mode === 'proj');
   addEventListener('pointermove', e => { if (e.pointerType === 'mouse') wake(); }, { passive: true }); addEventListener('pointerdown', wake, { passive: true }); wake(); }
 resize();
 homeInit();
-window.ObstacleRacer = { get race() { return race; }, NET, SND, MUS, netKick, startRace, endRace, raceStep, renderRace, pieceGeom, passEnds, snapPiece, reverseRace, findJoins, FAIL, state, generateTrack, draw, save, attempt, params, prepare, syncPiece, countCurves };
+window.ObstacleRacer = { get race() { return race; }, worldPoly, toScreen, openLobby, openSettings, showHelp, NET, SND, MUS, netKick, startRace, endRace, raceStep, renderRace, pieceGeom, passEnds, snapPiece, reverseRace, findJoins, FAIL, state, generateTrack, draw, save, attempt, params, prepare, syncPiece, countCurves };
 }
 </script>
 </body>

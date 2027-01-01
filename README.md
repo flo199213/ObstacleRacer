@@ -167,6 +167,12 @@ von oben im Comic-Stil** generiert.
     - **Mauszeiger im Projektionsmodus:** In der Windows-App bleibt er immer sichtbar. Im Browser verschwindet er erst nach 2,5 s ohne Bewegung (vorher sofort), damit „Rennen“ und ✕ erreichbar bleiben.
     - **Rennstart schaltet in den Projektionsmodus**, falls man noch im Bearbeitungsmodus ist.
 
+31. **Nachbesserungen 2027-01-01 (2):**
+    - **Scrollen mit der TV-Fernbedienung:** Zeiger an den Rand einer scrollbaren Liste (oder des Bildes) schieben und weiterdrücken, dann scrollt die Liste. Kanal/Seite ± blättert seitenweise. „OK zweimal“ = Greifen (Ziehen ohne OK festzuhalten, denn OK und Steuerkreuz lassen sich nicht gleichzeitig drücken).
+    - **Keine Überlagerungen:** Code, QR-Code, Rennen-Knopf, Vollbild-Knopf, Hindernisse, Streckenteile, Fahrbahn und alle Fenster (Rennen-Menü, Einstellungen, Hinweise) dürfen sich nicht überdecken. Nur das Kontextmenü zum Streckenbau darf als Überlagerung aufgehen.
+    - **Ton-Knopf am Handy:** Der Ton-Knopf des Beamers erschien am Handy im Rennen (besonders nach Vollbild) riesig über allem. Am Handy gibt es nur die eigenen Knöpfe.
+    - **Wiese im Bild:** Bei „Groß“ liegen Fahrbahn, Curbs und Wiese innerhalb des Bildes. Nur wenn der Generator sonst keine gültige Runde findet, darf die Wiese hinausragen.
+
 ## Entscheidungen
 | Datum | Entscheidung | Begründung |
 |---|---|---|
@@ -197,6 +203,10 @@ von oben im Comic-Stil** generiert.
 | 2026-12-10 | Rennen: Befahrbarkeit über eine Oberflächenmaske aus einem Offscreen-Render statt über Geometrie | Bande, Rasen, Boxengasse und Mauer stimmen dadurch pixelgenau mit dem Bild überein, auch bei Brücke und Teilen |
 | 2026-12-10 | Arcade-Fahrphysik (Längs- und Quergeschwindigkeit getrennt, Haftung dämpft das Rutschen) mit festen 1/120-s-Teilschritten | Gut steuerbar mit Tastatur und Gamepad, unabhängig von der Bildrate |
 | 2026-12-10 | Rundenzählung über den Fortschritt entlang der Streckenpunkte (lokale Suche um den letzten Index) | Robust bei Abkürzungen über Rasen und an der Brücke (Kreuzung) |
+| 2027-01-01 | Fenster (Rennen-Menü, Einstellungen, Hinweise) suchen sich mit `placePopup()` die nächste Stelle, an der sie kein Bedienelement (`uiKeep()`: Code, QR, Rennen, Vollbild, Ton, Start, Leisten) verdecken. Passt keine volle Höhe, werden sie niedriger und scrollen. Das Kontextmenü (`soft`) darf zur Not überdecken | Einfacher und robuster als feste Ecken: funktioniert bei jeder Bildgröße und jeder Lage von QR-Code und Knopf |
+| 2027-01-01 | Der Vollbild-Knopf weicht jetzt wie QR-Code und Rennen-Knopf aus (`UIP.fs`): Hindernisse, Strecke und Renn-Anzeige halten Abstand zu ihm, auch ohne Mehrspieler | Vorher war nur eine feste Ecke oben rechts gesperrt; im Hochformat kollidierte die Renn-Anzeige damit |
+| 2027-01-01 | TV-Scrollen über den Rand: Die Hülle ruft je Bild per `evaluateJavascript` ein kleines Skript auf (`SCROLL_JS`). Es sucht das scrollbare Element unter dem Zeiger und scrollt, wenn der Zeiger in dessen 44-px-Randstreifen liegt; solange es scrollt, bleibt der Zeiger stehen. Greifen per Doppel-OK | Funktioniert ohne Änderung an der Web-App für jede Liste; Fernbedienungen haben kein Mausrad, und OK + Steuerkreuz gleichzeitig geht nicht |
+| 2027-01-01 | Generator: äußere Stützpunkte halten Abstand `Fahrbahn/2 + Curb + Rand + größte Wiesenbreite` (bei „Groß“), die Rundenmitte mindestens diesen Abstand plus eine Einheit; jeder Punkt, dessen Wiese aus dem Bild ragt, kostet in der Bewertung stark | So liegt die Wiese im Bild, wenn es irgendwie geht; ist nur eine Runde mit überstehender Wiese gültig, wird sie trotzdem genommen |
 | 2026-12-14 | Die App soll über GitHub Pages ladbar sein (Branch `main`, Wurzelordner, `index.html` ist die Startseite; `.nojekyll` verhindert die Jekyll-Verarbeitung) | Top-Level-Seite ohne einbettenden Rahmen: Vollbild funktioniert (außer auf dem iPhone), Speichern über localStorage pro Domain, keine externen Abhängigkeiten |
 | 2026-12-14 | Mehrspieler: Host-autoritativ, Handys senden nur Eingaben und interpolieren Zustandsbilder | Alle Geräte zeigen jederzeit denselben Spielstand; keine abweichenden Simulationen, kein Abgleich nötig |
 | 2026-12-14 | Vermittlung über PeerJS (Bibliothek als `peerjs.min.js` im Repo, öffentlicher PeerJS-Server; eigener Server per `?peer=host:port`) | Kein eigener Server nötig, funktioniert mit GitHub Pages. Nach dem Verbindungsaufbau laufen die Daten direkt im WLAN (WebRTC) |
@@ -545,6 +555,12 @@ Der ESP rechnet daraus das Motormoment (Anteile von −1…1, Summe begrenzt): `
   - Beitreten per Code, Spieler erscheint in der Lobby, Rennstart erreicht das Handy, Gas und Lenken per Touch steuern das Auto auf dem Host.
   - Zustandsbilder im Abstand von 16,7 ms; die Handy-Position weicht nur wenige Pixel (≈ 35 ms Puffer) vom Host ab.
   - Kicken, Umbenennen, Beitritt während des Rennens („pending“ beim Host, Zuschauen am Handy, danach in der Liste), Verbindungsabbruch mit automatischem Wiederverbinden (Auto bleibt), Neuladen des Hosts (Handy kommt von selbst zurück), Ergebnisbild am Handy.
+  - Version 7.2: Keine Überlagerungen, TV-Scrollen, Ton-Knopf am Handy, Wiese im Bild. Getestet:
+    - Überlagerungsprüfung (`ov/o2.js`): 6 Bildgrößen (1280×720, 960×540, 1920×1080, 1024×768, Handy quer und hoch) × 5 Hindernis-Lagen (leer, alle Ecken, oben links, oben rechts, alle Ränder); Zustände Einrichtung, mit Strecke, Rennen-Menü, Einstellungen, Hilfe-Fenster, laufendes Rennen. 30 Fälle, 0 Überlagerungen (Rechteck-Schnitt der Bedienelemente untereinander, gegen Hindernis-Umrisse und Fahrbahn; Fenster gegen Bedienelemente, im Bild und scrollbar).
+    - Scroll-Skript am Rennen-Menü (Handy quer, 368 von 582 px sichtbar): Mitte scrollt nicht, Rand scrollt bis genau zum Ende und meldet dann „nicht gescrollt“ (Zeiger fährt weiter), Seitenweise-Blättern geht, außerhalb nichts.
+    - Ton-Knopf am Handy nach Vollbild-Wechsel im Rennen versteckt, am Beamer sichtbar.
+    - Generator (je 6 Runden): Wiese außerhalb bei „Groß“ Leicht/Mittel 0 %, Schwer im Schnitt unter 4 % der Punkte, mit Hindernissen 0 %; bei Klein/Mittel 0 %. Die Fläche bei „Groß“ bleibt bei 36–51 %.
+    - TV-APK versionCode 2 (1.1), gleiches Zertifikat wie 1.0, lässt sich also darüber installieren. Regressionstests (Mehrspieler, Handy-Steuerung, Rennen, Hüllen-Verhalten) bestehen.
   - Version 7.1: App beenden, große Strecken füllen die Fläche, Mauszeiger, Rennstart → Projektionsmodus (Anforderung 30). Getestet:
     - Browser: kein Beenden-Eintrag. Simulierte Windows-Hülle: Knopf und Menüeintrag rufen `exit()` auf. Simulierte iOS-Hülle: kein Eintrag.
     - Rennstart aus dem Bearbeitungsmodus landet im Projektionsmodus.
@@ -569,6 +585,7 @@ Der ESP rechnet daraus das Motormoment (Anteile von −1…1, Summe begrenzt): `
 - Am Handy aufrufbar unter https://claude.ai/artifact/9EKjEW1z5QpnULU2NFeeoe. Nach Änderungen muss das Artifact neu veröffentlicht werden (Slug `42a551e6-7b12-4ec1-9488-0230a6b8444d`, Dateien `index.html`, `anleitung.html`, `peerjs.min.js`, `qrcode.min.js`, `jsQR.min.js`, `manifest.json`, `fonts/bangers.css`, `fonts/bangers-latin.woff2`, `fonts/bangers-latin-ext.woff2`).
 
 ## Offene Punkte / Nächste Schritte
+- [ ] **Kreativere Strecken bei „Schwer“** (Wunsch vom 2027-01-01): Der Generator soll von sich aus Streckenteile einbauen, etwa die Brücke (Achterschleife) oder Haarnadelkurven. Die Boxengasse nur, wenn man sie selbst eingefügt hat
 - [ ] Lenkrad mit echter Hardware testen (ESP32-C3 Super Mini): Verbindung in Chrome/Edge, Lenkgefühl, ggf. `WHEEL.LOCK` und Totzone anpassen. Getestet ist bisher nur mit einem nachgebildeten Web-Bluetooth-Gerät in Playwright
 - [ ] Force Feedback am echten Lenkrad abstimmen (Stärken in `wheelFFB`, Richtung der Stöße und des Gegenlenkens)
 - [ ] Test am echten Handy und mit dem Beamer, Feedback zu Bedienung und Optik einholen
