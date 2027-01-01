@@ -2501,19 +2501,6 @@ function padFFB(dt) {
     padRumble(g, clamp(weak, 0, 1), clamp(strong, 0, 1), 120);
   }
 }
-// Diagnose: starke Vibration 0,7 s und Meldung, was Browser/App zurückgeben
-function padVibTest(idx) {
-  const g = (navigator.getGamepads ? [...navigator.getGamepads()] : []).find(p => p && p.index === idx);
-  const va = g && g.vibrationActuator, info = { id: g && g.id, mapping: g && g.mapping, va: !!va, type: va && va.type, effects: va && va.effects, hasPlay: !!(va && va.playEffect), ua: navigator.userAgent };
-  const done = r => { info.result = r; REC.ev('padVib', info); toast('Vibration: ' + r, 7000); };
-  if (!g) return done('Controller nicht gefunden');
-  const d = psFor(g); info.hid = d ? [d.productName, d.vendorId, d.productId, d.psKind] : null;
-  if (d) { psSend(d, 1, 1).then(() => { setTimeout(() => psSend(d, 0, 0).catch(() => {}), 700); done('direkt gesendet (' + d.psKind + ') – gespürt?'); }, e => done('direkt fehlgeschlagen (' + d.psKind + '): ' + (e && e.message))); return; }
-  if (!va || typeof va.playEffect !== 'function') return done('dieser Browser/diese App bietet für „' + padName(g) + '“ keine Vibration an');
-  try { va.playEffect('dual-rumble', { startDelay: 0, duration: 700, weakMagnitude: 1, strongMagnitude: 1 })
-    .then(r => done(r === 'complete' ? 'gesendet – hast du es gespürt? (Antwort: complete)' : 'Antwort: ' + r), e => done('Fehler: ' + (e && (e.name + ' ' + e.message)))); }
-  catch (e) { done('Fehler: ' + (e && e.message)); }
-}
 function padFFBOff() { if (!navigator.getGamepads) return; for (const g of myPads()) { const va = g.vibrationActuator; if (va && va.reset) va.reset().catch(() => {}); } for (const d of PSHID.devs) psSend(d, 0, 0); }
 // ---- PlayStation-Vibration direkt über WebHID (DualShock 4, DualSense und Nachbauten, USB und Bluetooth) ----
 // Die Gamepad-Schnittstelle des Browsers vibriert nur bei Original-Controllern zuverlässig. Über WebHID senden wir die
@@ -2548,16 +2535,29 @@ function padRumble(g, weak, strong, ms) {
 // bereits früher freigegebene Geräte ohne Nachfrage öffnen
 if (navigator.hid && navigator.hid.getDevices) navigator.hid.getDevices().then(ds => ds.forEach(psOpen)).catch(() => {});
 async function psRequest() {
-  if (!navigator.hid || !navigator.hid.requestDevice) { toast('Direkte Controller-Vibration (WebHID) gibt es hier nicht – nur in Chrome/Edge am Computer.', 7000); REC.ev('psHidErr', 'kein navigator.hid'); return false; }
+  if (!navigator.hid || !navigator.hid.requestDevice) { REC.ev('psHidErr', 'kein navigator.hid'); return false; }
   try {
     const ds = await navigator.hid.requestDevice({ filters: [{ vendorId: 0x054c }, { usagePage: 0x01, usage: 0x05 }] });   // Sony + alle Gamepads (Nachbauten haben oft andere Hersteller-IDs)
     if (!ds.length) return false;
     for (const d of ds) await psOpen(d);
     REC.ev('psHid', ds.map(d => [d.productName, d.vendorId, d.productId, d.psKind]));
-    toast('🎮 ' + ds.map(d => (d.productName || 'Controller') + ' (' + d.psKind + ')').join(', ') + ' für Vibration freigegeben', 5000);
+    for (const d of ds) { psSend(d, 0.6, 0.6).catch(() => {}); setTimeout(() => psSend(d, 0, 0).catch(() => {}), 350); }   // kurz vibrieren als Bestätigung
     return true;
-  } catch (e) { toast('Freigabe fehlgeschlagen: ' + (e && e.message), 7000); REC.ev('psHidErr', String(e && e.message)); return false; }
+  } catch (e) { REC.ev('psHidErr', String(e && e.message)); return false; }
 }
+// Vibration ohne eigenen Knopf (Wunsch des Nutzers: „muss automatisch in einem klappen“): Beim Verbinden eines Gamepads, das nicht
+// schon selbst vibrieren kann (Xbox & Co. über die Gamepad-Schnittstelle), fragt der Browser einmalig nach dem Gerät.
+// Das Auswahlfenster darf der Browser nur direkt nach einem Klick zeigen: beim Antippen „Verbinden“ sofort, beim Verbinden per
+// Tastendruck am Controller mit dem nächsten Klick (z. B. „Fertig“). Einmal gewählt, merkt sich der Browser das Gerät für immer.
+function psAuto(g, click) {
+  if (!navigator.hid || !navigator.hid.requestDevice || PSHID.devs.length >= myPads().filter(p => !/xbox|xinput|045e/i.test(p.id)).length) return;
+  if (/xbox|xinput|045e/i.test(g.id)) return;
+  const go = () => psRequest().catch(() => {});
+  if (click) return go();
+  const once = e => { removeEventListener('click', once, true); go(); };
+  addEventListener('click', once, true);
+}
+if (navigator.hid && navigator.hid.addEventListener) navigator.hid.addEventListener('connect', e => psOpen(e.device));   // freigegebener Controller wieder eingeschaltet
 window.psRequest = psRequest; window.PSHID = PSHID;   // liegt in einem Block: async-Funktionen und const wären sonst außerhalb unsichtbar
 function wheelFFBOff() { for (const w of wheels()) if (w.ffb && w.conn) ffbSend(w, new Uint8Array([1, 0, 0, 0, 0, 0, 0, 0, w.ffbLastJ || 0, 0])); }
 function wheelCmd(w, b) { if (w && w.cmd && w.conn) w.cmd.writeValueWithoutResponse(new Uint8Array([b])).catch(() => {}); }
@@ -2652,7 +2652,7 @@ function openCtrlDialog(done) {
   gpH.textContent = navigator.getGamepads ? 'Gamepad mit diesem Gerät koppeln (Bluetooth oder Kabel), dann eine Taste drücken. Taste 1 s halten oder hier antippen = verbinden. Andere gekoppelte Geräte (z. B. Fernbedienung) bleiben außen vor.'
     : 'Dieses Gerät unterstützt keine Gamepads.';
   const rows = new Map(), held = new Map();
-  const claim = g => { PADS.add(padKey(g)); padsSave(); REC.ev('padClaimed', { index: g.index, id: g.id }); toast('🎮 ' + padName(g) + ' verbunden'); done('gp' + g.index); rows.delete(padKey(g)); };
+  const claim = (g, click) => { PADS.add(padKey(g)); padsSave(); REC.ev('padClaimed', { index: g.index, id: g.id }); toast('🎮 ' + padName(g) + ' verbunden'); done('gp' + g.index); rows.delete(padKey(g)); psAuto(g, click); };
   const tick = () => {
     if (!open) return;
     const now = performance.now(), present = new Set();
@@ -2661,7 +2661,7 @@ function openCtrlDialog(done) {
       const down = (g.buttons || []).some(b => b.pressed || b.value > 0.5);
       let r = rows.get(k);
       if (!r) { r = document.createElement('button'); r.style.cssText = btnCss + ';display:flex;justify-content:space-between;gap:12px;background:#444;color:#fff'; r.innerHTML = '<span></span><span style="opacity:.75"></span>';
-        r.firstChild.textContent = padName(g); r.lastChild.textContent = 'Verbinden'; r.onclick = e => { e.stopPropagation(); const gg = pads().find(x => padKey(x) === k); if (gg) claim(gg); r.remove(); };
+        r.firstChild.textContent = padName(g); r.lastChild.textContent = 'Verbinden'; r.onclick = e => { e.stopPropagation(); const gg = pads().find(x => padKey(x) === k); if (gg) claim(gg, true); r.remove(); };
         rows.set(k, r); gpBox.append(r); }
       r.style.background = down ? '#ffd23f' : '#444'; r.style.color = down ? '#111' : '#fff';
       if (down) { if (!held.has(k)) held.set(k, now); if (now - held.get(k) > 1000) { r.remove(); claim(g); held.delete(k); } } else held.delete(k);
@@ -2729,7 +2729,7 @@ function openLobby() {
       for (const w of wheels()) devRow(`🛞 ${w.nr}: ${w.name} – ${w.conn ? 'verbunden' : 'getrennt, verbinde neu …' + (w.tries > 3 ? ' (Lenkrad an?)' : '')}`,
         [...(w.conn ? [['Mitte setzen', () => { wheelCmd(w, 1); toast('Lenkrad ' + w.nr + ': Mitte gespeichert'); }]] : []),
           ['Trennen', () => { wheelRemove(w); unassign('wh:' + w.id); save(); render(); }]]);
-      for (const g of myPads()) devRow(`🎮 ${g.index + 1}: ${padName(g)}`, [['Vibration testen', () => padVibTest(g.index)], ...(navigator.hid ? [['PS-Vibration freigeben', () => psRequest().then(ok => ok && padVibTest(g.index))]] : []), ['Trennen', () => { PADS.delete(padKey(g)); padsSave(); REC.ev('padRemoved', g.index); unassign('gp' + g.index); save(); render(); }]]);
+      for (const g of myPads()) devRow(`🎮 ${g.index + 1}: ${padName(g)}`, [['Trennen', () => { PADS.delete(padKey(g)); padsSave(); REC.ev('padRemoved', g.index); unassign('gp' + g.index); save(); render(); }]]);
       for (const k of PADS) if (!pads().some(g => padKey(g) === k)) devRow(`🎮 ${k.split('|')[1].slice(0, 40)} – nicht da (einschalten, Taste drücken)`, [['Vergessen', () => { PADS.delete(k); padsSave(); render(); }]]);
       if (NET.code) { const nh = document.createElement('div'); nh.className = 'hint nethint'; nh.innerHTML = '📱 Mit dem Handy mitfahren: diese Seite öffnen → „Spiel beitreten“ → Code <b></b>'; nh.querySelector('b').textContent = NET.code; body.append(nh); }
       // Optionen
