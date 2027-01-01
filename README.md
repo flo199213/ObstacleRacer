@@ -70,7 +70,7 @@ von oben im Comic-Stil** generiert.
       - **Fahrer:** Spielerliste (hinzufügen bis 6, löschen). Jeder Fahrer hat:
         - eine Farbe (antippen schaltet durch, nur freie „nice colors“)
         - einen Namen
-        - eine Steuerung als Icon zum Durchschalten: Tastatur 1 (WASD), Tastatur 2 (Pfeiltasten), jedes über „🎮 Controller verbinden“ verbundene Gamepad oder Lenkrad. Belegte Steuerungen werden übersprungen.
+        - eine Steuerung als Icon zum Durchschalten: Tastatur 1 (WASD), Tastatur 2 (Pfeiltasten), jedes über „🎮 Controller verbinden“ verbundene Gamepad (PlayStation-Profil: R2 Gas, L2 Bremse, linker Stick, ✕ Schießen, ○ Ablegen) oder Lenkrad. Belegte Steuerungen werden übersprungen.
       - **Rennen:** Runden (1–20), Bots (0–8), Bot-Stärke (Leicht / Mittel / Schwer)
       - **Regeln:** Schaden an/aus, Reifen an/aus, Boxenstopp-Dauer (1–20 s), Totalschaden-Dauer (1–30 s). **Ohne Boxengasse auf der Strecke sind Schaden und Reifen immer aus** (die Lobby zeigt das an).
     - Beim Start erscheint die Anzeige (Zeit, Gesamtrunden, Platzierung mit Fahrer und Runde x/N) mit dem ✕-Knopf zum Beenden. Sie liegt auf einer Fläche ohne Hindernis und ohne Strecke; Anzeige und Knopf dürfen nichts von der Strecke überdecken. Passt sie nicht, wird sie schrittweise reduziert: kleinere Schrift → ohne Namen (Farbe + Runde, in Spalten) → nur Zeit und Runde des Führenden → nur der ✕-Knopf. Danach kommt ein Countdown mit Startampel.
@@ -232,6 +232,14 @@ von oben im Comic-Stil** generiert.
         - Für analoge Eingaben `steerExpo` 0,35 · Tempo: um die Mitte feinfühliger, voller Einschlag bleibt voll.
         - Ergebnis bei Höchsttempo: 18° Lenkrad → 0,28 rad/s (2,5-mal ruhiger), voller Einschlag → Radius 3,2 WL. Enge Kurven (1,8–2,3 WL) gehen bis ~85 % Tempo. Einlenken analog 67 ms.
       - Bots sind dadurch ~12 % langsamer (Mittel 36–39 s statt 33 s). Bewusst so gelassen: Der Nutzer ist deutlich schneller als der Mittel-Bot (8,9 gegen ~11 s pro Runde).
+    - **Gamepad im PlayStation-Profil, Vibration, Höchsttempo nach Strecke (v7.11):**
+      - Wunsch des Nutzers: R2 = Gas stufenlos, L2 = Bremse stufenlos, linker Stick lenkt, ✕ (Taste 0) = Schießen, ○ (Taste 1) = Ablegen. Steuerkreuz links/rechts lenkt, hoch/runter als Ersatz für Gas/Bremse; Abzüge mit Totzone 0,04.
+      - Force Feedback am Gamepad über `vibrationActuator.playEffect('dual-rumble')` (DualShock/DualSense/Xbox in Chrome/Edge/WebView2), alle ~80 ms 120 ms lang (`padFFB`):
+        - stark: Stöße aus `ffbKick` (Bande, Gegner, Totalschaden), klingen ab;
+        - schwach: Rasen, Drift, durchdrehende Räder;
+        - Totalschaden rüttelt.
+        - Beim Rennende `reset()` (`padFFBOff`).
+      - Höchsttempo: `vmax = hw0 · 6,5 · vmaxF`, `vmaxF = clamp(1,04 + 0,18 · (Geradenanteil − 0,2), 1,04, 1,2)`. Geradenanteil = Anteil der Streckenpunkte mit Radius > 8 Wagenlängen (gemessen über ~1,5 Wagenlängen). Typisch: kurvig (20 %) ×1,04, gemischt (30 %) ×1,06, Oval (60–66 %) ×1,11–1,12. Die Bots fahren relativ zu `vmax` und werden mit schneller. `straight` und `vmaxF` stehen in der Aufzeichnung unter `meta.track`.
     - **Lenkrad in der Windows-App:** WebView2 hat kein Web Bluetooth. Die Windows-Hülle bekommt deshalb denselben allgemeinen Bluetooth-Baustein wie Android (Hülle 2). Einmal die exe ersetzen; sie bleibt eine einzige portable Datei.
 
 ## Entscheidungen
@@ -662,6 +670,11 @@ Der ESP rechnet daraus das Motormoment (Anteile von −1…1, Summe begrenzt): `
   - Beitreten per Code, Spieler erscheint in der Lobby, Rennstart erreicht das Handy, Gas und Lenken per Touch steuern das Auto auf dem Host.
   - Zustandsbilder im Abstand von 16,7 ms; die Handy-Position weicht nur wenige Pixel (≈ 35 ms Puffer) vom Host ab.
   - Kicken, Umbenennen, Beitritt während des Rennens („pending“ beim Host, Zuschauen am Handy, danach in der Liste), Verbindungsabbruch mit automatischem Wiederverbinden (Auto bleibt), Neuladen des Hosts (Handy kommt von selbst zurück), Ergebnisbild am Handy.
+  - Version 7.11: Gamepad im PlayStation-Profil mit Vibration, Höchsttempo nach Geradenanteil. Getestet:
+    - Gamepad: R2 halb gedrückt → Gas 0,5; ✕/○ zählen Schießen/Ablegen; Vibration 34 Aufrufe in 1,5 s, schwach bis 0,68 (Rasen), stark 1,0 (Stoß).
+    - `vmaxF`: Oval 1,12, gemischte Strecke 1,06, schwere Strecke 1,04.
+    - Bots auf dem großen Oval (nur Bots): Leicht 35 s, Mittel 31–33 s, Schwer 27–29 s.
+    - Regressionstests bestehen.
   - Version 7.10: Lenkrad-Testseite und tempoabhängige Lenkung (Anforderung 36). Getestet:
     - Prüfstand 15/15; die alte Physik fällt bei beiden neuen Lenkprüfungen durch (3,46 rad/s bzw. 0,69 rad/s).
     - Testseite mit nachgebildetem Lenkrad (Sinus-Lenkung/-Gas, dann Sprung und Stille ohne Abbruchmeldung): Der Sprung wird orange markiert, der Wächter trennt nach 0,7 s und verbindet neu. Die Pause (1,7 s) wird gezählt, die Vergrößerung zeigt sie. Force Feedback wird gesendet (~33/s); Speichern über `saveFile`. Erreichbar aus dem Controller-Dialog.

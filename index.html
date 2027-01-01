@@ -2247,7 +2247,7 @@ function musStep(st, t) {
 function sndUpdate(dt) {
   const RC = race; if (!RC) return;
   const evs = RC.ev; RC.ev = [];
-  haptics(dt); wheelFFB(dt);
+  haptics(dt); wheelFFB(dt); padFFB(dt);
   if (!SND.ctx) return;
   const now = SND.ctx.currentTime, on = sndOn();
   if (on) for (const e of evs) { playEvent(e); SND.played = (SND.played || 0) + 1; }
@@ -2460,6 +2460,32 @@ function wheelFFB(dt) {
     w.ffbLastJ = c.ffbJid || 0; w.ffbT = now; ffbSend(w, a);
   }
 }
+// Force Feedback am Gamepad: Vibration (DualShock/DualSense/Xbox), wenn der Controller sie kann (Gamepad.vibrationActuator).
+// Stoß (Bande, Zusammenstoß) = starker Motor kurz; Rasen, Drift, durchdrehende Räder = schwacher Motor; Totalschaden = Rütteln.
+function padFFB(dt) {
+  const RC = race; if (!RC || !navigator.getGamepads) return;
+  const now = performance.now(), running = RC.clock >= COUNT && RC.phase !== 'done';
+  for (const c of RC.cars) {
+    if (c.bot || !(c.ctrl || '').startsWith('gp')) continue;
+    const g = myPads().find(p => 'gp' + p.index === c.ctrl), va = g && g.vibrationActuator;
+    if (!va || typeof va.playEffect !== 'function') continue;
+    c.padJ = Math.max(0, (c.padJ || 0) - dt * 6);
+    if (c.ffbJT > 0 && c.ffbJid !== c.padJid) { c.padJid = c.ffbJid; c.padJ = Math.max(c.padJ, Math.min(1, Math.abs(c.ffbJ || 0) * 1.6)); }
+    if (now - (c.padT || 0) < 80) continue;
+    const fr = clamp(Math.hypot(c.vx, c.vy) / RC.vmax, 0, 1), grass = surfAt(c.x, c.y) === 1, slip = clamp(Math.abs(c.slipS || 0) * 3, 0, 1);
+    let weak = 0, strong = c.padJ;
+    if (running && !c.done && !c.pit) {
+      if (grass && fr > 0.05) weak = 0.25 + 0.4 * fr;
+      if (slip > 0.15) weak = Math.max(weak, Math.min(0.7, slip * 0.7));
+      if (!grass && (c.accN || 0) > 0.55 && fr < 0.35) weak = Math.max(weak, 0.15);
+      if (c.broken > 0) { weak = 0.5; strong = Math.max(strong, 0.25); }
+    }
+    if (weak < 0.02 && strong < 0.02 && !c.padOn) continue;
+    c.padT = now; c.padOn = weak >= 0.02 || strong >= 0.02;
+    va.playEffect('dual-rumble', { startDelay: 0, duration: 120, weakMagnitude: clamp(weak, 0, 1), strongMagnitude: clamp(strong, 0, 1) }).catch(() => {});
+  }
+}
+function padFFBOff() { if (!navigator.getGamepads) return; for (const g of myPads()) { const va = g.vibrationActuator; if (va && va.reset) va.reset().catch(() => {}); } }
 function wheelFFBOff() { for (const w of wheels()) if (w.ffb && w.conn) ffbSend(w, new Uint8Array([1, 0, 0, 0, 0, 0, 0, 0, w.ffbLastJ || 0, 0])); }
 function wheelCmd(w, b) { if (w && w.cmd && w.conn) w.cmd.writeValueWithoutResponse(new Uint8Array([b])).catch(() => {}); }
 const ctrlOptions = () => ['k1', 'k2', ...myPads().map(g => 'gp' + g.index), ...wheels().filter(w => w.conn).map(w => 'wh:' + w.id)];
@@ -2486,10 +2512,11 @@ function readCtrl(ctrl) {
   let st = g.axes[0] || 0; if (Math.abs(st) < 0.15) st = 0;
   const dpad = b(15) - b(14), analog = !dpad && st !== 0;   // Stick = analog, Steuerkreuz = wie Tastatur
   st += dpad;
-  const ay = g.axes[1] || 0;
-  // Standard-Belegung: A/R1/Steuerkreuz hoch = Gas, B/X/L1/runter = Bremse, R2 = Schießen, L2 = Ablegen
-  return { thr: Math.max(b(0), b(5), b(12), ay < -0.5 ? -ay : 0), brk: Math.max(b(1), b(2), b(4), b(13), ay > 0.5 ? ay : 0), steer: clamp(st, -1, 1),
-    fire: b(7) > 0.5 ? 1 : 0, drop: b(6) > 0.5 ? 1 : 0, analog };
+  // PlayStation-Belegung (Wunsch des Nutzers): R2 = Gas, L2 = Bremse (beide stufenlos), linker Stick lenkt,
+  // ✕ (Taste 0) = Schießen, ○ (Taste 1) = Ablegen. Steuerkreuz hoch/runter als Ersatz für Gas/Bremse.
+  const ped = v => v < 0.04 ? 0 : v;   // kleine Totzone gegen Rauschen der Abzüge
+  return { thr: Math.max(ped(b(7)), b(12)), brk: Math.max(ped(b(6)), b(13)), steer: clamp(st, -1, 1),
+    fire: b(0) > 0.5 ? 1 : 0, drop: b(1) > 0.5 ? 1 : 0, analog };
 }
 function ctrlIcon(ctrl) {
   const cap = (x, y, inner) => `<rect x="${x}" y="${y}" width="11" height="11" rx="2.5" fill="#2a2a31" stroke="#fff" stroke-width="1.3"/>${inner(x + 5.5, y + 5.5)}`;
@@ -2836,8 +2863,14 @@ function buildRace(t, ents, R) {
     }
     (sg > 0 ? limP : limN)[i] = lim;
   }
-  const vmax = hw0 * 6.5, carL = hw0 * 0.95, carW = hw0 * 0.5;
-  const RC = { t, n, hw0, m, N, tan, rad, lapLen, under, pits: pitsL, vmax, carL, carW, lw: Math.max(1.5, m / 320), limP, limN,
+  const carL = hw0 * 0.95, carW = hw0 * 0.5;
+  // Höchsttempo: wächst mit der Fahrbahnbreite und dem Anteil gerader Abschnitte (Radius > 8 Wagenlängen, über ~1,5 Wagenlängen gemessen).
+  // Kurvige Strecken bleiben beherrschbar, lange Geraden werden schneller (v7.11: mindestens +4 %, bei viel Geraden bis +20 %;
+  // typisch: 20 % Geraden → ×1,04, 60 % → ×1,11).
+  const radS = radii(t.pts, true, Math.max(3, Math.round(carL * 1.5 / (t.sp || 4))));
+  const straight = radS.filter(r => r > carL * 8).length / n;
+  const vmaxF = clamp(1.04 + 0.18 * (straight - 0.2), 1.04, 1.2), vmax = hw0 * 6.5 * vmaxF;
+  const RC = { t, n, hw0, m, N, tan, rad, lapLen, under, pits: pitsL, vmax, vmaxF, straight, carL, carW, lw: Math.max(1.5, m / 320), limP, limN,
     dmgOn: R.damage && pitsL.length > 0, tireOn: R.tires && pitsL.length > 0,   // ohne Boxengasse keine Reparatur möglich → aus
     clock: 0, phase: 'count', cars: [], parts: [], conf: [], last: null, finishOrder: [], endT: 0, ev: [], fx: [], prevRank: null };
   // Startaufstellung hinter der Ziellinie, abwechselnd links/rechts
@@ -2855,7 +2888,7 @@ function recStart(t, R) {
   REC.start({
     app: { web: (SHELL && SHELL.web) || null, shell: SHELL ? SHELL.platform + ' ' + SHELL.shell : 'browser', ua: navigator.userAgent, screen: [SW, SH, DPR] },
     settings: { laps: R.laps, bots: R.bots, botLvl: R.botLvl, damage: race.dmgOn, tires: race.tireOn },
-    track: { W, H, n: race.n, hw0: race.hw0, vmax: race.vmax, carL: race.carL, carW: race.carW, step: k, pts: t.pts.filter((_, i) => i % k === 0).map(p => [Math.round(p[0]), Math.round(p[1])]) },
+    track: { W, H, n: race.n, hw0: race.hw0, vmax: race.vmax, vmaxF: race.vmaxF, straight: race.straight, carL: race.carL, carW: race.carW, step: k, pts: t.pts.filter((_, i) => i % k === 0).map(p => [Math.round(p[0]), Math.round(p[1])]) },
     obstacles: state.objects.filter(o => !o.piece).map(o => worldPoly(o).map(p => [Math.round(p[0]), Math.round(p[1])])),
     cars: race.cars.map(c => ({ name: c.name, ctrl: c.ctrl || null, bot: !!c.bot, skill: c.skill })),
     wheels: wheels().map(w => ({ nr: w.nr, name: w.name, id: w.id, conn: w.conn, maxDeg: w.maxDeg, feat: w.feat })),
@@ -2879,7 +2912,7 @@ function recStop(reason) {
 }
 function endRace() {
   recStop(race && race.phase === 'done' ? 'Rennende' : 'abgebrochen');
-  cancelAnimationFrame(raceRaf); sndStop(); race = null; KEYS.clear(); netRaceEnd(); wheelFFBOff();
+  cancelAnimationFrame(raceRaf); sndStop(); race = null; KEYS.clear(); netRaceEnd(); wheelFFBOff(); padFFBOff();
   document.querySelectorAll('.endrow').forEach(e => e.remove());
   draw();
 }
