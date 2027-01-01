@@ -2540,6 +2540,11 @@ function openCtrlDialog(done) {
     const b = document.createElement('button'); b.style.cssText = btnCss; b.textContent = 'Bluetooth-Lenkrad suchen';
     b.onclick = async e => { e.stopPropagation(); close(); const w = await wheelConnect(); if (!w) return; wheelCmd(w, 2); done('wh:' + w.id); };
     whBox.append(b);
+    // eigene Testseite: alle Lenkrad-Werte als Kurven, Aussetzer und Sprünge markiert (Fehlersuche an der Hardware)
+    const tb = document.createElement('button'); tb.style.cssText = btnCss + ';background:#2a2a32;color:#fff;margin-top:6px;font-size:14px';
+    tb.textContent = '📈 Lenkrad-Test: Werte als Kurven (Aussetzer finden)';
+    tb.onclick = e => { e.stopPropagation(); for (const w of wheels()) { w.removed = true; try { w.dev.gatt.disconnect(); } catch (x) {} } location.href = 'lenkrad.html'; };
+    whBox.append(tb);
   } else whBox.innerHTML = '<div style="font-weight:400;font-size:14px;opacity:.85">' + (SHELL && /^android/.test(SHELL.platform || '') ? 'Braucht einmalig die App-Version 3.0.' :
     SHELL ? 'Diese App-Version kann noch kein Bluetooth.' : 'Geht in Chrome oder Edge (Web Bluetooth, über https).') + '</div>';
   gpH.textContent = navigator.getGamepads ? 'Gamepad mit diesem Gerät koppeln (Bluetooth oder Kabel), dann eine Taste drücken. Taste 1 s halten oder hier antippen = verbinden. Andere gekoppelte Geräte (z. B. Fernbedienung) bleiben außen vor.'

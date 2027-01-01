@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lenkrad-Test – ObstacleRacer</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0c0c0f;color:#eee;font:14px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+body{display:flex;flex-direction:column;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+h1{font-size:18px;margin:0 12px 0 0;color:#ffd23f;white-space:nowrap}
+.bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}
+button,select{font:600 14px system-ui,sans-serif;color:#fff;background:#23232a;border:2px solid #444;border-radius:8px;padding:6px 10px;cursor:pointer}
+button.pri{background:#ffd23f;color:#111;border-color:#ffd23f}
+button:disabled{opacity:.4;cursor:default}
+label{display:inline-flex;align-items:center;gap:4px;color:#bbb}
+.stat{display:flex;flex-wrap:wrap;gap:4px 14px;margin:2px 0 6px;color:#bbb}
+.stat b{color:#fff}.stat .bad{color:#ff6b6b}.stat .warn{color:#ffa94d}
+.main{flex:1;min-height:260px;display:flex;gap:8px}
+.left{flex:1;display:flex;flex-direction:column;min-width:0}
+canvas{width:100%;display:block;background:#111116;border:1px solid #2a2a30;border-radius:8px}
+#cv{flex:1;min-height:220px}
+#zoom{height:250px;margin-top:6px}
+.side{width:300px;display:flex;flex-direction:column;min-height:0}
+#log{flex:1;overflow:auto;background:#111116;border:1px solid #2a2a30;border-radius:8px;padding:6px;font:12px/1.4 ui-monospace,Consolas,monospace;min-height:120px}
+#log div{white-space:pre-wrap}
+#log .p{color:#ff6b6b}#log .j{color:#ffa94d}#log .c{color:#69db7c}#log .i{color:#8aa}
+.help{color:#999;font-size:12px;margin-top:6px}
+#scrub{width:100%;margin-top:4px}
+@media (max-width:820px){.main{flex-direction:column}.side{width:auto;height:220px}}
+</style>
+</head>
+<body>
+<div class="bar">
+  <h1>🛞 Lenkrad-Test</h1>
+  <button id="bConn" class="pri">Lenkrad verbinden</button>
+  <button id="bDisc" disabled>Trennen</button>
+  <button id="bCenter" disabled>Mitte setzen</button>
+  <label>Force Feedback <select id="ffb">
+    <option value="off">aus (ESP-eigen)</option>
+    <option value="zero">aktiv, Kraft 0</option>
+    <option value="low">Feder leicht</option>
+    <option value="mid">Feder mittel</option>
+    <option value="high">Feder stark</option>
+    <option value="rumble">Rubbeln</option>
+    <option value="jolt">Stoß jede Sekunde</option>
+    <option value="game">wie im Rennen (Tempo 90 %)</option>
+  </select></label>
+  <label>Fenster <select id="win"><option>5</option><option selected>10</option><option>30</option><option>60</option></select> s</label>
+  <button id="bPause">Anhalten</button>
+  <button id="bMark">Markierung (Leertaste)</button>
+  <button id="bSave">Speichern</button>
+  <button id="bBack">← Zum Spiel</button>
+</div>
+<div class="stat" id="stat">Nicht verbunden.</div>
+<div class="main">
+  <div class="left">
+    <canvas id="cv"></canvas>
+    <input type="range" id="scrub" min="0" max="1000" value="1000" disabled title="Angehalten: zurückblättern">
+    <canvas id="zoom"></canvas>
+  </div>
+  <div class="side">
+    <div id="log"></div>
+    <div class="help">Wild lenken und Gas geben. Automatisch markiert werden: <b style="color:#ff6b6b">Pausen</b> (&gt; 100 ms ohne Meldung), <b style="color:#ffa94d">Sprünge</b> (Winkel &gt; 10° oder Gas/Bremse &gt; 120 in einer Meldung), Nummernlücken und Abbrüche. Das untere Bild zeigt den letzten Aussetzer vergrößert (jeder Punkt = eine Meldung). Mit dem Force-Feedback-Schalter lässt sich prüfen, ob die Motorlast die Aussetzer auslöst.</div>
+  </div>
+</div>
+<script src="bleshim.js"></script>
+<script>
+'use strict';
+const U = n => `4f52000${n}-1e1d-4c3a-9d6b-4c656e6b7261`;
+const SVC = U(1), IN = U(2), INFO = U(3), CMD = U(4), FFB = U(5);
+const PAUSE_MS = 100, KICK_MS = 600, JUMP_DEG = 10, JUMP_PED = 120;
+const $ = id => document.getElementById(id);
+const T0 = performance.now(), now = () => performance.now() - T0;
+// Puffer: je Meldung [t, seq, deg, gas, brk, btn, flags]; Ereignisse [t, typ, text]
+const M = [], E = [], FF = [];
+let dev = null, chIn = null, chCmd = null, chFfb = null, maxDeg = 100, conn = false, removed = false, lastT = 0, connT = 0, retryN = 0, retrying = false;
+let nPause = 0, nJump = 0, nDisc = 0, nSeq = 0, lastPause = null, paused = false, viewEnd = 0, ffbSeq = 0, joltId = 0, ffbBusy = false;
+
+function ev(type, text, cls) {
+  const t = now(); E.push([t, type, text]);
+  const d = document.createElement('div'); d.className = cls || 'i'; d.textContent = (t / 1000).toFixed(2).padStart(7) + ' s  ' + text;
+  const L = $('log'); L.append(d); while (L.childElementCount > 400) L.firstChild.remove(); L.scrollTop = L.scrollHeight;
+}
+
+function onValue(e) {
+  const dv = e.target.value; if (!dv || dv.byteLength < 8 || dv.getUint8(0) !== 1) return;
+  const t = now(), r = [t, dv.getUint8(1), dv.getInt16(2, true) / 100, dv.getUint8(4), dv.getUint8(5), dv.getUint8(6), dv.getUint8(7)];
+  const p = M[M.length - 1];
+  if (p && lastT) {
+    const gap = t - p[0];
+    if (gap > PAUSE_MS) { if (!(lastPause && lastPause.t0 === p[0])) nPause++; lastPause = { t0: p[0], t1: t }; ev('pause', `Pause ${gap.toFixed(0)} ms (vorher Winkel ${p[2].toFixed(1)}°, Gas ${p[3]})`, 'p'); }
+    const ds = (r[1] - p[1] + 256) % 256;
+    if (ds !== 1 && gap < 1000) { nSeq++; ev('seq', `Nummernlücke: ${ds - 1} Meldung(en) fehlen`, 'j'); }
+    if (gap < 60) {
+      const dd = r[2] - p[2], dg = r[3] - p[3], db = r[4] - p[4];
+      if (Math.abs(dd) > JUMP_DEG || Math.abs(dg) > JUMP_PED || Math.abs(db) > JUMP_PED) {
+        nJump++; r.jump = true;
+        ev('jump', `Sprung in ${gap.toFixed(0)} ms: Winkel ${p[2].toFixed(1)}→${r[2].toFixed(1)}°, Gas ${p[3]}→${r[3]}, Bremse ${p[4]}→${r[4]}`, 'j');
+      }
+    }
+  }
+  M.push(r); if (M.length > 400000) M.splice(0, 100000);
+  lastT = t;
+}
+
+async function setup() {
+  const srv = await dev.gatt.connect(), svc = await srv.getPrimaryService(SVC);
+  try { const info = await (await svc.getCharacteristic(INFO)).readValue(); if (info.getUint8(0) === 1) maxDeg = info.getUint8(1) || 100; } catch (e) {}
+  chCmd = await svc.getCharacteristic(CMD).catch(() => null);
+  chFfb = await svc.getCharacteristic(FFB).catch(() => null);
+  const inp = await svc.getCharacteristic(IN);
+  if (chIn) chIn.removeEventListener('characteristicvaluechanged', onValue);
+  chIn = inp; inp.addEventListener('characteristicvaluechanged', onValue);
+  await inp.startNotifications();
+  conn = true; connT = now(); retryN = 0;   // lastT bleibt: die Pause über das Wiederverbinden hinweg wird mitgezählt
+  ev('conn', `verbunden: ${dev.name || 'Lenkrad'} (max. ${maxDeg}°${chFfb ? ', Force Feedback' : ''}${dev._link ? ', ' + dev._link : ''})`, 'c');
+  ui();
+}
+
+async function connect() {
+  if (!navigator.bluetooth) { ev('err', 'Kein Bluetooth in diesem Browser (Chrome/Edge oder die ObstacleRacer-App nutzen).', 'p'); return; }
+  let d; try { d = await navigator.bluetooth.requestDevice({ filters: [{ services: [SVC] }, { namePrefix: 'OR-Lenkrad' }], optionalServices: [SVC] }); } catch (e) { return; }
+  dev = d; removed = false;
+  dev.addEventListener('gattserverdisconnected', () => {
+    if (!conn) return; conn = false; nDisc++;
+    ev('disc', `Verbindung getrennt (letzte Meldung vor ${(now() - lastT).toFixed(0)} ms)`, 'p'); ui();
+    if (!removed) retry();
+  });
+  try { await setup(); } catch (e) { ev('err', 'Verbinden fehlgeschlagen: ' + (e && e.message || e), 'p'); retry(); }
+}
+function retry() {
+  if (conn || removed || retrying || !dev) return; retrying = true;
+  setTimeout(async () => { retrying = false; if (conn || removed) return; retryN++; ev('retry', `neu verbinden (Versuch ${retryN})`);
+    try { await setup(); } catch (e) { retry(); } }, retryN ? Math.min(3000, 300 * retryN) : 80);
+}
+// Wächter wie im Spiel: schweigt das Lenkrad, obwohl verbunden, selbst trennen und neu verbinden (Windows merkt es sonst erst nach ~10 s)
+setInterval(() => {
+  const t = now();
+  if (conn && lastT && t - lastT > KICK_MS && t - connT > 1500) {
+    ev('kick', `Lenkrad schweigt seit ${(t - lastT).toFixed(0)} ms – trennen und neu verbinden`, 'p');
+    if (!(lastPause && lastPause.t0 === lastT)) { nPause++; lastPause = { t0: lastT, t1: t }; }   // sofort vergrößert zeigen
+    conn = false; nDisc++; ui(); try { dev.gatt.disconnect(); } catch (e) {} retry();
+  }
+}, 100);
+
+// Force Feedback (10 Byte, siehe README „Lenkrad-Protokoll“)
+function ffbFrame() {
+  const m = $('ffb').value, t = now() / 1000, a = new Uint8Array(10); a[0] = 1;
+  if (m === 'off') return a;                                   // Bit 0 aus: ESP nutzt eigene Rückstellung
+  a[9] = 1;
+  if (m === 'low') { a[2] = 70; a[4] = 30; }
+  if (m === 'mid') { a[2] = 150; a[4] = 70; }
+  if (m === 'high') { a[2] = 255; a[4] = 120; }
+  if (m === 'rumble') { a[2] = 80; a[5] = 160; a[6] = 14; }
+  if (m === 'jolt') { a[2] = 80; if (Math.floor(t) !== ffbFrame.lastS) { ffbFrame.lastS = Math.floor(t); joltId = (joltId + 1) & 255; ffbFrame.dir = -(ffbFrame.dir || 1); } a[7] = (127 * ffbFrame.dir + 256) & 255; a[8] = joltId; }
+  if (m === 'game') { a[2] = 200; a[4] = 95; }
+  return a;
+}
+setInterval(() => {
+  if (!conn || !chFfb || ffbBusy) return;
+  const a = ffbFrame(); a[1] = ffbSeq = (ffbSeq + 1) & 255; ffbBusy = true;
+  FF.push([now(), $('ffb').value, a[2], a[4], a[5], a[7]]); if (FF.length > 200000) FF.splice(0, 50000);
+  chFfb.writeValueWithoutResponse(a).catch(e => ev('ffb', 'Force Feedback: ' + (e && e.message || e), 'j')).finally(() => { ffbBusy = false; });
+}, 30);
+$('ffb').onchange = () => ev('ffbmode', 'Force Feedback: ' + $('ffb').selectedOptions[0].textContent);
+
+// ---------- Zeichnen ----------
+const LANES = [
+  { name: 'Winkel °', h: 0.34, get: r => r[2], min: () => -maxDeg * 1.2, max: () => maxDeg * 1.2, col: '#4dabf7', zero: true },
+  { name: 'Gas', h: 0.17, get: r => r[3], min: () => 0, max: () => 255, col: '#69db7c' },
+  { name: 'Bremse', h: 0.13, get: r => r[4], min: () => 0, max: () => 255, col: '#ff8787' },
+  { name: 'Tasten', h: 0.08, get: r => (r[5] & 1) + (r[5] & 2 ? 2 : 0), min: () => 0, max: () => 3.4, col: '#da77f2', step: true },
+  { name: 'Abstand ms', h: 0.18, gap: true, min: () => 0, max: () => 120, col: '#ffd43b' },
+];
+function fit(c) { const d = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight; if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); } const g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); return [g, w, h]; }
+function idxAt(t) { let a = 0, b = M.length; while (a < b) { const m = (a + b) >> 1; if (M[m][0] < t) a = m + 1; else b = m; } return a; }
+
+function plot(c, t0, t1, dots) {
+  const [g, W, H] = fit(c); g.clearRect(0, 0, W, H);
+  const X0 = 74, xw = W - X0 - 8, X = t => X0 + (t - t0) / (t1 - t0) * xw;
+  const i0 = Math.max(0, idxAt(t0) - 1), i1 = Math.min(M.length, idxAt(t1) + 1);
+  // Pausen und Abbrüche als rote Bänder, Sprünge als orange Linien
+  g.fillStyle = 'rgba(255,60,60,.22)';
+  for (let i = Math.max(1, i0); i < i1; i++) { const gp = M[i][0] - M[i - 1][0]; if (gp > PAUSE_MS) g.fillRect(X(M[i - 1][0]), 0, Math.max(2, X(M[i][0]) - X(M[i - 1][0])), H); }
+  if (M.length && !conn && M[M.length - 1][0] < t1) { const a = X(Math.max(t0, M[M.length - 1][0])); g.fillRect(a, 0, X0 + xw - a, H); }
+  g.strokeStyle = 'rgba(255,169,77,.9)'; g.lineWidth = 1.5;
+  for (let i = i0; i < i1; i++) if (M[i].jump) { const x = X(M[i][0]); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
+  for (const e of E) if (e[0] >= t0 && e[0] <= t1 && (e[1] === 'mark' || e[1] === 'ffbmode')) { const x = X(e[0]); g.strokeStyle = e[1] === 'mark' ? '#fff' : '#555'; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); g.setLineDash([]); }
+  let y = 0;
+  for (const L of LANES) {
+    const h = H * L.h / LANES.reduce((a, l) => a + l.h, 0), lo = L.min(), hi = L.max(), Y = v => y + h - 4 - (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo) * (h - 8);
+    g.fillStyle = '#888'; g.font = '12px system-ui'; g.fillText(L.name, 6, y + 14);
+    g.strokeStyle = '#26262c'; g.lineWidth = 1; g.beginPath(); g.moveTo(X0, y + h); g.lineTo(X0 + xw, y + h); g.stroke();
+    if (L.zero) { g.strokeStyle = '#333'; g.beginPath(); g.moveTo(X0, Y(0)); g.lineTo(X0 + xw, Y(0)); g.stroke(); g.fillStyle = '#666'; g.fillText('±' + maxDeg, 6, y + 30); }
+    if (L.gap) { g.strokeStyle = '#3a2a2a'; g.beginPath(); g.moveTo(X0, Y(PAUSE_MS)); g.lineTo(X0 + xw, Y(PAUSE_MS)); g.stroke(); g.fillStyle = '#666'; g.fillText('100', 6, Y(PAUSE_MS) + 4); }
+    g.strokeStyle = L.col; g.fillStyle = L.col; g.lineWidth = 1.6; g.beginPath(); let first = true;
+    for (let i = Math.max(L.gap ? 1 : 0, i0); i < i1; i++) {
+      const r = M[i], v = L.gap ? r[0] - M[i - 1][0] : L.get(r), x = X(r[0]), yy = Y(v);
+      const broken = i > 0 && r[0] - M[i - 1][0] > PAUSE_MS && !L.gap;   // über Pausen keine Linie ziehen
+      if (first || broken) { g.moveTo(x, yy); first = false; } else if (L.step) { g.lineTo(x, Y(L.get(M[i - 1]))); g.lineTo(x, yy); } else g.lineTo(x, yy);
+      if (dots) g.fillRect(x - 1.5, yy - 1.5, 3, 3);
+    }
+    g.stroke(); y += h;
+  }
+  // Zeitachse
+  g.fillStyle = '#777'; g.font = '11px system-ui'; const span = t1 - t0, st = span > 20000 ? 5000 : span > 6000 ? 1000 : span > 1500 ? 250 : 100;
+  for (let t = Math.ceil(t0 / st) * st; t <= t1; t += st) { const x = X(t); g.fillText((t / 1000).toFixed(st < 1000 ? 2 : 0) + ' s', x + 2, H - 3); g.fillStyle = '#1d1d22'; g.fillRect(x, 0, 1, H - 14); g.fillStyle = '#777'; }
+}
+
+function frame() {
+  const win = +$('win').value * 1000, t = now();
+  if (!paused) viewEnd = t;
+  else { const tMin = M.length ? M[0][0] + win : win, tMax = t; viewEnd = tMin + (tMax - tMin) * (+$('scrub').value / 1000); }
+  plot($('cv'), viewEnd - win, viewEnd, false);
+  if (lastPause) plot($('zoom'), lastPause.t0 - 1000, Math.min(lastPause.t0 + 400, Math.max(lastPause.t0 + 200, lastPause.t1 + 150)), true);
+  else { const [g, W, H] = fit($('zoom')); g.clearRect(0, 0, W, H); g.fillStyle = '#666'; g.font = '13px system-ui'; g.fillText('Hier erscheint der letzte Aussetzer vergrößert (1 s davor bis kurz danach).', 12, 22); }
+  requestAnimationFrame(frame);
+}
+
+// ---------- Anzeige und Bedienung ----------
+function rate() { const t = now(), i = idxAt(t - 1000); return M.length - i; }
+function ui() {
+  $('bConn').disabled = !!(dev && !removed); $('bDisc').disabled = !(dev && !removed); $('bCenter').disabled = !conn;
+}
+setInterval(() => {
+  const last = M[M.length - 1], gap = last ? now() - last[0] : 0;
+  $('stat').innerHTML = !dev ? 'Nicht verbunden. „Lenkrad verbinden“ drücken.' :
+    `${conn ? '<b style="color:#69db7c">verbunden</b>' : '<b class="bad">getrennt</b>'} · <b>${rate()}</b> Meldungen/s · letzte vor <b class="${gap > PAUSE_MS ? 'bad' : ''}">${gap.toFixed(0)} ms</b>` +
+    (last ? ` · Winkel <b>${last[2].toFixed(1)}°</b> Gas <b>${last[3]}</b> Bremse <b>${last[4]}</b>` : '') +
+    ` · Pausen <b class="${nPause ? 'bad' : ''}">${nPause}</b> · Abbrüche <b class="${nDisc ? 'bad' : ''}">${nDisc}</b> · Sprünge <b class="${nJump ? 'warn' : ''}">${nJump}</b> · Nummernlücken <b class="${nSeq ? 'warn' : ''}">${nSeq}</b> · ${(now() / 1000).toFixed(0)} s`;
+}, 200);
+$('bConn').onclick = connect;
+$('bDisc').onclick = () => { removed = true; conn = false; try { dev.gatt.disconnect(); } catch (e) {} ev('disc', 'getrennt (von Hand)'); dev = null; ui(); };
+$('bCenter').onclick = () => { if (chCmd) chCmd.writeValueWithoutResponse(new Uint8Array([1])).then(() => ev('cmd', 'Mitte gesetzt', 'c')).catch(() => {}); };
+$('bPause').onclick = () => { paused = !paused; $('bPause').textContent = paused ? 'Weiter' : 'Anhalten'; $('scrub').disabled = !paused; $('scrub').value = 1000; };
+const mark = () => ev('mark', '● Markierung', 'c');
+$('bMark').onclick = mark;
+addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); mark(); } });
+$('bBack').onclick = () => { removed = true; try { if (dev) dev.gatt.disconnect(); } catch (e) {} location.href = 'index.html'; };
+$('bSave').onclick = () => {
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  const name = `obstacleracer-lenkradtest-${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}-${p(d.getMinutes())}-${p(d.getSeconds())}.json`;
+  const text = JSON.stringify({ format: 'obstacleracer-wheeltest', v: 1, created: d.toISOString(), ua: navigator.userAgent,
+    shell: window.ObstacleShell && ObstacleShell.info ? ObstacleShell.info() : null, maxDeg,
+    cols: { w: ['t', 'seq', 'deg', 'gas', 'brk', 'btn', 'flags'], e: ['t', 'type', 'text'], x: ['t', 'mode', 'spring', 'damper', 'rumble', 'jolt'] },
+    w: M.map(r => r.slice(0, 7).map(v => typeof v === 'number' ? Math.round(v * 100) / 100 : v)), e: E, x: FF });
+  const S = window.ObstacleShell;
+  if (S && typeof S.saveFile === 'function') { S.saveFile(name, text); ev('save', 'gespeichert: ' + name + (/windows/.test(S.info ? S.info() : '') ? ' (Ordner „Aufzeichnungen“ neben der exe)' : ''), 'c'); }
+  else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); ev('save', 'gespeichert: ' + name + ' (Downloads)', 'c'); }
+};
+addEventListener('beforeunload', () => { removed = true; try { if (dev) dev.gatt.disconnect(); } catch (e) {} });
+ev('start', 'Bereit. Lenkrad verbinden, dann wild lenken und Gas geben.');
+ui(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>

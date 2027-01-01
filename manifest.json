@@ -1,7 +1,7 @@
 {
  "app": "ObstacleRacer",
  "format": 1,
- "version": "597f546aae57",
+ "version": "de4bcb71d3ea",
  "minShell": 1,
  "entry": "index.html",
  "files": [
@@ -17,8 +17,8 @@
   },
   {
    "path": "drive.js",
-   "sha256": "f7e28485aa2cfe845702d3977725b4b497fe962a611696eb958d8f7715513c83",
-   "size": 12656
+   "sha256": "72853cc38eb037c5effb099e495f082348ea3fe253b4fa88a8fddc05e91172cd",
+   "size": 13232
   },
   {
    "path": "fonts/bangers-latin-ext.woff2",
@@ -37,13 +37,18 @@
   },
   {
    "path": "index.html",
-   "sha256": "d14b810a8233852c7a806dd8dc6a691288ddf4099459e3b75e605dcf870bbeaf",
-   "size": 317117
+   "sha256": "c54f6c6141a207f87b874a1a4758cfad7daba70b1932e03cede7a05d45d47b5e",
+   "size": 317651
   },
   {
    "path": "jsQR.min.js",
    "sha256": "450040edad5640e9576c8927f680798c64218535518968e96d44a40b66e98392",
    "size": 130589
+  },
+  {
+   "path": "lenkrad.html",
+   "sha256": "e76f1149c4a24d8ff0be1f4eb77b27147f2d6beb509ca51fe0fa1ba52881b867",
+   "size": 17786
   },
   {
    "path": "peerjs.min.js",

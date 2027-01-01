@@ -40,8 +40,13 @@ const R = {};
 { // 2b. Höchsttempo wird eingehalten (vorher bis 157 %), Teilgas hat ein eigenes Tempo, analoge Lenkung reagiert schnell
   let c = car({}), W = corridor(), top = 0; run(c, W, { thr: 1, brk: 0, steer: 0 }, 4, c => { top = Math.max(top, spd(c)); }); R.top = top / vmax;
   c = car({}); run(c, W, { thr: 0.5, brk: 0, steer: 0 }, 5); R.half = spd(c) / vmax;
-  const lag = analog => { const c = car({ vx: vmax * 0.6 }), W2 = world(() => 2); let t = null; run(c, W2, { thr: 0.6, brk: 0, steer: 1, analog }, 1, (c, tt) => { if (t === null && c.w > 0.63 * 4.2 * 0.9) t = tt; }); return t ?? 9; };
+  // Einlenkzeit: bis 63 % der Drehrate, die das Auto mit diesem Einschlag am Ende erreicht
+  const lag = analog => { const c = car({ vx: vmax * 0.6 }), W2 = world(() => 2), ys = []; run(c, W2, { thr: 0.6, brk: 0, steer: 1, analog }, 1, (c, tt) => ys.push([tt, c.w]));
+    const fin = ys[ys.length - 1][1], hit = ys.find(y => y[1] >= 0.63 * fin); return hit ? hit[0] : 9; };
   R.lagKey = lag(false); R.lagAna = lag(true);
+  // tempoabhängige Lenkung bei Höchsttempo: Drehrate bei vollem Einschlag und bei kleinem Lenkradausschlag (0,2 ≈ 18°)
+  const yawAt = (steer, analog) => { const c = car({ vx: vmax }), W2 = world(() => 2); run(c, W2, { thr: 1, brk: 0, steer, analog }, 0.5); return Math.abs(c.w); };
+  R.yawTopFull = yawAt(1, true); R.yawTopSmall = yawAt(0.2, true);
 }
 { // 3. engster Bogen aus dem Stand (Vollgas + voller Einschlag), Radius in Wagenlängen über die erste halbe Umdrehung
   const W = world(() => 2), c = car({}); let pts = [];
@@ -83,6 +88,8 @@ const CHECKS = [
   ['Höchsttempo mit Vollgas', (R.top * 100).toFixed(0) + ' %', R.top > 0.97 && R.top < 1.03],
   ['Halbgas: Dauertempo', (R.half * 100).toFixed(0) + ' %', R.half > 0.6 && R.half < 0.9],
   ['Lenkung: Einlenken bis 63 % Drehrate (Tastatur / analog)', (R.lagKey * 1000).toFixed(0) + ' / ' + (R.lagAna * 1000).toFixed(0) + ' ms', R.lagAna < R.lagKey * 0.8 || R.lagAna < 0.12],
+  ['Höchsttempo: Drehrate bei vollem Einschlag', R.yawTopFull.toFixed(2) + ' rad/s (Radius ' + (vmax / R.yawTopFull / carL).toFixed(1) + ' WL)', R.yawTopFull > 1.6 && R.yawTopFull < 2.6],
+  ['Höchsttempo: Drehrate bei 18° Lenkrad (kein Pendeln)', R.yawTopSmall.toFixed(2) + ' rad/s', R.yawTopSmall < 0.35],
   ['Engster Bogen aus dem Stand (Radius)', R.radius90.toFixed(2) + ' Wagenlängen', R.radius90 > 0.5 && R.radius90 < 1.6],
   ['Drehung nach 1 s Vollgas + Einschlag', R.turn1s.toFixed(0) + '°', R.turn1s > 120],
   ['Bande (35°, 70 %): wieder frei nach', R.escape.toFixed(2) + ' s', R.escape < 0.8],

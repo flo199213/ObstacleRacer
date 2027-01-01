@@ -37,7 +37,9 @@
     steerRespAnalog: 45,     // dasselbe bei analoger Eingabe (Lenkrad, Stick, Handy-Joystick; inp.analog): fast direkt
     yawMax: 4.2,             // größte Drehrate in rad/s
     minRadius: 0.6,          // kleinster Wendekreis (Radius) in Wagenlängen: bis zu diesem Tempo dreht das Auto proportional zum Tempo
-    yawHighSpeedCut: 0.18,   // bei Höchsttempo so viel weniger Drehrate (Stabilität)
+    yawHighSpeedCut: 0.5,    // tempoabhängige Lenkung: bei Höchsttempo so viel weniger Drehrate (v7.10: 0.18 → 0.5; vorher Schlangenlinien)
+    yawCutPow: 1.5,          // Verlauf der Abnahme über dem Tempo (> 1: bei mittlerem Tempo bleibt die Lenkung fast voll)
+    steerExpo: 0.35,         // analoge Eingabe: um die Mitte feinfühliger, je schneller desto mehr (0 = linear); voller Einschlag bleibt voll
     yawResp: 12,             // wie schnell die Drehrate dem Ziel folgt (1/s); Stöße klingen damit ab
     gripSteer: 0.25,         // Anteil der Lenkung, der bei wenig Haftung verloren geht
 
@@ -93,8 +95,11 @@
   function steer(c, inp, dt, S, W) {
     c.st = (c.st || 0) + ((inp.steer || 0) - (c.st || 0)) * Math.min(1, (inp.analog ? P.steerRespAnalog : P.steerResp) * dt);
     const f = [Math.cos(c.a), Math.sin(c.a)], vf = c.vx * f[0] + c.vy * f[1], spd = Math.abs(vf);
-    const ramp = clamp(spd / (P.yawMax * P.minRadius * W.carL), 0, 1) * (1 - P.yawHighSpeedCut * clamp(spd / W.vmax, 0, 1));
-    const wT = c.st * P.yawMax * ramp * (vf < 0 ? -1 : 1) * (1 - P.gripSteer + P.gripSteer * S.grip);
+    const fr = clamp(spd / W.vmax, 0, 1);
+    const ramp = clamp(spd / (P.yawMax * P.minRadius * W.carL), 0, 1) * (1 - P.yawHighSpeedCut * Math.pow(fr, P.yawCutPow));
+    // Lenkrad/Stick: kleine Ausschläge wirken bei Tempo schwächer (kein Zittern/Pendeln), großer Ausschlag bleibt voll
+    const e = inp.analog ? P.steerExpo * fr : 0, st = c.st * (1 - e + e * c.st * c.st);
+    const wT = st * P.yawMax * ramp * (vf < 0 ? -1 : 1) * (1 - P.gripSteer + P.gripSteer * S.grip);
     c.w = (c.w || 0) + (wT - (c.w || 0)) * Math.min(1, P.yawResp * dt);
     const na = c.a + c.w * dt;
     if (W.free(c, c.x, c.y, na)) c.a = na;      // nie in eine Bande hineindrehen (sonst klemmt das Auto fest)
