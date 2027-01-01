@@ -161,9 +161,16 @@ von oben im Comic-Stil** generiert.
     - Offline voll spielbar: Die Web-App liegt in jeder App als mitgelieferte Kopie bei. Für Mehrspieler braucht es weiterhin Internet (PeerJS-Vermittlung).
     - Was länger dauert, lädt im Hintergrund fertig und gilt beim nächsten Start. Im Startmenü erscheint dann „Update bereit – jetzt neu starten“.
 
+30. **Nachbesserungen 2027-01-01:**
+    - **App beenden:** In den Apps (Android TV, Android, Windows) gibt es „⏻ App beenden“ im Startmenü und im Menü (langes Drücken). iOS erlaubt Apps kein eigenes Beenden, dort fehlt der Eintrag.
+    - **Streckengröße „Groß“ nutzt die ganze Fläche:** Die Runde reicht bis an die Ränder und in die Ecken.
+    - **Mauszeiger im Projektionsmodus:** In der Windows-App bleibt er immer sichtbar. Im Browser verschwindet er erst nach 2,5 s ohne Bewegung (vorher sofort), damit „Rennen“ und ✕ erreichbar bleiben.
+    - **Rennstart schaltet in den Projektionsmodus**, falls man noch im Bearbeitungsmodus ist.
+
 ## Entscheidungen
 | Datum | Entscheidung | Begründung |
 |---|---|---|
+| 2027-01-01 | Stützpunkte der Runde auf einer Superellipse (`SIZE[..].sq`: Klein 2 = Ellipse, Mittel 2,5, Groß 4) mit Radialanteil; bei „Groß“ ohne Versatz der Mitte, jeder zweite Punkt bei 93–100 % (`out`), Zielausdehnung 90–101 % | Eine Ellipse berührt ein 16:9-Bild nur an vier Stellen, und bei Mittel/Schwer zogen die nach innen gesetzten Punkte die Runde zusammen. Gemessen (1280×720, leer, je 6 Strecken) stieg die umschlossene Fläche bei Leicht/Mittel/Schwer von 41/32/22 % auf 65/57/50 %; Leicht und Mittel reichen meist bis auf 0–40 px an jeden Rand |
 | 2027-01-01 | Web-Updates der Apps über `manifest.json` (Pfad, sha256, Größe je Datei; `version` = Hash über alles; `minShell`; optional `updateBase`) von GitHub Pages | Kein eigener Server. Nur geänderte Dateien werden geladen und vor der Übernahme geprüft; ein veraltetes Manifest kann nichts kaputt machen. `minShell` schützt alte Hüllen vor Web-Versionen, die neue Hüllen-Funktionen brauchen; `updateBase` erlaubt einen späteren Umzug ohne Neubau |
 | 2027-01-01 | Android: Java ohne Bibliotheken, WebView mit `shouldInterceptRequest` unter `https://appassets.androidplatform.net/`; iOS: WKWebView mit eigenem Mini-Server auf `http://127.0.0.1:38217`; Windows: WinForms + WebView2 auf .NET Framework 4.8 mit Ordner-Zuordnung auf `https://appassets.obstacleracer/` | Jeweils ein sicherer Kontext (WebRTC, Kamera) mit fester Herkunft, damit `localStorage` (Strecken) über Updates erhalten bleibt. .NET Framework 4.8 und die WebView2-Laufzeit sind auf Windows 10/11 vorinstalliert, es muss also nichts zusätzlich installiert werden |
 | 2027-01-01 | Bangers-Schrift liegt jetzt lokal in `fonts/` (OFL) statt bei Google Fonts | Die Apps sollen offline genauso aussehen |
@@ -538,6 +545,12 @@ Der ESP rechnet daraus das Motormoment (Anteile von −1…1, Summe begrenzt): `
   - Beitreten per Code, Spieler erscheint in der Lobby, Rennstart erreicht das Handy, Gas und Lenken per Touch steuern das Auto auf dem Host.
   - Zustandsbilder im Abstand von 16,7 ms; die Handy-Position weicht nur wenige Pixel (≈ 35 ms Puffer) vom Host ab.
   - Kicken, Umbenennen, Beitritt während des Rennens („pending“ beim Host, Zuschauen am Handy, danach in der Liste), Verbindungsabbruch mit automatischem Wiederverbinden (Auto bleibt), Neuladen des Hosts (Handy kommt von selbst zurück), Ergebnisbild am Handy.
+  - Version 7.1: App beenden, große Strecken füllen die Fläche, Mauszeiger, Rennstart → Projektionsmodus (Anforderung 30). Getestet:
+    - Browser: kein Beenden-Eintrag. Simulierte Windows-Hülle: Knopf und Menüeintrag rufen `exit()` auf. Simulierte iOS-Hülle: kein Eintrag.
+    - Rennstart aus dem Bearbeitungsmodus landet im Projektionsmodus.
+    - Zeiger: Browser bewegt/still/bewegt = sichtbar/aus/sichtbar; Windows immer sichtbar.
+    - Generator: Groß Leicht/Mittel/Schwer, auch mit Hindernissen, je 5 Läufe ohne Fehlschlag in ca. 2–3 s.
+    - Alte Tests (Rennen, Mehrspieler, Steuerungen) laufen weiter. Die Apps sind nicht neu installiert worden, die Änderung kommt per Web-Update.
   - Version 7.0: **App-Hüllen** (Anforderung 29). Geprüft:
     - Android TV und Android-Handy bauen mit dem Skript und mit Gradle. APK-Inhalt laut `aapt2 dump badging`: TV-Launcher-Eintrag mit Banner, Touch/Kamera/WLAN/Gamepad optional, Web-Dateien in `assets/web`; Signatur v2+v3 gültig, zipalign ok.
     - Updater: 27 Prüfungen (Java) bzw. 14 (C#) gegen einen lokalen HTTP-Server bestehen. Abgedeckt sind Erststart, Teil-Update (nur 1 Datei geladen), Neustart-Umschaltung, Aufräumen, falsche Prüfsumme, zu alte Hülle, Pfad-Angriff, offline, Zeitüberschreitung (0,5 s), Umzug über `updateBase` und Neuinstallation.

@@ -21,7 +21,7 @@ body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webki
   font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff}
 *{box-sizing:border-box}
 #cv{position:fixed;left:0;top:0;touch-action:none;display:block}
-body.proj #cv{cursor:none}
+body.proj.mhide #cv{cursor:none}
 .backdrop{position:fixed;inset:0;z-index:9}
 .menu{position:fixed;z-index:10;background:#16161a;border:3px solid #fff;border-radius:14px;box-shadow:6px 6px 0 #ffd23f;
   padding:6px;min-width:250px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:auto}
@@ -135,6 +135,7 @@ body.proj .racebtn.fsbtn:hover,body.proj .racebtn.fsbtn:focus-visible{opacity:1}
 .hb2{min-height:48px;padding:10px 20px;font:400 22px/1 Bangers,Impact,sans-serif;letter-spacing:1px;border:3px solid #fff;border-radius:12px;background:#2a2a31;color:#fff;cursor:pointer}
 .hb2.primary{background:#ffd23f;color:#111;border-color:#111;box-shadow:4px 4px 0 #e8312f}
 .hguide{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:2px;padding:12px 18px;border-radius:999px;border:2px solid rgba(255,255,255,.35);color:#fff;text-decoration:none;font-size:15px;font-weight:600;background:rgba(255,255,255,.06);transition:background .2s,border-color .2s}
+.hexit{margin:12px auto 0;display:block}.hexit.hidden{display:none}
 .hshell{margin:14px 0 0;font-size:12px;color:#888}.hshell button{font:inherit;color:#ffd23f;background:none;border:0;text-decoration:underline;cursor:pointer;padding:4px}
 .hguide:hover{background:rgba(255,255,255,.12);border-color:#ffd23f}.hguide span{color:#ffd23f;font-size:20px;line-height:1}
 /* Host: Code oben links, wartende Handys am Rand */
@@ -234,6 +235,7 @@ body.cstick .cpad .jzone{display:block}
       <a id="hGuide" class="hguide" href="anleitung.html">📖 Anleitung – so funktioniert's <span>›</span></a>
     </div>
     <p id="hShell" class="hshell hidden"></p>
+    <button id="hExit" class="hb2 hexit hidden">⏻ App beenden</button>
     <form id="hForm" class="hform hidden" autocomplete="off">
       <label>Code vom Spielbild (oben links)<input id="hCode" maxlength="6" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="ABCDEF" enterkeyhint="next"></label>
       <button type="button" id="hScan" class="hb2 scanbtn">📷 QR-Code scannen</button>
@@ -292,6 +294,7 @@ body.cstick .cpad .jzone{display:block}
 const SHELL = (() => { try { return window.ObstacleShell ? JSON.parse(window.ObstacleShell.info()) : null; } catch (e) { return null; } })();
 const shellCall = (fn, ...a) => { try { if (SHELL && typeof window.ObstacleShell[fn] === 'function') return window.ObstacleShell[fn](...a); } catch (e) {} };
 if (SHELL) document.documentElement.classList.add('shell');
+const canExit = () => !!SHELL && SHELL.platform !== 'ios';   // iOS erlaubt Apps kein eigenes Beenden
 const cv = document.getElementById('cv');
 let ctx = cv.getContext('2d');
 const STORE = 'obstacleracer.v1';
@@ -971,6 +974,7 @@ function openMainMenu(p) {
     item(m, state.mode === 'edit' ? 'Projektionsmodus' : 'Bearbeitungsmodus', () => { closeMenu(); setMode(state.mode === 'edit' ? 'proj' : 'edit'); });
     const fsOK = !SHELL && (document.fullscreenEnabled || document.webkitFullscreenEnabled);   // App-Hülle ist immer Vollbild
     if (fsOK) item(m, (document.fullscreenElement || document.webkitFullscreenElement) ? 'Vollbild beenden' : 'Vollbild', () => { closeMenu(); toggleFS(); });
+    if (canExit()) item(m, '⏻  App beenden', () => { closeMenu(); shellCall('exit'); }, '', 'Strecke und Einstellungen bleiben gespeichert');
     if (state.objects.length || state.guide.length) {
       const b = item(m, 'Alles löschen', () => {
         if (b.dataset.armed) { closeMenu(); state.objects = []; state.guide = []; state.selected = null; state.track = null; state.failTrack = null; save(); draw(); }
@@ -1127,7 +1131,13 @@ function showHelp() {
 }
 
 /* ---------- Streckengenerator ---------- */
-const SIZE = { small: { f: .5, ext: [.25, .5], jit: .28 }, medium: { f: .7, ext: [.45, .75], jit: .14 }, large: { f: .98, ext: [.72, 1.01], jit: .05 } };
+// f = Anteil der freien Halbachse, ext = gewünschte Ausdehnung, jit = Versatz der Mitte,
+// sq = Exponent der Superellipse (2 = Ellipse; größer = Rechteck mit runden Ecken, füllt die Ecken), out = jeder zweite Punkt ganz außen
+const SIZE = { small: { f: .5, ext: [.25, .5], jit: .28, sq: 2, out: 0 }, medium: { f: .7, ext: [.45, .75], jit: .14, sq: 2.5, out: 0 },
+               large: { f: 1, ext: [.9, 1.01], jit: 0, sq: 4, out: 1 } };
+// Punkt auf der (Super-)Ellipse um (cx, cy) mit Halbachsen rx, ry im Winkel a, Radialanteil f
+const ringPt = (cx, cy, rx, ry, a, f, sq) => { const c = Math.cos(a), s = Math.sin(a), e = 2 / sq;
+  return [cx + Math.sign(c) * Math.pow(Math.abs(c), e) * rx * f, cy + Math.sign(s) * Math.pow(Math.abs(s), e) * ry * f]; };
 const DIFF = { easy: { n: [4, 6], rmin: .8, inP: 0, curves: { small: [1, 2], medium: [2, 3], large: [2, 4] } },
                medium: { n: [7, 10], rmin: .55, inP: .25, curves: { small: [3, 4], medium: [4, 5], large: [5, 7] } },
                hard: { n: [12, 17], rmin: .35, inP: .5, curves: { small: [4, 99], medium: [6, 99], large: [8, 99] } } };
@@ -1394,8 +1404,8 @@ function attempt(P, prep, S) {
     if (fx.length) { let v = 0; for (const p of fx) v += Math.sign(V.cross(V.sub(pmid(p), C), pdir(p))); s = v >= 0 ? 1 : -1; }
     const ph = Math.random() * TAU; items = [];
     for (let i = 0; i < N; i++) {
-      const a = ph + (i + rnd(-.3, .3)) * TAU / N, f = radial(), q = [cx + Math.cos(a) * rx * f, cy + Math.sin(a) * ry * f];
-      if (!tooClose(q)) items.push({ p: q, key: a });
+      const a = ph + (i + rnd(-.3, .3)) * TAU / N, f = sz.out && i % 2 === 0 ? rnd(.93, 1) : radial(), q = ringPt(cx, cy, rx, ry, a, f, sz.sq);
+      if (!tooClose(q)) items.push({ p: q, key: ang(V.sub(q, C)) });
     }
     for (const p of passes) {
       const m = pmid(p), tg = V.mul([-(m[1] - cy), m[0] - cx], s);
@@ -1525,7 +1535,7 @@ function attempt(P, prep, S) {
     const cx = W / 2 + rnd(-sz.jit, sz.jit) * W, cy = H / 2 + rnd(-sz.jit, sz.jit) * H;
     const rx = Math.max(u, (Math.min(cx, W - cx) - edge * 0.6) * sz.f), ry = Math.max(u, (Math.min(cy, H - cy) - edge * 0.6) * sz.f), ph = Math.random() * TAU, out = [];
     for (let i = 0; i < count; i++) {
-      const a = ph + (i + rnd(-.3, .3)) * TAU / count, f = radial(), q = [cx + Math.cos(a) * rx * f, cy + Math.sin(a) * ry * f];
+      const a = ph + (i + rnd(-.3, .3)) * TAU / count, f = sz.out && i % 2 === 0 ? rnd(.93, 1) : radial(), q = ringPt(cx, cy, rx, ry, a, f, sz.sq);
       if (!avoid(q) && F.at(q[0], q[1]) > P.hw + P.kerb) out.push({ kind: 'pt', p: q });
     }
     return out;
@@ -2544,6 +2554,7 @@ function startRace() {
   for (let b = 0; b < R.bots; b++) { let k = 0; while (used.has(ci % CAR_COLORS.length) && k++ < CAR_COLORS.length) ci++; used.add(ci % CAR_COLORS.length);
     ents.push({ name: BOT_NAMES[b % BOT_NAMES.length], color: CAR_COLORS[ci % CAR_COLORS.length], bot: true }); ci++; }
   if (!ents.length) return;
+  if (state.mode !== 'proj') setMode('proj');   // im Rennen nur Strecke und schwarze Objekte zeigen
   state.selected = null; KEYS.clear();
   race = buildRace(t, ents, R);
   buildLayers();
@@ -3767,6 +3778,7 @@ function homeInit() {
   if (SHELL) {   // App-Hülle: Versionen und ggf. bereitliegendes Update zeigen
     const hs = document.getElementById('hShell'); hs.classList.remove('hidden');
     hs.textContent = 'App ' + SHELL.platform + ' v' + SHELL.shell + ' · Web ' + String(SHELL.web || '?').slice(0, 7) + (SHELL.source ? ' (' + SHELL.source + ')' : '');
+    const hx = document.getElementById('hExit'); hx.classList.toggle('hidden', !canExit()); hx.onclick = () => shellCall('exit');
     if (SHELL.pending) { const b = document.createElement('button'); b.textContent = 'Update bereit – jetzt neu starten'; b.onclick = () => shellCall('restart'); hs.append(document.createElement('br'), b); }
   }
   if (q !== null) showForm(true);   // ?join=CODE oder ?join= (Link aus der Anleitung)
@@ -3791,6 +3803,9 @@ function homeInit() {
 window.addEventListener('resize', resize);
 load();
 document.body.classList.toggle('proj', state.mode === 'proj');
+// Projektionsmodus: Mauszeiger erst nach 2,5 s Stillstand ausblenden, damit „Rennen“, ✕ usw. erreichbar bleiben; in der Windows-App nie
+{ let t = 0; const wake = () => { document.body.classList.remove('mhide'); clearTimeout(t); if (!(SHELL && SHELL.platform === 'windows')) t = setTimeout(() => document.body.classList.add('mhide'), 2500); };
+  addEventListener('pointermove', e => { if (e.pointerType === 'mouse') wake(); }, { passive: true }); addEventListener('pointerdown', wake, { passive: true }); wake(); }
 resize();
 homeInit();
 window.ObstacleRacer = { get race() { return race; }, NET, SND, MUS, netKick, startRace, endRace, raceStep, renderRace, pieceGeom, passEnds, snapPiece, reverseRace, findJoins, FAIL, state, generateTrack, draw, save, attempt, params, prepare, syncPiece, countCurves };
