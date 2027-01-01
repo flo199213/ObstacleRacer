@@ -1,7 +1,7 @@
 {
  "app": "ObstacleRacer",
  "format": 1,
- "version": "321fb1b50796",
+ "version": "aea1bc7059c5",
  "minShell": 1,
  "entry": "index.html",
  "files": [
@@ -37,8 +37,8 @@
   },
   {
    "path": "index.html",
-   "sha256": "0f0952d298b671431fa8520076aa2e4511d4c79eb71b76b779432161cf38fc02",
-   "size": 354282
+   "sha256": "85f6879508c7e071a56f3113d5560e6e5544502aafe5ed08c4fadebcd5bd0ce3",
+   "size": 357011
   },
   {
    "path": "jsQR.min.js",

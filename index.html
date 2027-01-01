@@ -364,6 +364,10 @@ function drawViewFrame() {
   if (state.mode !== 'edit' || (VX < 1 && VY < 1)) return;
   ctx.save(); ctx.setLineDash([8, 8]); ctx.lineWidth = 2 / VS; ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.strokeRect(0, 0, W, H); ctx.restore();
 }
+// Diagnosemodus: blendet Werkzeuge wie die Rennaufzeichnung ein (für Fehlersuche, nicht fürs normale Spielen)
+const DIAG = { on: false };
+function setDiag(v) { DIAG.on = !!v; try { localStorage.setItem('obstacleracer.diag', DIAG.on ? '1' : '0'); } catch (e) {} }
+try { const q = new URLSearchParams(location.search).get('diag'); if (q !== null) setDiag(q !== '0'); else DIAG.on = localStorage.getItem('obstacleracer.diag') === '1'; } catch (e) {}
 const RACE_DEF = { laps: 3, bots: 2, botLvl: 1, damage: true, tires: true, pitTime: 4, smokeTime: 5, sound: true, players: [{ name: 'Spieler 1', color: 0, ctrl: 'k1' }] };
 const state = { objects: [], track: null, mode: 'edit', selected: null, drawFree: null, guide: [], drawGuide: false, settings: { size: 'medium', diff: 'medium', scale: 1 }, failTrack: null, race: JSON.parse(JSON.stringify(RACE_DEF)) };
 let nextId = 1;
@@ -442,7 +446,7 @@ const PIECES = {
   pit:      { name: 'Boxengasse', fixed: true, mirror: true, def: () => {
     const boxes = []; for (let i = 0; i < 4; i++) { const x0 = -1.2 + i * 0.6; boxes.push([[x0 + .04, 1.62], [x0 + .56, 1.62], [x0 + .56, 2.1], [x0 + .04, 2.1]]); }
     return { passes: [{ pts: lineP(-2.3, 0, 2.3, 0) }], lane: [[-2.15, .42], [-1.35, 1.25], [1.35, 1.25], [2.15, .42]],
-             laneCore: lineP(-1.1, 1.25, 1.1, 1.25), boxLine: lineP(-1.1, 1.86, 1.1, 1.86), boxes, wall: lineP(-1.2, .9, 1.2, .9), label: [0, 1.25] };
+             laneCore: lineP(-1.1, 1.25, 1.1, 1.25), boxLine: lineP(-1.1, 1.86, 1.1, 1.86), boxes, wall: lineP(-0.95, .88, 0.95, .88), label: [0, 1.25] };   // v7.17: Mauer kürzer – sie begann an der Innenecke der Gasse, dort blieb das Heck beim Einbiegen hängen
   } }
 };
 const pieceCache = {};
@@ -2754,7 +2758,7 @@ function openLobby() {
       if (!menuEl || !body.isConnected) { lobbyRender = null; return; }
       body.innerHTML = '';
       title(body, 'Rennen');
-      const sec = t => { const d = document.createElement('div'); d.className = 'sec'; d.textContent = t; body.append(d); };
+      const sec = t => { const d = document.createElement('div'); d.className = 'sec'; d.textContent = t; body.append(d); return d; };
       // Fahrer
       sec('Fahrer');
       R.players.forEach((pl, i) => {
@@ -2822,9 +2826,11 @@ function openLobby() {
         b.onclick = e => { e.stopPropagation(); if (off) return; R[key] = !R[key]; save(); render(); };
         o.append(l, b); g.append(o);
       };
-      sec('Rennen');
+      // Diagnosemodus (v7.17): „Aufzeichnen“ nur dann sichtbar. Ein/aus: 5× auf „Rennen“ tippen oder ?diag=1 / ?diag=0.
+      const hs = sec('Rennen'); hs.onclick = e => { e.stopPropagation(); const now = performance.now(); DIAG.taps = now - (DIAG.last || 0) < 700 ? (DIAG.taps || 0) + 1 : 1; DIAG.last = now;
+        if (DIAG.taps >= 5) { DIAG.taps = 0; setDiag(!DIAG.on); if (!DIAG.on) R.rec = false; save(); toast(DIAG.on ? '🔧 Diagnosemodus an: „Aufzeichnen“ im Rennen-Menü' : 'Diagnosemodus aus'); render(); } };
       const g1 = grid2(); stepper(g1, 'Runden', 'laps', 1, 20); stepper(g1, 'Bots', 'bots', 0, 8);
-      toggle(g1, 'Aufzeichnen', 'rec');
+      if (DIAG.on) toggle(g1, 'Aufzeichnen', 'rec');
       { const o = document.createElement('div'); o.className = 'opt' + (R.bots ? '' : ' off'); const l = document.createElement('span'); l.textContent = 'Bot-Stärke';
         const b = document.createElement('button'); b.className = 'tg'; b.textContent = botLvl().name; b.disabled = !R.bots; b.setAttribute('aria-label', 'Bot-Stärke: ' + botLvl().name);
         b.onclick = e => { e.stopPropagation(); R.botLvl = ((R.botLvl ?? 1) + 1) % BOT_LVL.length; save(); render(); }; o.append(l, b); g1.append(o); }
@@ -2858,14 +2864,20 @@ function buildMask(t) {
   try {
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, c.width, c.height);
     const pts = t.pts, n = pts.length, N = normals(pts, true), off = clampedOffs(pts, N, true), gw2 = t.gw2 || t.gw;
-    const quads = (A, B, col, closed) => { ctx.fillStyle = col; const k = closed ? A.length : A.length - 1;
-      for (let i = 0; i < k; i++) { const j = (i + 1) % A.length; ctx.beginPath(); ctx.moveTo(...A[i]); ctx.lineTo(...A[j]); ctx.lineTo(...B[j]); ctx.lineTo(...B[i]); ctx.closePath(); ctx.fill(); } };
+    // jedes Viereck auch umranden: sonst bleiben Kantenglättungs-Nähte, die als anderer Untergrund (bis hin zu „Wand“) zählen
+    const quads = (A, B, col, closed) => { ctx.fillStyle = ctx.strokeStyle = col; ctx.lineWidth = 1.2; ctx.lineJoin = 'round'; const k = closed ? A.length : A.length - 1;
+      for (let i = 0; i < k; i++) { const j = (i + 1) % A.length; ctx.beginPath(); ctx.moveTo(...A[i]); ctx.lineTo(...A[j]); ctx.lineTo(...B[j]); ctx.lineTo(...B[i]); ctx.closePath(); ctx.fill(); ctx.stroke(); } };
     quads(off(i => t.hw[i] + t.kerbW + t.gw[i]), off(i => -(t.hw[i] + t.kerbW + gw2[i])), 'rgb(80,0,0)', true);
     quads(off(i => t.hw[i] + t.kerbW), off(i => -(t.hw[i] + t.kerbW)), 'rgb(160,0,0)', true);
     const lw = Math.max(2, (t.m || Math.min(t.W, t.H)) / 260);
     for (const d of t.decor || []) if (d.type === 'pit') {
-      const LN = normals(d.lane, false);
-      quads(offs(d.lane, LN, () => d.laneHW * 1.1), offs(d.lane, LN, () => -d.laneHW * 1.1), 'rgb(230,0,0)', false);
+      // v7.17: Ein- und Ausfahrt als Trichter (bis 2,2-fache Breite an den Enden), sonst ragt beim schrägen Einbiegen
+      // eine Fahrzeugecke aus Gasse und Fahrbahnkorridor und das Auto bleibt an der Einfahrt hängen.
+      const LN = normals(d.lane, false), cum = [0]; for (let i = 1; i < d.lane.length; i++) cum.push(cum[i - 1] + V.len(V.sub(d.lane[i], d.lane[i - 1])));
+      const tot = last(cum), fun = Math.max(d.laneHW * 3, tot * 0.22), wid = i => d.laneHW * (1.1 + 1.1 * Math.max(0, 1 - Math.min(cum[i], tot - cum[i]) / fun));
+      // als EINE Fläche füllen: einzelne Vierecke hinterlassen Kantenglättungs-Nähte, die als „Fahrbahn“ zählen und
+      // außerhalb des Korridors wie unsichtbare Mauern wirken (Ursache „man kommt nicht in die Boxengasse“)
+      { const A = offs(d.lane, LN, wid), B = offs(d.lane, LN, i => -wid(i)).reverse(); ctx.fillStyle = 'rgb(230,0,0)'; ctx.beginPath(); [...A, ...B].forEach((q, i) => i ? ctx.lineTo(...q) : ctx.moveTo(...q)); ctx.closePath(); ctx.fill(); }
       ctx.lineCap = 'round'; ctx.strokeStyle = '#000'; ctx.lineWidth = Math.max(4, lw * 3); linePath(d.wall, false); ctx.stroke();
     }
     ctx.fillStyle = 'rgb(0,255,0)';
@@ -2963,7 +2975,7 @@ function startRace() {
   if (state.mode !== 'proj') setMode('proj');   // im Rennen nur Strecke und schwarze Objekte zeigen
   state.selected = null; KEYS.clear();
   race = buildRace(t, ents, R);
-  if (R.rec) recStart(t, R); else REC.save('neues Rennen ohne Aufzeichnung');
+  if (R.rec && DIAG.on) recStart(t, R); else REC.save('neues Rennen ohne Aufzeichnung');
   buildLayers();
   updateRaceBtn();
   sndStart();
@@ -2988,7 +3000,7 @@ function buildRace(t, ents, R) {
   const pitsL = (t.decor || []).filter(d => d.type === 'pit').map(d => {
     let lane = d.lane.slice(); const ia = nearIdx(lane[0]), ib = nearIdx(last(lane));
     if (mod(ib - ia, n) > n / 2) lane.reverse();
-    return { lane, entry: nearIdx(lane[0]), c: d.label, r: hw0 * 2.2 };
+    return { lane, entry: nearIdx(lane[0]), c: d.label, r: hw0 * 2.2, ends: [lane[Math.min(lane.length - 1, 3)], lane[Math.max(0, lane.length - 4)]], zr2: (hw0 * 2.6) ** 2 };
   });
   // Korridor je Streckenpunkt und Seite: eigene Fahrbahn + eigener Rasen, aber nur bis dorthin, wo ein anderer
   // Streckenabschnitt näher liegt (Rasen zwischen zwei Abschnitten bzw. Brücke ist für die Abkürzung gesperrt)
@@ -3366,6 +3378,7 @@ function botInput(c, dt) {
   if (c.lane) {
     const L = c.lane.lane; let bi = c.li, bd = Infinity; for (let k = 0; k < 14 && c.li + k < L.length; k++) { const d = V.len(V.sub(L[c.li + k], [c.x, c.y])); if (d < bd) { bd = d; bi = c.li + k; } } c.li = bi;
     tgt = L[Math.min(L.length - 1, c.li + Math.round(hw0 * 1.4 / (t.sp / 2)))];
+    if (c.li < 3 && V.len(V.sub(L[0], [c.x, c.y])) > hw0 * 0.9) tgt = L[Math.min(L.length - 1, 2)];   // erst an den Anfang der Gasse, nicht quer über den Rasen
     const dc = V.len(V.sub(c.lane.c, [c.x, c.y]));
     vt = c.pitDone || c.pit ? RC.vmax * 0.4 : dc < c.lane.r * 0.45 ? 0 : RC.vmax * 0.3;
     if (c.li >= L.length - 3 || (c.pitDone && bd > hw0 * 1.5 && c.li > L.length * 0.7)) c.lane = null;
@@ -3413,7 +3426,9 @@ function skidMark(c, prev, a) {
 // befahrbar für dieses Auto: Straße/Rasen/Box UND im Korridor des eigenen Streckenabschnitts
 function passable(c, x, y) {
   const s = surfAt(x, y); if (!s) return false; if (s === 3) return true;
-  const RC = race, P = RC.t.pts; let bi = c.idx, bd = Infinity;
+  const RC = race, P = RC.t.pts;
+  // v7.17: rund um Ein- und Ausfahrt der Boxengasse ist Fahrbahn/Rasen immer befahrbar (sonst hängt man beim Einbiegen am Korridor fest)
+  for (const p of RC.pits) for (const e of p.ends) if ((x - e[0]) ** 2 + (y - e[1]) ** 2 < p.zr2) return true; let bi = c.idx, bd = Infinity;
   for (let k = -20; k <= 30; k++) { const j = mod(c.idx + k, RC.n), d = (P[j][0] - x) ** 2 + (P[j][1] - y) ** 2; if (d < bd) { bd = d; bi = j; } }
   const d = (x - P[bi][0]) * RC.N[bi][0] + (y - P[bi][1]) * RC.N[bi][1];
   return d >= 0 ? d <= RC.limP[bi] : -d <= RC.limN[bi];
@@ -4637,7 +4652,7 @@ function tvTouch(a) {
 tvInit();
 // Samsung/Tizen: Seiten wechseln über die Hülle (sie lädt die Seite mit Schnittstelle und richtigem Stand)
 if (SHELL && typeof window.ObstacleShell.openPage === 'function') document.getElementById('hGuide').addEventListener('click', e => { e.preventDefault(); shellCall('openPage', 'anleitung.html'); });
-window.ObstacleRacer = { get race() { return race; }, ctrlOptions, openCtrlDialog, REC, TVC, tvKey, worldPoly, toScreen, stepCar, engVoice, engGear, openLobby, openSettings, showHelp, NET, SND, MUS, netKick, startRace, endRace, raceStep, renderRace, pieceGeom, passEnds, snapPiece, reverseRace, findJoins, FAIL, state, generateTrack, draw, save, attempt, params, prepare, syncPiece, countCurves };
+window.ObstacleRacer = { get race() { return race; }, passable, carFree, surfAt, ctrlOptions, openCtrlDialog, REC, TVC, tvKey, worldPoly, toScreen, stepCar, engVoice, engGear, openLobby, openSettings, showHelp, NET, SND, MUS, netKick, startRace, endRace, raceStep, renderRace, pieceGeom, passEnds, snapPiece, reverseRace, findJoins, FAIL, state, generateTrack, draw, save, attempt, params, prepare, syncPiece, countCurves };
 }
 </script>
 </body>
