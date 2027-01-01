@@ -43,7 +43,7 @@ Die APK öffnen und installieren („Unbekannte Apps installieren“ für Browse
 ## Windows
 `ObstacleRacer.exe` irgendwohin legen (Desktop, USB-Stick, `C:\Spiele`) und starten. Die Datei allein reicht, es wird nichts installiert.
 - **Bluetooth-Lenkrad** ab Version 2.0 der exe: Rennen-Menü → *🎮 Controller verbinden* → *Bluetooth-Lenkrad suchen*. Ältere exe einfach ersetzen; die Daten bleiben. Ab 2.1 fordert die App unter Windows 11 einen schnellen Bluetooth-Takt an (Lenkrad 100× statt 17× pro Sekunde).
-- **Aufzeichnung:** In der Lobby „Aufzeichnen“ einschalten. Beim Verlassen des Rennens landet eine Datei im Ordner `Aufzeichnungen` neben der exe. Mit **F8** oder **A+B am Lenkrad** setzt man eine Markierung („genau jetzt hakte es“).
+- **Aufzeichnung** (zur Fehlersuche): Diagnosemodus einschalten (im Rennen-Menü 5× schnell auf „Rennen“ tippen), dann „Aufzeichnen“ einschalten. Beim Verlassen des Rennens landet eine Datei im Ordner `Aufzeichnungen` neben der exe. Mit **F8** oder **A+B am Lenkrad** setzt man eine Markierung („genau jetzt hakte es“).
 - Strecken und Einstellungen liegen im Ordner `ObstacleRacer-Daten` neben der exe. Wer die exe samt diesem Ordner kopiert, nimmt alles mit. (Gab es schon eine ältere Installation, nutzt die App weiter deren Daten in `%LOCALAPPDATA%\ObstacleRacer`.)
 - Die App läuft im Vollbild. **F11** schaltet zwischen Vollbild und Fenster um, **Alt+F4** beendet sie.
 - Voraussetzung ist die WebView2-Laufzeit; auf Windows 10/11 ist sie normalerweise schon da.

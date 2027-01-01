@@ -2636,7 +2636,7 @@ function wheelFFBOff() { for (const w of wheels()) if (w.ffb && w.conn) ffbSend(
 function wheelCmd(w, b) { if (w && w.cmd && w.conn) w.cmd.writeValueWithoutResponse(new Uint8Array([b])).catch(() => {}); }
 const ctrlOptions = () => ['k1', 'k2', ...myPads().map(g => 'gp' + g.index), ...wheels().filter(w => w.conn).map(w => 'wh:' + w.id)];
 function readCtrl(ctrl) {
-  // Ergebnis: thr/brk 0..1, steer −1..1, fire/drop 0|1 (Schießen / etwas fallen lassen – noch ohne Wirkung)
+  // Ergebnis: thr/brk 0..1, steer −1..1, fire/drop 0|1 (Schießen / Öl ablegen), analog = stufenlose Lenkung
   if (ctrl && ctrl.startsWith('net:')) { const v = NET.inp.get(ctrl.slice(4)); return v && performance.now() - v.t < 600 ? v : { ...NO_INPUT }; }
   if (ctrl && ctrl.startsWith('wh:')) {
     const w = WHEEL.list.get(ctrl.slice(3)); if (!w) return { ...NO_INPUT };
