@@ -1,14 +1,14 @@
 {
  "app": "ObstacleRacer",
  "format": 1,
- "version": "7c6b687d03e5",
+ "version": "acea60124683",
  "minShell": 1,
  "entry": "index.html",
  "files": [
   {
    "path": "anleitung.html",
-   "sha256": "e3b7b07cd2b7f197f579b8d7b294a143ebe7370a0b9af50dbf2da6a89706b064",
-   "size": 71964
+   "sha256": "f50cf9cd399e83aa13725c150015f20b9ec9211374e2888fcc96a8eca09b9f30",
+   "size": 71980
   },
   {
    "path": "bleshim.js",
@@ -37,8 +37,8 @@
   },
   {
    "path": "index.html",
-   "sha256": "41ca5cc63df116d7cacd03b386cb46f285f66f3590b16c5ae1fe5c23c189d647",
-   "size": 322771
+   "sha256": "a0543a1ecd3998df911c1391c68fe36a11e6f4e42976cddcf0aaded4452e8057",
+   "size": 328156
   },
   {
    "path": "jsQR.min.js",

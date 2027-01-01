@@ -2482,8 +2482,8 @@ function padFFB(dt) {
   const now = performance.now(), running = RC.clock >= COUNT && RC.phase !== 'done';
   for (const c of RC.cars) {
     if (c.bot || !(c.ctrl || '').startsWith('gp')) continue;
-    const g = myPads().find(p => 'gp' + p.index === c.ctrl), va = g && g.vibrationActuator;
-    if (!va || typeof va.playEffect !== 'function') continue;
+    const g = myPads().find(p => 'gp' + p.index === c.ctrl);
+    if (!g || !padCanRumble(g)) continue;
     c.padJ = Math.max(0, (c.padJ || 0) - dt * 6);
     if (c.ffbJT > 0 && c.ffbJid !== c.padJid) { c.padJid = c.ffbJid; c.padJ = Math.max(c.padJ, Math.min(1, Math.abs(c.ffbJ || 0) * 1.6)); }
     if (c.hitR > 0) { c.padJ = Math.max(c.padJ, Math.min(1, c.hitR)); c.hitR = 0; }
@@ -2498,21 +2498,67 @@ function padFFB(dt) {
     }
     if (weak < 0.02 && strong < 0.02 && !c.padOn) continue;
     c.padT = now; c.padOn = weak >= 0.02 || strong >= 0.02;
-    va.playEffect('dual-rumble', { startDelay: 0, duration: 120, weakMagnitude: clamp(weak, 0, 1), strongMagnitude: clamp(strong, 0, 1) }).catch(() => {});
+    padRumble(g, clamp(weak, 0, 1), clamp(strong, 0, 1), 120);
   }
 }
 // Diagnose: starke Vibration 0,7 s und Meldung, was Browser/App zurückgeben
 function padVibTest(idx) {
   const g = (navigator.getGamepads ? [...navigator.getGamepads()] : []).find(p => p && p.index === idx);
   const va = g && g.vibrationActuator, info = { id: g && g.id, mapping: g && g.mapping, va: !!va, type: va && va.type, effects: va && va.effects, hasPlay: !!(va && va.playEffect), ua: navigator.userAgent };
-  const done = r => { info.result = r; REC.ev('padVib', info); toast('Vibration: ' + r, 6000); };
+  const done = r => { info.result = r; REC.ev('padVib', info); toast('Vibration: ' + r, 7000); };
   if (!g) return done('Controller nicht gefunden');
+  const d = psFor(g); info.hid = d ? [d.productName, d.vendorId, d.productId, d.psKind] : null;
+  if (d) { psSend(d, 1, 1).then(() => { setTimeout(() => psSend(d, 0, 0).catch(() => {}), 700); done('direkt gesendet (' + d.psKind + ') – gespürt?'); }, e => done('direkt fehlgeschlagen (' + d.psKind + '): ' + (e && e.message))); return; }
   if (!va || typeof va.playEffect !== 'function') return done('dieser Browser/diese App bietet für „' + padName(g) + '“ keine Vibration an');
   try { va.playEffect('dual-rumble', { startDelay: 0, duration: 700, weakMagnitude: 1, strongMagnitude: 1 })
     .then(r => done(r === 'complete' ? 'gesendet – hast du es gespürt? (Antwort: complete)' : 'Antwort: ' + r), e => done('Fehler: ' + (e && (e.name + ' ' + e.message)))); }
   catch (e) { done('Fehler: ' + (e && e.message)); }
 }
-function padFFBOff() { if (!navigator.getGamepads) return; for (const g of myPads()) { const va = g.vibrationActuator; if (va && va.reset) va.reset().catch(() => {}); } }
+function padFFBOff() { if (!navigator.getGamepads) return; for (const g of myPads()) { const va = g.vibrationActuator; if (va && va.reset) va.reset().catch(() => {}); } for (const d of PSHID.devs) psSend(d, 0, 0); }
+// ---- PlayStation-Vibration direkt über WebHID (DualShock 4, DualSense und Nachbauten, USB und Bluetooth) ----
+// Die Gamepad-Schnittstelle des Browsers vibriert nur bei Original-Controllern zuverlässig. Über WebHID senden wir die
+// Ausgabe-Meldung selbst: DS4 USB 0x05 / Bluetooth 0x11 (mit CRC32), DualSense USB 0x02 / Bluetooth 0x31 (mit CRC32).
+// Die Art wird an den Ausgabe-Meldungen erkannt, die das Gerät anbietet. Einmal freigegeben, merkt sich der Browser das Gerät.
+const PSHID = { devs: [], stopT: 0 };
+const crcTab = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = (bytes, seed) => { let c = 0xFFFFFFFF; for (const b of [seed, ...bytes]) c = crcTab[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function psKind(d) {
+  const ids = new Set(); for (const col of d.collections || []) for (const r of col.outputReports || []) ids.add(r.reportId);
+  return ids.has(0x05) ? 'ds4usb' : ids.has(0x11) ? 'ds4bt' : ids.has(0x02) ? 'ds5usb' : ids.has(0x31) ? 'ds5bt' : (d.vendorId === 0x054c && [0x0ce6, 0x0df2].includes(d.productId) ? 'ds5usb' : 'ds4usb');
+}
+async function psOpen(d) { try { if (!d.opened) await d.open(); d.psKind = psKind(d); if (!PSHID.devs.includes(d)) PSHID.devs.push(d); return true; } catch (e) { REC.ev('psHidErr', String(e && e.message)); return false; } }
+function psSend(d, weak, strong) {
+  const w = Math.round(weak * 255), s = Math.round(strong * 255); let id, b;
+  if (d.psKind === 'ds4usb') { id = 0x05; b = new Uint8Array(31); b[0] = 0x07; b[3] = w; b[4] = s; b[5] = 0; b[6] = 0; b[7] = 64; }
+  else if (d.psKind === 'ds4bt') { id = 0x11; const f = new Uint8Array(78); f[0] = 0x11; f[1] = 0xC0; f[3] = 0x07; f[6] = w; f[7] = s; f[10] = 64;
+    const c = crc32(f.subarray(0, 74), 0xA2); f[74] = c & 255; f[75] = (c >>> 8) & 255; f[76] = (c >>> 16) & 255; f[77] = c >>> 24; b = f.subarray(1); }
+  else if (d.psKind === 'ds5usb') { id = 0x02; b = new Uint8Array(47); b[0] = 0x03; b[2] = w; b[3] = s; }
+  else { id = 0x31; const f = new Uint8Array(78); f[0] = 0x31; f[1] = 0x00; f[2] = 0x10; f[3] = 0x03; f[5] = w; f[6] = s;   // seq_tag, tag, valid_flag0, valid_flag1, Motor rechts (schwach), links (stark)
+    const c = crc32(f.subarray(0, 74), 0xA2); f[74] = c & 255; f[75] = (c >>> 8) & 255; f[76] = (c >>> 16) & 255; f[77] = c >>> 24; b = f.subarray(1); }
+  return d.sendReport(id, b).catch(e => { REC.ev('psHidErr', d.psKind + ' ' + (e && e.message)); throw e; });
+}
+// Zuordnung: freigegebene HID-Controller der Reihe nach zu den verbundenen Gamepads (nach Index)
+const psFor = g => { if (!PSHID.devs.length) return null; const idx = myPads().map(p => p.index).sort((a, b) => a - b).indexOf(g.index); return PSHID.devs[Math.max(0, idx)] || PSHID.devs[0]; };
+const padCanRumble = g => !!psFor(g) || !!(g.vibrationActuator && typeof g.vibrationActuator.playEffect === 'function');
+function padRumble(g, weak, strong, ms) {
+  const d = psFor(g);
+  if (d) { psSend(d, weak, strong).catch(() => {}); clearTimeout(d.psStop); d.psStop = setTimeout(() => psSend(d, 0, 0).catch(() => {}), ms + 40); return; }
+  const va = g.vibrationActuator; if (va && va.playEffect) va.playEffect('dual-rumble', { startDelay: 0, duration: ms, weakMagnitude: weak, strongMagnitude: strong }).catch(() => {});
+}
+// bereits früher freigegebene Geräte ohne Nachfrage öffnen
+if (navigator.hid && navigator.hid.getDevices) navigator.hid.getDevices().then(ds => ds.forEach(psOpen)).catch(() => {});
+async function psRequest() {
+  if (!navigator.hid || !navigator.hid.requestDevice) { toast('Direkte Controller-Vibration (WebHID) gibt es hier nicht – nur in Chrome/Edge am Computer.', 7000); REC.ev('psHidErr', 'kein navigator.hid'); return false; }
+  try {
+    const ds = await navigator.hid.requestDevice({ filters: [{ vendorId: 0x054c }, { usagePage: 0x01, usage: 0x05 }] });   // Sony + alle Gamepads (Nachbauten haben oft andere Hersteller-IDs)
+    if (!ds.length) return false;
+    for (const d of ds) await psOpen(d);
+    REC.ev('psHid', ds.map(d => [d.productName, d.vendorId, d.productId, d.psKind]));
+    toast('🎮 ' + ds.map(d => (d.productName || 'Controller') + ' (' + d.psKind + ')').join(', ') + ' für Vibration freigegeben', 5000);
+    return true;
+  } catch (e) { toast('Freigabe fehlgeschlagen: ' + (e && e.message), 7000); REC.ev('psHidErr', String(e && e.message)); return false; }
+}
+window.psRequest = psRequest; window.PSHID = PSHID;   // liegt in einem Block: async-Funktionen und const wären sonst außerhalb unsichtbar
 function wheelFFBOff() { for (const w of wheels()) if (w.ffb && w.conn) ffbSend(w, new Uint8Array([1, 0, 0, 0, 0, 0, 0, 0, w.ffbLastJ || 0, 0])); }
 function wheelCmd(w, b) { if (w && w.cmd && w.conn) w.cmd.writeValueWithoutResponse(new Uint8Array([b])).catch(() => {}); }
 const ctrlOptions = () => ['k1', 'k2', ...myPads().map(g => 'gp' + g.index), ...wheels().filter(w => w.conn).map(w => 'wh:' + w.id)];
@@ -2683,7 +2729,7 @@ function openLobby() {
       for (const w of wheels()) devRow(`🛞 ${w.nr}: ${w.name} – ${w.conn ? 'verbunden' : 'getrennt, verbinde neu …' + (w.tries > 3 ? ' (Lenkrad an?)' : '')}`,
         [...(w.conn ? [['Mitte setzen', () => { wheelCmd(w, 1); toast('Lenkrad ' + w.nr + ': Mitte gespeichert'); }]] : []),
           ['Trennen', () => { wheelRemove(w); unassign('wh:' + w.id); save(); render(); }]]);
-      for (const g of myPads()) devRow(`🎮 ${g.index + 1}: ${padName(g)}`, [['Vibration testen', () => padVibTest(g.index)], ['Trennen', () => { PADS.delete(padKey(g)); padsSave(); REC.ev('padRemoved', g.index); unassign('gp' + g.index); save(); render(); }]]);
+      for (const g of myPads()) devRow(`🎮 ${g.index + 1}: ${padName(g)}`, [['Vibration testen', () => padVibTest(g.index)], ...(navigator.hid ? [['PS-Vibration freigeben', () => psRequest().then(ok => ok && padVibTest(g.index))]] : []), ['Trennen', () => { PADS.delete(padKey(g)); padsSave(); REC.ev('padRemoved', g.index); unassign('gp' + g.index); save(); render(); }]]);
       for (const k of PADS) if (!pads().some(g => padKey(g) === k)) devRow(`🎮 ${k.split('|')[1].slice(0, 40)} – nicht da (einschalten, Taste drücken)`, [['Vergessen', () => { PADS.delete(k); padsSave(); render(); }]]);
       if (NET.code) { const nh = document.createElement('div'); nh.className = 'hint nethint'; nh.innerHTML = '📱 Mit dem Handy mitfahren: diese Seite öffnen → „Spiel beitreten“ → Code <b></b>'; nh.querySelector('b').textContent = NET.code; body.append(nh); }
       // Optionen
@@ -3175,9 +3221,14 @@ function drawCar(c, L, Wd, lw, time) {
     ctx.fillStyle = c.boost > 0 ? c.color : '#ff7a1a'; ctx.fill(); ctx.beginPath(); ctx.moveTo(-L * 0.48, Wd * sy - Wd * 0.06); ctx.lineTo(-L * 0.48 - fL * 0.55, Wd * sy); ctx.lineTo(-L * 0.48, Wd * sy + Wd * 0.06); ctx.fillStyle = '#ffe066'; ctx.fill(); }
   const wl = L * 0.24, ww = Wd * 0.26, worn = race.tireOn && c.tire < 0.25;
   if (worn) ctx.globalAlpha = Math.sin(time * (c.tire < 0.1 ? 18 : 11)) > 0 ? 1 : 0.22;   // abgefahrene Reifen: ganzes Auto blinkt
+  // Vorderräder zeigen den aktuellen Lenkeinschlag (bis 32°; c.st geglättet, bei den Handys aus dem Host-Zustand)
+  const steerA = clamp(c.st || 0, -1, 1) * 0.56;
   for (const [ux, uy] of [[L * 0.3, -1], [L * 0.3, 1], [-L * 0.3, -1], [-L * 0.3, 1]]) {
-    rrect(ux - wl / 2, uy * Wd * 0.5 - ww / 2, wl, ww, ww * 0.3); ctx.fillStyle = '#2b2b30'; ctx.fill();
+    const front = ux > 0; if (front) { ctx.save(); ctx.translate(ux, uy * Wd * 0.5); ctx.rotate(steerA); }
+    const cx = front ? 0 : ux, cy = front ? 0 : uy * Wd * 0.5;
+    rrect(cx - wl / 2, cy - ww / 2, wl, ww, ww * 0.3); ctx.fillStyle = '#2b2b30'; ctx.fill();
     ctx.strokeStyle = '#111'; ctx.lineWidth = lw * 0.9; ctx.stroke();
+    if (front) ctx.restore();
   }
   // Karosserie
   ctx.beginPath();
@@ -3368,7 +3419,7 @@ function renderRace() {
    Kanäle je Handy: „ctl“ (zuverlässig, geordnet: Lobby, Rennstart, Ereignisse) und „rt“ (ohne Wiederholung,
    ungeordnet: Eingaben Handy → Host, Zustandsbilder Host → Handy, bis 60/s). */
 const PEER_PREFIX = 'obstacleracer-', CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', CODE_KEY = 'obstacleracer.code', JOIN_KEY = 'obstacleracer.join', RT_ID = 1000, CHUNK = 15000;
-const SNAP_G = 7, SNAP_C = 15, PHASES = ['count', 'run', 'done'];
+const SNAP_G = 7, SNAP_C = 16, PHASES = ['count', 'run', 'done'];
 const newCode = () => Array.from({ length: 6 }, () => CODE_ABC[Math.floor(Math.random() * CODE_ABC.length)]).join('');
 const cleanName = n => String(n || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 14) || 'Handy';
 function peerOpts() {
@@ -3550,7 +3601,7 @@ const r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100, r3
 function snapStr(now) {
   const RC = race, a = ['s', ++NET.seq, Math.round(now), r3(RC.clock), PHASES.indexOf(RC.phase), r2(RC.endT || 0), RC.firstT == null ? -1 : r2(RC.firstT)];
   for (const c of RC.cars) a.push(r1(c.x), r1(c.y), r3(c.a), r1(c.vx), r1(c.vy), r1(c.prog), c.idx, r2(c.dmg), r2(c.tire), r2(c.broken), r2(c.pit), r2(c.pitT || 0),
-    (c.done ? 1 : 0) | (c.boost > 0 ? 2 : 0), r2(c.finishT || 0), r2(c.accN || 0));
+    (c.done ? 1 : 0) | (c.boost > 0 ? 2 : 0), r2(c.finishT || 0), r2(c.accN || 0), r2(c.st || 0));
   return JSON.stringify(a);
 }
 function netHostTick() {
@@ -3813,7 +3864,7 @@ function clientInterp(now) {
     c.vx = L(o + 3); c.vy = L(o + 4);
     c.x = L(o) + c.vx * ex; c.y = L(o + 1) + c.vy * ex; c.a = A[o + 2] + da * f;
     c.prog = L(o + 5); c.idx = B[o + 6]; c.dmg = B[o + 7]; c.tire = B[o + 8]; c.broken = B[o + 9]; c.pit = B[o + 10]; c.pitT = B[o + 11];
-    c.done = !!(B[o + 12] & 1); c.boost = B[o + 12] & 2 ? 1 : 0; c.finishT = B[o + 13]; c.accN = B[o + 14];
+    c.done = !!(B[o + 12] & 1); c.boost = B[o + 12] & 2 ? 1 : 0; c.finishT = B[o + 13]; c.accN = B[o + 14]; c.st = L(o + 15);
   });
   while (S.length > 2 && S[1][2] < rt - 200) S.shift();
   return true;

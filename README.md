@@ -670,6 +670,16 @@ Der ESP rechnet daraus das Motormoment (Anteile von −1…1, Summe begrenzt): `
   - Beitreten per Code, Spieler erscheint in der Lobby, Rennstart erreicht das Handy, Gas und Lenken per Touch steuern das Auto auf dem Host.
   - Zustandsbilder im Abstand von 16,7 ms; die Handy-Position weicht nur wenige Pixel (≈ 35 ms Puffer) vom Host ab.
   - Kicken, Umbenennen, Beitritt während des Rennens („pending“ beim Host, Zuschauen am Handy, danach in der Liste), Verbindungsabbruch mit automatischem Wiederverbinden (Auto bleibt), Neuladen des Hosts (Handy kommt von selbst zurück), Ergebnisbild am Handy.
+  - Version 7.12: Lenkeinschlag an den Rädern, PlayStation-Vibration direkt über WebHID.
+    - Vorderräder drehen sich mit dem geglätteten Lenkwert `c.st` (bis 32°). Damit die Handys das auch zeigen, steht `st` im Zustands-Schnappschuss (`SNAP_C` 15 → 16, Feld 15, interpoliert).
+    - Rückmeldung des Nutzers: Beim Testknopf keine Vibration mit einem PS4-Nachbau von Data Frog; sie soll mit allen PS-Controllern gehen. Die Gamepad-Schnittstelle des Browsers (`vibrationActuator`) vibriert nur bei Original-Controllern zuverlässig. Deshalb zusätzlich ein eigener Treiber über **WebHID** (`PSHID`, `psSend`):
+      - DualShock 4: USB Meldung 0x05 (32 Byte: Flags 0x07, Motor schwach/stark, Lichtleiste dunkelblau); Bluetooth 0x11 (78 Byte, 0xC0, Flags 0x07, CRC32 über 0xA2 + 74 Byte).
+      - DualSense: USB 0x02 (48 Byte, valid_flag0 0x03, Motor rechts/links); Bluetooth 0x31 (78 Byte, Tag 0x10, CRC32).
+      - Die Art wird an den Ausgabe-Meldungen erkannt, die das Gerät anbietet (`psKind`). Freigabe per Knopf „PS-Vibration freigeben“ im Controller-Dialog (Filter: Sony oder jedes Gamepad, da Nachbauten oft andere Hersteller-IDs haben). Der Browser merkt sich das Gerät (`getDevices` beim Laden).
+      - Zuordnung: freigegebene HID-Geräte der Reihe nach zu den verbundenen Gamepads. `padRumble` nutzt HID, sonst `vibrationActuator`; Stopp-Meldung nach Ablauf.
+      - Geprüft mit nachgebildetem WebHID-Gerät: alle vier Meldungsarten mit richtiger Länge und gültiger CRC, beide Motoren voll, danach Stopp.
+      - Einschränkung: WebHID gibt es nur in Chrome/Edge am Computer. In der Android-App (WebView) gibt es weder WebHID noch Gamepad-Vibration; ob die Windows-App (WebView2) WebHID freigibt, ist ungeprüft. Falls nicht, wäre ein allgemeiner Hüllen-Baustein nötig (z. B. `ObstacleShell.hidWrite` oder `padVibrate`), also ein einmaliges Hüllen-Update.
+    - Technik-Hinweis: Dieser Teil von `index.html` liegt in einem Block. `async function` und `const` sind dort außerhalb nicht sichtbar, deshalb `window.psRequest`/`window.PSHID`.
   - Version 7.11.2: Gamepad-Rückmeldung des Nutzers („L2 zu stark, DualShock vibriert nicht, der Controller kann es aber“):
     - L2 fein dosierbar: `brk = 0,65 · L2^1,7` (halb gedrückt ≈ 0,20, voll 0,65 ≈ Stopp aus Höchsttempo in 0,5 s statt 0,33 s). Steuerkreuz runter = 0,65. Lenkrad und Tastatur unverändert.
     - Es liefen zwei Vibrationsquellen (`haptics` und `padFFB`), die sich gegenseitig abbrachen. Jetzt nur noch `padFFB`; Treffer (`hitR`) fließen dort in den starken Motor ein.
