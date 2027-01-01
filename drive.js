@@ -33,7 +33,8 @@
     maxStep: 1 / 120,        // größter Teilschritt in s (stabile Kollisionen auch bei ruckelnden Frames)
 
     // Lenkung
-    steerResp: 16,           // wie schnell der Lenkwinkel der Eingabe folgt (1/s)
+    steerResp: 16,           // wie schnell der Lenkwinkel der Eingabe folgt (1/s) – Tastatur (nur −1/0/1, braucht Glättung)
+    steerRespAnalog: 45,     // dasselbe bei analoger Eingabe (Lenkrad, Stick, Handy-Joystick; inp.analog): fast direkt
     yawMax: 4.2,             // größte Drehrate in rad/s
     minRadius: 0.6,          // kleinster Wendekreis (Radius) in Wagenlängen: bis zu diesem Tempo dreht das Auto proportional zum Tempo
     yawHighSpeedCut: 0.18,   // bei Höchsttempo so viel weniger Drehrate (Stabilität)
@@ -47,7 +48,8 @@
     reverseMax: 0.4,         // Höchsttempo rückwärts
     reverseAccel: 0.7,       // Rückwärts-Beschleunigung (Anteil von accel)
     rollDrag: 0.7,           // Ausrollen ohne Gas (1/s); Rasen: grassDrag
-    topPull: 3,              // wie hart über dem Höchsttempo abgeregelt wird (1/s)
+    topPull: 3,              // wie hart über dem Höchsttempo abgeregelt wird (1/s), z. B. beim Auffahren auf Rasen
+    thrCurve: 3,             // Gas bestimmt das Tempo: Zieltempo = Höchsttempo · Gas^(1/thrCurve) (Halbgas ≈ 80 %); Schub fällt zum Ziel hin ab
     boostTop: 1.25, boostAcc: 1.5, boostTime: 0.9,
 
     // Untergrund
@@ -89,7 +91,7 @@
 
   // 2. Lenkung: Lenkwinkel c.st → Drehrate c.w; im Stand keine Drehung, bei wenig Tempo fester Wendekreis
   function steer(c, inp, dt, S, W) {
-    c.st = (c.st || 0) + ((inp.steer || 0) - (c.st || 0)) * Math.min(1, P.steerResp * dt);
+    c.st = (c.st || 0) + ((inp.steer || 0) - (c.st || 0)) * Math.min(1, (inp.analog ? P.steerRespAnalog : P.steerResp) * dt);
     const f = [Math.cos(c.a), Math.sin(c.a)], vf = c.vx * f[0] + c.vy * f[1], spd = Math.abs(vf);
     const ramp = clamp(spd / (P.yawMax * P.minRadius * W.carL), 0, 1) * (1 - P.yawHighSpeedCut * clamp(spd / W.vmax, 0, 1));
     const wT = c.st * P.yawMax * ramp * (vf < 0 ? -1 : 1) * (1 - P.gripSteer + P.gripSteer * S.grip);
@@ -102,7 +104,16 @@
   // 3. Antrieb: liefert die neue Längsgeschwindigkeit
   function drive(c, inp, dt, S, W, vf) {
     const thr = c.done ? 0 : (inp.thr || 0), brk = c.done ? 0 : (inp.brk || 0), v0 = vf;
-    if (thr) vf += S.acc * thr * dt * (vf < 0 ? P.reverseBoost : 1);
+    // Schub fällt zum Höchsttempo hin ab (vorher voller Schub gegen eine schwache Abregelung: Vollgas ergab bis zu 157 % Tempo,
+    // Aufzeichnung vom 01.01.2027). Teilgas hat ein eigenes, niedrigeres Zieltempo; darüber rollt das Auto sanft aus.
+    if (thr) {
+      if (vf < 0) vf += S.acc * thr * dt * P.reverseBoost;
+      else {
+        const push = thr - Math.pow(clamp(vf / S.top, 0, 2), P.thrCurve);
+        if (push > 0) vf += S.acc * push * dt;
+        else if (!brk) vf *= 1 - Math.min(1, (S.grass ? P.grassDrag : P.rollDrag) * (1 - thr) * dt);
+      }
+    }
     if (brk) { if (vf > 2) vf = Math.max(0, vf - W.vmax * P.brake * brk * dt); else vf = Math.max(-W.vmax * P.reverseMax, vf - S.acc * P.reverseAccel * brk * dt); }
     if ((!thr && !brk) || c.done) vf *= 1 - Math.min(1, (c.done ? 1.4 : S.grass ? P.grassDrag : P.rollDrag) * dt);
     if (vf > S.top) vf -= (vf - S.top) * Math.min(1, P.topPull * dt);

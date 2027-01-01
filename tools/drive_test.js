@@ -37,6 +37,12 @@ const R = {};
 { // 2. Beschleunigen
   const c = car({}), W = corridor(); let t90 = null; run(c, W, { thr: 1, brk: 0, steer: 0 }, 3, (c, t) => { if (t90 === null && spd(c) > vmax * 0.9) t90 = t; }); R.t90 = t90 ?? 99;
 }
+{ // 2b. Höchsttempo wird eingehalten (vorher bis 157 %), Teilgas hat ein eigenes Tempo, analoge Lenkung reagiert schnell
+  let c = car({}), W = corridor(), top = 0; run(c, W, { thr: 1, brk: 0, steer: 0 }, 4, c => { top = Math.max(top, spd(c)); }); R.top = top / vmax;
+  c = car({}); run(c, W, { thr: 0.5, brk: 0, steer: 0 }, 5); R.half = spd(c) / vmax;
+  const lag = analog => { const c = car({ vx: vmax * 0.6 }), W2 = world(() => 2); let t = null; run(c, W2, { thr: 0.6, brk: 0, steer: 1, analog }, 1, (c, tt) => { if (t === null && c.w > 0.63 * 4.2 * 0.9) t = tt; }); return t ?? 9; };
+  R.lagKey = lag(false); R.lagAna = lag(true);
+}
 { // 3. engster Bogen aus dem Stand (Vollgas + voller Einschlag), Radius in Wagenlängen über die erste halbe Umdrehung
   const W = world(() => 2), c = car({}); let pts = [];
   run(c, W, { thr: 1, brk: 0, steer: 1 }, 1.2, c => pts.push([c.x, c.y, c.a]));
@@ -74,6 +80,9 @@ const R = {};
 const CHECKS = [
   ['Lenken im Stand dreht nicht', R.standTurn.toFixed(1) + '°', R.standTurn < 1],
   ['0 → 90 % Tempo', R.t90.toFixed(2) + ' s', R.t90 < 1.2],
+  ['Höchsttempo mit Vollgas', (R.top * 100).toFixed(0) + ' %', R.top > 0.97 && R.top < 1.03],
+  ['Halbgas: Dauertempo', (R.half * 100).toFixed(0) + ' %', R.half > 0.6 && R.half < 0.9],
+  ['Lenkung: Einlenken bis 63 % Drehrate (Tastatur / analog)', (R.lagKey * 1000).toFixed(0) + ' / ' + (R.lagAna * 1000).toFixed(0) + ' ms', R.lagAna < R.lagKey * 0.8 || R.lagAna < 0.12],
   ['Engster Bogen aus dem Stand (Radius)', R.radius90.toFixed(2) + ' Wagenlängen', R.radius90 > 0.5 && R.radius90 < 1.6],
   ['Drehung nach 1 s Vollgas + Einschlag', R.turn1s.toFixed(0) + '°', R.turn1s > 120],
   ['Bande (35°, 70 %): wieder frei nach', R.escape.toFixed(2) + ' s', R.escape < 0.8],

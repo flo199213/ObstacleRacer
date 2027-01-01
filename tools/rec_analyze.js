@@ -110,6 +110,50 @@ for (const c of human) {
     if (laps.length) say(`  Rundenzeiten: ${laps.map(x => s(x)).join(', ')}`); }
 }
 
+// ---------- Fahrverhalten (Gameplay) ----------
+// Wo geht Zeit verloren? Tempo in Kurven gegenüber dem Bot, Rasen-Ausflüge mit Ursache, Lenkanschlag, Verzögerung Eingabe → Drehung.
+{
+  const T = M.track || {}, pts = T.pts || [], n = pts.length, L = T.carL || 1, vmax = T.vmax || 1;
+  const rad = pts.map((p, i) => { const a = pts[(i - 4 + n) % n], b = pts[(i + 4) % n];
+    const ab = Math.hypot(b[0] - a[0], b[1] - a[1]), ap = Math.hypot(p[0] - a[0], p[1] - a[1]), pb = Math.hypot(b[0] - p[0], b[1] - p[1]);
+    const cr = Math.abs((p[0] - a[0]) * (b[1] - a[1]) - (p[1] - a[1]) * (b[0] - a[0])); return cr < 1e-6 ? 1e9 : ab * ap * pb / (2 * cr) / L; });
+  const near = (x, y) => { let bi = 0, bd = 1e18; for (let i = 0; i < n; i++) { const d = (pts[i][0] - x) ** 2 + (pts[i][1] - y) ** 2; if (d < bd) { bd = d; bi = i; } } return bi; };
+  const fX = col('f', 'x'), fY = col('f', 'y'), fW = col('f', 'w'), fSl = col('f', 'slip');
+  const sp = r => Math.hypot(r[fVx], r[fVy]) / vmax;
+  const runningRow = r => r[fRc] >= COUNT && !r[fDone] && !r[fBroken] && !r[fPit];
+  const bots = (M.cars || []).map((c, i) => ({ ...c, i })).filter(c => c.bot);
+  const botRows = F.filter(r => bots.some(b => b.i === r[fCar]) && runningRow(r)).map(r => ({ v: sp(r), R: n ? rad[near(r[fX], r[fY])] : 1e9 }));
+  const bins = [[0, 3, 'eng (< 3 WL)'], [3, 8, 'mittel (3–8 WL)'], [8, 1e9, 'weit / Gerade']];
+  if (n) for (const c of human) {
+    const rows = F.filter(r => r[fCar] === c.i && runningRow(r)).map(r => ({ t: r[fT], v: sp(r), st: r[fSt], thr: r[fThr], brk: r[fBrk], yaw: r[fW], surf: r[fSurf], slip: r[fSl], R: rad[near(r[fX], r[fY])] }));
+    if (rows.length < 30) continue;
+    const N = rows.length, p = f => (rows.filter(f).length / N * 100).toFixed(0) + ' %';
+    say(`\nFahrverhalten „${c.name}“ (Strecke ${(T.hw0 * 2 / L).toFixed(1)} Wagenlängen breit, engste Kurve Radius ${Math.min(...rad).toFixed(1)} WL):`);
+    say(`  Rasen ${p(r => r.surf === 1)} · Lenkung am Anschlag ${p(r => Math.abs(r.st) >= 0.98)} · Vollgas ${p(r => r.thr > 0.97)} · Bremse ${p(r => r.brk > 0.05)} · Drift ${p(r => r.slip > 0.1)} · über Höchsttempo ${p(r => r.v > 1.03)}`);
+    for (const [a, b, name] of bins) {
+      const h = rows.filter(r => r.R >= a && r.R < b && r.surf !== 1), bb = botRows.filter(r => r.R >= a && r.R < b);
+      if (!h.length) continue;
+      const av = x => x.reduce((q, r) => q + r.v, 0) / x.length * 100;
+      say(`  Kurven ${name.padEnd(16)} Tempo ${av(h).toFixed(0)} %${bb.length ? ' (Bot ' + av(bb).toFixed(0) + ' %)' : ''} · Anschlag ${(h.filter(r => Math.abs(r.st) >= 0.98).length / h.length * 100).toFixed(0)} %`);
+    }
+    const ex = []; let cur = null;
+    for (const r of rows) { if (r.surf === 1) { if (!cur) cur = { t0: r.t, e: r }; cur.t1 = r.t; } else if (cur) { ex.push(cur); cur = null; } }
+    if (cur) ex.push(cur);
+    const big = ex.filter(e => e.t1 - e.t0 > 150);
+    const kinds = { schnell: 0, anschlag: 0, linie: 0 };
+    for (const e of big) { const pre = rows.filter(r => r.t < e.t0 && r.t > e.t0 - 600); const sat = pre.filter(r => Math.abs(r.st) >= 0.98).length / Math.max(1, pre.length);
+      e.kind = sat > 0.3 ? 'anschlag' : e.e.v > 0.9 ? 'schnell' : 'linie'; kinds[e.kind]++; }
+    say(`  Rasen-Ausflüge > 0,15 s: ${big.length}, zusammen ${s(big.reduce((q, e) => q + e.t1 - e.t0, 0))} – Lenkung am Anschlag (Auto schafft die Kurve nicht): ${kinds.anschlag}, zu schnell ohne Anschlag: ${kinds.schnell}, Linie/zu früh eingelenkt: ${kinds.linie}`);
+    for (const e of big.slice(0, 12)) say(`    ${s(e.t0)} ${s(e.t1 - e.t0)} · Tempo ${(e.e.v * 100).toFixed(0)} % · Kurve R ${e.e.R.toFixed(1)} WL · ${e.kind}`);
+    // Verzögerung Lenkeingabe → Drehrate (Kreuzkorrelation)
+    const s2 = rows.filter(r => r.v > 0.3), dtf = (rows[N - 1].t - rows[0].t) / N; let best = [0, -1];
+    for (let lag = 0; lag < 20 && s2.length > 50; lag++) { let a = 0, b = 0, cc = 0, d = 0, e = 0, k = 0;
+      for (let i = lag; i < s2.length; i++) { const x = s2[i - lag].st, y = s2[i].yaw; a += x * y; b += x; cc += y; d += x * x; e += y * y; k++; }
+      const r = (a - b * cc / k) / Math.sqrt((d - b * b / k) * (e - cc * cc / k)); if (r > best[1]) best = [lag, r]; }
+    say(`  Verzögerung Lenkeingabe → Drehung ≈ ${(best[0] * dtf).toFixed(0)} ms (ohne Bluetooth)`);
+  }
+}
+
 // ---------- Markierungen mit Umfeld ----------
 const MK = rows('m');
 for (const m of MK) {
