@@ -2346,7 +2346,18 @@ const myPads = () => pads().filter(g => PADS.has(padKey(g)));
 const padName = g => (g.id || 'Gamepad').replace(/\s*\((STANDARD GAMEPAD|Vendor|[^)]*Vendor)[^)]*\)/gi, '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'Gamepad';
 // --- Lenkrad (ESP32-C3 per Web Bluetooth, Protokoll siehe README „Lenkrad-Protokoll“) ---
 const WH_UUID = n => `4f52000${n}-1e1d-4c3a-9d6b-4c656e6b7261`;
-const WHEEL = { SVC: WH_UUID(1), IN: WH_UUID(2), INFO: WH_UUID(3), CMD: WH_UUID(4), FFB: WH_UUID(5), LOCK: 90, DEAD: 1.5, STALE: 1500, list: new Map() };
+const WHEEL = { SVC: WH_UUID(1), IN: WH_UUID(2), INFO: WH_UUID(3), CMD: WH_UUID(4), FFB: WH_UUID(5), LOCK: 90, DEAD: 1.5, HOLD: 300, STALE: 1500, KICK: 1500, list: new Map() };
+// Wächter: Das Lenkrad sendet ständig (mind. alle 50 ms). Schweigt es KICK ms, obwohl verbunden, ist die Funkverbindung tot –
+// Windows merkt das erst nach ~10 s (Aufzeichnung vom 01.01.2027). Dann selbst trennen und neu verbinden.
+setInterval(() => {
+  const now = performance.now();
+  for (const w of wheels()) if (w.conn && w.t && now - w.t > WHEEL.KICK && now - (w.connT || 0) > WHEEL.KICK) {
+    REC.ev('wheelWatchdog', { nr: w.nr, gap: Math.round(now - w.t) });
+    w.conn = false; if (lobbyRender) lobbyRender();
+    try { w.dev.gatt.disconnect(); } catch (e) {}
+    wheelRetry(w, 0);
+  }
+}, 250);
 function toast(t) {
   const d = document.createElement('div'); d.textContent = t;
   d.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9999;background:#222;color:#fff;border:2px solid #ffd23f;border-radius:10px;padding:8px 14px;font:600 14px system-ui,sans-serif;max-width:86vw;text-align:center';
@@ -2363,7 +2374,7 @@ function wheelParse(w, dv) {
   if (REC.on) REC.wheel(w, dv);
 }
 async function wheelSetup(w) {
-  try { await wheelSetup1(w); REC.ev('wheelConnected', { nr: w.nr, name: w.name, maxDeg: w.maxDeg, feat: w.feat, ffb: !!w.ffb }); }
+  try { await wheelSetup1(w); REC.ev('wheelConnected', { nr: w.nr, name: w.name, maxDeg: w.maxDeg, feat: w.feat, ffb: !!w.ffb, link: w.dev._link }); }
   catch (e) { REC.ev('wheelSetupError', { nr: w.nr, msg: String(e && e.message || e) }); throw e; }
 }
 async function wheelSetup1(w) {
@@ -2376,7 +2387,7 @@ async function wheelSetup1(w) {
   w.inp = inp; w.inpL = e => wheelParse(w, e.target.value);
   inp.addEventListener('characteristicvaluechanged', w.inpL);
   await inp.startNotifications();
-  w.svc = svc; w.conn = true; if (lobbyRender) lobbyRender();
+  w.svc = svc; w.conn = true; w.connT = performance.now(); if (lobbyRender) lobbyRender();
 }
 async function wheelConnect() {
   if (!wheelOk()) { toast('Lenkrad braucht Chrome oder Edge (Web Bluetooth, über https).'); return null; }
@@ -2412,6 +2423,7 @@ function ffbSend(w, a) {
   if (w.ffbBusy && t0 - w.ffbBusy > 1000) { REC.ev('ffbStuck', { nr: w.nr, ms: Math.round(t0 - w.ffbBusy) }); w.ffbBusy = 0; }   // Schreiben hängt: freigeben
   if (!w.ffb || !w.conn || w.ffbBusy) { w.ffbPend = a; return; }
   w.ffbBusy = t0; w.ffbPend = null; a[1] = w.ffbSeq = (w.ffbSeq + 1) & 255;
+  if (REC.on) REC.ffb(w, a);
   const mine = t0;
   w.ffb.writeValueWithoutResponse(a)
     .then(() => { const ms = performance.now() - t0; if (ms > 100) REC.ev('ffbSlow', { nr: w.nr, ms: Math.round(ms) }); })
@@ -2455,11 +2467,14 @@ function readCtrl(ctrl) {
   if (ctrl && ctrl.startsWith('net:')) { const v = NET.inp.get(ctrl.slice(4)); return v && performance.now() - v.t < 600 ? v : { ...NO_INPUT }; }
   if (ctrl && ctrl.startsWith('wh:')) {
     const w = WHEEL.list.get(ctrl.slice(3)); if (!w) return { ...NO_INPUT };
-    // Das Lenkrad meldet sich mindestens alle 50 ms. Bleibt es länger still (Funkloch, Windows staut Meldungen), gilt die letzte
-    // Eingabe weiter – erst nach WHEEL.STALE ms ohne Meldung wird sie verworfen (früher schon nach 500 ms: ein Grund für „nimmt nichts an“).
+    // Das Lenkrad meldet sich mindestens alle 50 ms (Windows bündelt bis ~60 ms). Schweigt es länger als WHEEL.HOLD, wird Gas/Bremse
+    // losgelassen, die Lenkung bleibt – sonst fährt das Auto mit Vollgas und vollem Einschlag in die Bande (Aufzeichnung 01.01.2027).
+    // Nach WHEEL.STALE ms gilt es als still; der Wächter oben verbindet dann neu.
     const gap = performance.now() - w.t, fresh = w.conn && gap < WHEEL.STALE;
     if (fresh === !!w.stale) { w.stale = !fresh; REC.ev(fresh ? 'wheelFresh' : 'wheelStale', { nr: w.nr, gap: Math.round(gap), conn: w.conn }); }
-    return fresh ? { thr: w.gas, brk: w.brk, steer: w.steer, fire: w.btn & 1 ? 1 : 0, drop: w.btn & 2 ? 1 : 0 } : { ...NO_INPUT };
+    if (!fresh) return { ...NO_INPUT };
+    if (gap > WHEEL.HOLD) return { ...NO_INPUT, steer: w.steer };
+    return { thr: w.gas, brk: w.brk, steer: w.steer, fire: w.btn & 1 ? 1 : 0, drop: w.btn & 2 ? 1 : 0 };
   }
   if (ctrl === 'k1' || ctrl === 'k2') {
     const [u, d, l, r, f, x] = ctrl === 'k1' ? ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ControlLeft', 'ShiftLeft'] : ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ControlRight', 'ShiftRight'];

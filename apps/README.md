@@ -8,7 +8,7 @@ Auch die Bedienung (Fernbedienungs-Zeiger, Scrollen, Greifen, Zurück, Beenden) 
 |---|---|---|
 | Android TV (z. B. XGIMI Halo) | `android-tv/dist/ObstacleRacer-AndroidTV.apk` | `android-tv/build.sh` oder Android Studio |
 | Android-Handy/-Tablet | `android-phone/dist/ObstacleRacer-Android.apk` | `android-phone/build.sh` oder Android Studio |
-| Windows 10/11 | `windows/dist/ObstacleRacer.exe` (eine Datei, portabel, Version 2.0) | `windows/build.sh` (.NET-SDK 8) |
+| Windows 10/11 | `windows/dist/ObstacleRacer.exe` (eine Datei, portabel, Version 2.1) | `windows/build.sh` (.NET-SDK 8) |
 | iPhone/iPad | – (muss auf einem Mac gebaut werden) | `ios/`: `brew install xcodegen && xcodegen`, dann in Xcode |
 | Samsung Smart TV (Tizen, ab Modelljahr 2022) | `samsung-tv/dist/ObstacleRacer-SamsungTV-unsigniert.wgt` (muss mit deinem Samsung-Zertifikat signiert werden) | `samsung-tv/build.sh` |
 
@@ -42,7 +42,7 @@ Die APK öffnen und installieren („Unbekannte Apps installieren“ für Browse
 
 ## Windows
 `ObstacleRacer.exe` irgendwohin legen (Desktop, USB-Stick, `C:\Spiele`) und starten. Die Datei allein reicht, es wird nichts installiert.
-- **Bluetooth-Lenkrad** ab Version 2.0 der exe: Rennen-Menü → *🎮 Controller verbinden* → *Bluetooth-Lenkrad suchen*. Von 1.x auf 2.0 einfach die exe ersetzen; die Daten bleiben.
+- **Bluetooth-Lenkrad** ab Version 2.0 der exe: Rennen-Menü → *🎮 Controller verbinden* → *Bluetooth-Lenkrad suchen*. Ältere exe einfach ersetzen; die Daten bleiben. Ab 2.1 fordert die App unter Windows 11 einen schnellen Bluetooth-Takt an (Lenkrad 100× statt 17× pro Sekunde).
 - **Aufzeichnung:** In der Lobby „Aufzeichnen“ einschalten. Beim Verlassen des Rennens landet eine Datei im Ordner `Aufzeichnungen` neben der exe. Mit **F8** oder **A+B am Lenkrad** setzt man eine Markierung („genau jetzt hakte es“).
 - Strecken und Einstellungen liegen im Ordner `ObstacleRacer-Daten` neben der exe. Wer die exe samt diesem Ordner kopiert, nimmt alles mit. (Gab es schon eine ältere Installation, nutzt die App weiter deren Daten in `%LOCALAPPDATA%\ObstacleRacer`.)
 - Die App läuft im Vollbild. **F11** schaltet zwischen Vollbild und Fenster um, **Alt+F4** beendet sie.

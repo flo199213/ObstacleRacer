@@ -32,6 +32,7 @@ namespace ObstacleRacer
         sealed class Conn
         {
             public string Id; public BluetoothLEDevice Dev; public GattSession Session; public bool Up;
+            public IDisposable Fast; public string Link = "";   // Anforderung schneller Takt (Windows 11), solange sie lebt
             public readonly Dictionary<string, GattCharacteristic> Chars = new Dictionary<string, GattCharacteristic>();
             public readonly Dictionary<string, Windows.Foundation.TypedEventHandler<GattCharacteristic, GattValueChangedEventArgs>> Notifying =
                 new Dictionary<string, Windows.Foundation.TypedEventHandler<GattCharacteristic, GattValueChangedEventArgs>>();
@@ -112,6 +113,7 @@ namespace ObstacleRacer
                 c = new Conn { Id = id, Dev = dev };
                 lock (gate) { if (conns.TryGetValue(id, out var old)) Close(old, false); conns[id] = c; }
                 try { c.Session = await W(GattSession.FromDeviceIdAsync(dev.BluetoothDeviceId)); c.Session.MaintainConnection = true; } catch (Exception) { }   // Verbindung halten
+                RequestFast(c);
                 dev.ConnectionStatusChanged += (d, o) => { if (d.ConnectionStatus == BluetoothConnectionStatus.Disconnected && c.Up) Lost(c); };
                 var sr = await W(dev.GetGattServicesAsync(BluetoothCacheMode.Uncached));
                 if (sr.Status != GattCommunicationStatus.Success) { Close(c, false); Err(req, "Dienste nicht lesbar (" + sr.Status + ")"); return; }
@@ -145,7 +147,7 @@ namespace ObstacleRacer
                 sb.Append("]}");
             }
             sb.Append(']');
-            emit("{\"t\":\"connected\",\"id\":" + Json.Quote(c.Id) + ",\"req\":" + Json.Quote(req) + ",\"services\":" + sb + "}");
+            emit("{\"t\":\"connected\",\"id\":" + Json.Quote(c.Id) + ",\"req\":" + Json.Quote(req) + ",\"link\":" + Json.Quote(c.Link) + ",\"services\":" + sb + "}");
             return Task.CompletedTask;
         }
 
@@ -158,9 +160,28 @@ namespace ObstacleRacer
             c.Up = false;
             foreach (var kv in c.Notifying) try { if (c.Chars.TryGetValue(kv.Key, out var ch)) ch.ValueChanged -= kv.Value; } catch (Exception) { }
             c.Notifying.Clear();
+            try { c.Fast?.Dispose(); } catch (Exception) { }
             try { c.Session?.Dispose(); } catch (Exception) { }
             try { c.Dev?.Dispose(); } catch (Exception) { }
             if (remove) lock (gate) if (conns.TryGetValue(c.Id, out var cur) && ReferenceEquals(cur, c)) conns.Remove(c.Id);
+        }
+
+        // Windows wählt für BLE-Geräte gern einen Takt von ~60 ms: Das Lenkrad kommt dann nur 17× pro Sekunde an (Aufzeichnung vom
+        // 01.01.2027). Ab Windows 11 (22H2) lässt sich ein schneller Takt anfordern; ältere Windows ignorieren das einfach.
+        static void RequestFast(Conn c)
+        {
+            try
+            {
+                if (!Windows.Foundation.Metadata.ApiInformation.IsMethodPresent("Windows.Devices.Bluetooth.BluetoothLEDevice", "RequestPreferredConnectionParameters")) { c.Link = "n/a"; return; }
+                RequestFast2(c);
+            }
+            catch (Exception ex) { c.Link = "Fehler: " + ex.Message; }
+        }
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        static void RequestFast2(Conn c)
+        {
+            var r = c.Dev.RequestPreferredConnectionParameters(BluetoothLEPreferredConnectionParameters.ThroughputOptimized);
+            c.Fast = r; c.Link = "schnell:" + r.Status;
         }
 
         // ---------- GATT-Aufträge ----------

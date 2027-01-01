@@ -195,6 +195,11 @@ von oben im Comic-Stil** generiert.
 36. **Aufzeichnung, ein Dialog für alle Controller, Lenkrad in der Windows-App (2027-01-01):**
     - **Fahrtenschreiber:** Weil das Lenkrad manchmal keine Eingaben mehr annimmt, lässt sich jedes Rennen aufzeichnen (Lobby: „Aufzeichnen“). Aufgezeichnet werden Lenkrad-Rohdaten, die Eingaben, die beim Auto ankommen, der Fahrzustand und Ereignisse wie Verbindungsabbrüche. Markierungen setzt man mit F8 oder A+B am Lenkrad. Die Datei wird beim Verlassen des Rennens gespeichert und mit `tools/rec_analyze.js` ausgewertet, um Steuerung und Fahrgefühl zu verbessern.
     - **Ein Dialog für alle Controller** (Entscheidung des Nutzers: „Ein Dialog für alles“): „🎮 Controller verbinden“ sucht Bluetooth-Lenkräder und zeigt gekoppelte Gamepads. Was mit dem Renngerät gekoppelt ist (Gamepads, Fernbedienungen), wird ignoriert, bis man es dort auswählt (Taste 1 s halten oder antippen). Verbundene Geräte lassen sich in der Lobby trennen.
+    - **Erste Aufzeichnung ausgewertet (v7.8):**
+      - **Befund 1, Funkstille:** Mitten in der Fahrt (78° Einschlag, Vollgas, schnelle Lenkbewegung) hörte das Lenkrad auf zu senden. Windows führte die Verbindung noch 9,6 s als „verbunden“, bis ein Force-Feedback-Schreiben scheiterte (0x800704C7). Danach dauerte das Wiederverbinden 2,6 s, also 12,2 s ohne Steuerung. In den 1,5 s dazwischen hielt das Spiel Vollgas und vollen Einschlag, das Auto traf dreimal die Bande.
+      - **Befund 2, langsamer Takt:** Windows liefert die Meldungen durchgehend alle 60 ms gebündelt (6 Stück je Lieferung), also nur 17× pro Sekunde. Die Eingabe ruckelt und kommt bis zu 60 ms verspätet an.
+      - **Maßnahmen:** Gas und Bremse werden nach 300 ms Stille losgelassen, die Lenkung bleibt (`WHEEL.HOLD`). Ein Wächter trennt nach 1,5 s Stille selbst und verbindet neu (`WHEEL.KICK`, Ereignis `wheelWatchdog`). Die Windows-Hülle 2.1 fordert ab Windows 11 22H2 den schnellen Takt an (`RequestPreferredConnectionParameters(ThroughputOptimized)`). Das Force Feedback wird mit aufgezeichnet (Tabelle `x`).
+      - **Offen:** die Ursache der Funkstille. Verdacht: Der Motorstrom bei großem Einschlag und schneller Bewegung bringt den ESP zum Absturz (Brownout), oder die Funkverbindung bricht ab. Die nächste Aufzeichnung zeigt, welches Force Feedback unmittelbar vorher gesendet wurde. Nach einem Neustart des ESP müsste die laufende Nummer neu beginnen, falls die Firmware sie beim Start auf 0 setzt.
     - **Lenkrad in der Windows-App:** WebView2 hat kein Web Bluetooth. Die Windows-Hülle bekommt deshalb denselben allgemeinen Bluetooth-Baustein wie Android (Hülle 2). Einmal die exe ersetzen; sie bleibt eine einzige portable Datei.
 
 ## Entscheidungen
@@ -485,7 +490,8 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
     - Datenordner: `ObstacleRacer-Daten` neben der exe (portabel, z. B. USB-Stick). Gibt es schon eine alte Installation in `%LOCALAPPDATA%\ObstacleRacer` (mit WebView2-Profil), wird die weiter genutzt, damit Strecken erhalten bleiben. Ist der exe-Ordner nicht beschreibbar, dient LocalAppData als Ausweichort.
     - Voraussetzung bleibt die WebView2-Laufzeit (auf Windows 10/11 vorinstalliert).
     - Bauen (auch unter Linux): `apps/windows/build.sh` erzeugt `dist/ObstacleRacer.exe` (~1,4 MB). `copy_web.py --zip` erzeugt die eingebettete Web-Kopie.
-    - Bluetooth und Speichern: siehe „Windows ab Hülle 2“ oben. `ShellVersion` 2, Dateiversion 2.0.0. Paket `Microsoft.Windows.SDK.Contracts` 10.0.19041.2 (nur Verweise, keine zusätzlichen DLLs).
+    - Bluetooth und Speichern: siehe „Windows ab Hülle 2“ oben. `ShellVersion` 2, Dateiversion 2.1.0. Paket `Microsoft.Windows.SDK.Contracts` 10.0.22621.2428 (nur Verweise, keine zusätzlichen DLLs).
+    - 2.1: `RequestFast()` fordert beim Verbinden den schnellen Bluetooth-Takt an, nur wenn `ApiInformation.IsMethodPresent` (Windows 11 22H2+); der Aufruf steht in einer eigenen Methode (`NoInlining`). Die Anforderung bleibt bestehen, solange die Verbindung lebt (Dispose hebt sie auf). Das Ergebnis geht als `link` in der `connected`-Nachricht an die Seite und landet im Ereignis `wheelConnected`.
     - Updater-Test: `dotnet run --project apps/windows/tests` (19 Prüfungen, davon 5 für das Entpacken aus den Ressourcen).
   - iOS (`apps/ios`):
     - `ShellViewController`: WKWebView, `LocalServer` (Network.framework, nur Loopback, Port 38217 ff.; startet nach dem Hintergrund neu), Kamera über `requestMediaCapturePermissionFor`.
@@ -501,16 +507,17 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
 ## Controller, Aufzeichnung
 - **Controller verbinden** (`openCtrlDialog(done)` in `index.html`): ein Dialog mit „Bluetooth-Lenkrad suchen“ (→ `wheelConnect`) und der Liste der gekoppelten, noch nicht verbundenen Gamepads (Abfrage per `requestAnimationFrame`; gedrückte Taste = gelb; 1 s halten oder antippen = verbinden). `ctrlAssign(id)` gibt das Gerät einem Fahrer mit Tastatur oder fehlendem Gerät, sonst legt es einen neuen Fahrer an.
 - Gamepads: `PADS` (localStorage `obstacleracer.pads`, Schlüssel `index|id`) = ausdrücklich verbundene. `myPads()` filtert `navigator.getGamepads()` darauf; nur diese erscheinen in `ctrlOptions()` und liefern in `readCtrl` Eingaben. Die Lobby listet verbundene Lenkräder (Mitte setzen, Trennen → `wheelRemove`) und Gamepads (Trennen) sowie gemerkte, aber nicht anwesende Gamepads (Vergessen).
-- Lenkrad-Robustheit: `readCtrl` verwirft Lenkradwerte erst nach `WHEEL.STALE` = 1500 ms ohne Meldung (vorher 500 ms). Übergänge werden als `wheelStale`/`wheelFresh` aufgezeichnet. `wheelRetry` verbindet nach einem Abbruch unbegrenzt neu (Abstand bis 5 s), bis man trennt; nach Wiederverbinden wird der alte Listener entfernt. `ffbSend` misst Dauer und Fehler und gibt einen hängenden Schreibvorgang nach 1 s frei (`ffbStuck`).
+- Lenkrad-Robustheit: `readCtrl` lässt nach `WHEEL.HOLD` = 300 ms ohne Meldung Gas und Bremse los (die Lenkung bleibt) und verwirft nach `WHEEL.STALE` = 1500 ms alles; Übergänge werden als `wheelStale`/`wheelFresh` aufgezeichnet. Ein Wächter (`setInterval` 250 ms) trennt eine verbundene, aber seit `WHEEL.KICK` = 1500 ms stumme Verbindung selbst und startet `wheelRetry` (`wheelWatchdog`). Grund: Windows erkennt eine tote Funkverbindung erst nach ~10 s. `wheelRetry` verbindet nach einem Abbruch unbegrenzt neu (Abstand bis 5 s), bis man trennt; nach Wiederverbinden wird der alte Listener entfernt. `ffbSend` misst Dauer und Fehler und gibt einen hängenden Schreibvorgang nach 1 s frei (`ffbStuck`).
 - **Aufzeichnung** `rec.js` (`window.REC`): Lobby-Schalter `state.race.rec`. `recStart()` beim Rennstart speichert die Metadaten: App, Einstellungen, Strecke (ausgedünnt), Hindernisse, Autos, Lenkräder, Gamepads, `DRIVE.P`. Während des Rennens zeigt `#recBadge` den Hinweis. Tabellen mit Spaltennamen in `cols`:
   - `f`: Autozustand je Bild (Menschen jedes Bild, Bots jedes 6.) inklusive `c.lastInp`, der Eingabe, die die Physik bekam.
   - `w`: jede Lenkrad-Meldung roh.
   - `g`: Gamepad-Rohwerte.
   - `e`: Ereignisse (Verbindung, Abbruch, Retry, FFB, lange Bilder > 50 ms, Sichtbarkeit/Fokus, Rennereignisse).
   - `m`: Markierungen (F8, Lenkrad A+B).
+  - `x`: jedes gesendete Force Feedback (Feder, Mitte, Dämpfung, Rubbeln, Frequenz, Stoß, Flags).
   - `recStop()` in `endRace()` speichert: Hülle mit `saveFile`, sonst Download.
 - **Auswertung** `node tools/rec_analyze.js <datei>`:
-  - je Lenkrad: Rate, Abstände (Median/99 %/max), Pausen > 150 ms, verlorene Meldungen (Nummernsprünge), Anteil unveränderter Meldungen (zeigt, ob die Firmware nur bei Änderung sendet);
+  - je Lenkrad: Rate, Abstände (Median/99 %/max), Pausen > 150 ms, verlorene Meldungen (Nummernsprünge, nicht über ein Wiederverbinden hinweg), Liefertakt je Abschnitt (wie oft das Betriebssystem gebündelt liefert), Force Feedback vor Pausen > 1 s;
   - wichtige Ereignisse;
   - je Fahrer: Zeiträume „Lenkrad meldet Eingabe, Auto bekommt keine“ (≥ 50 ms), Rasen-/Bandenzeit, Treffer, voller Einschlag, Ø Tempo, Rundenzeiten;
   - je Markierung: das Umfeld −3 … +1 s.
@@ -621,6 +628,10 @@ Der ESP rechnet daraus das Motormoment (Anteile von −1…1, Summe begrenzt): `
   - Beitreten per Code, Spieler erscheint in der Lobby, Rennstart erreicht das Handy, Gas und Lenken per Touch steuern das Auto auf dem Host.
   - Zustandsbilder im Abstand von 16,7 ms; die Handy-Position weicht nur wenige Pixel (≈ 35 ms Puffer) vom Host ab.
   - Kicken, Umbenennen, Beitritt während des Rennens („pending“ beim Host, Zuschauen am Handy, danach in der Liste), Verbindungsabbruch mit automatischem Wiederverbinden (Auto bleibt), Neuladen des Hosts (Handy kommt von selbst zurück), Ergebnisbild am Handy.
+  - Version 7.8: erste Aufzeichnung des Nutzers ausgewertet (Befunde und Maßnahmen unter Anforderung 36). Windows-Hülle 2.1 mit schnellem Bluetooth-Takt. Getestet:
+    - Das Lenkrad verstummt mitten im Rennen, ohne dass ein Abbruch gemeldet wird. Nach 0,25 s kommen noch Gas 0,78 und Lenkung 0,21 an; ab 0,5 s Gas 0 bei gehaltener Lenkung; ab 1,5 s `wheelStale` und `wheelWatchdog`, dann Trennen, `wheelRetry` und `wheelConnected` mit `link: "schnell:Success"`. Danach kommen die Eingaben wieder an.
+    - Die Aufzeichnung enthält das Force Feedback.
+    - Regressionstests und C#-Tests bestehen. Nicht unter Windows gestartet.
   - Version 7.7: Aufzeichnung, ein Dialog für alle Controller, Lenkrad in der Windows-App (Anforderung 36). Getestet:
     - Ende-zu-Ende mit nachgebildetem Lenkrad, Rennen mit Aufzeichnung, Funklöchern von 0,82 s und 2,5 s und zwei Markierungen. Das kurze Funkloch kostet keine Eingabe mehr (vorher Abbruch nach 0,5 s). Das lange erkennt `rec_analyze.js` als „Lenkrad meldet Eingabe, Auto bekommt keine: 1× 1,00 s, letzte Meldung 1513 ms alt“, mit `wheelStale`/`wheelFresh`. Beide Markierungen erscheinen mit Umfeld.
     - Dialog: Vor dem Verbinden bietet die Lobby nur Tastaturen an. Die Liste zeigt das Gamepad und die „Fernbedienung“; 1,3 s Halten verbindet das Gamepad (`gp0`), die Fernbedienung bleibt außen vor. Lenkrad über denselben Dialog; Lobby mit Trennen.
@@ -681,7 +692,8 @@ Der ESP rechnet daraus das Motormoment (Anteile von −1…1, Summe begrenzt): `
 ## Offene Punkte / Nächste Schritte
 - [ ] Fahrgefühl mit echten Spielern bewerten und gezielt in `drive.js` nachstellen (Prüfstand vorher und nachher laufen lassen)
 - [ ] **Lenkrad-Aussetzer klären:** Der Nutzer fährt mit der Windows-App (exe 2.0) und „Aufzeichnen“; Aufzeichnungen mit `tools/rec_analyze.js` auswerten. Dann Ursache beheben (Firmware sendet nur bei Änderung? Windows staut Meldungen? Force Feedback?) und Fahrgefühl in `drive.js` nachstellen
-- [ ] Windows-App 2.0 auf echtem Windows: Start, Bluetooth-Suche, Lenkrad, Speichern der Aufzeichnung
+- [x] Windows-App 2.0 auf echtem Windows: Start, Bluetooth-Suche, Lenkrad und Speichern der Aufzeichnung funktionieren (Aufzeichnung des Nutzers vom 01.01.2027)
+- [ ] Windows-App 2.1: prüfen, ob der schnelle Takt greift (`link` im Ereignis `wheelConnected`, Liefertakt in `rec_analyze.js`). Ggf. zusätzlich in der Lenkrad-Firmware ein kurzes Verbindungsintervall anfordern (ESP32: 7,5–15 ms)
 - [ ] Lenkrad am echten Android-TV (XGIMI Halo) mit App 3.0: wird noch nicht gefunden (Stand 2027-01-01). Die Diagnose der Geräteauswahl sagt die Ursache. Falls der Beamer keinen Standort-Schalter hat, braucht die Hülle einen Baustein, der den Standort prüft und die Einstellungen öffnet (Hülle 4). Danach Lenkwerte, Force Feedback und Wiederverbinden testen
 - [ ] Bot-Stärke mit echten Spielern abstimmen (`BOT_LVL`)
 - [ ] Windows-exe auf einem echten Windows-PC testen (Start vom USB-Stick, Datenordner, Update)

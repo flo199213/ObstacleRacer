@@ -24,9 +24,10 @@
       g: ['t', 'pad', 'ax0', 'ax1', 'ax2', 'ax3', 'buttons'],
       e: ['t', 'type', 'data'],
       m: ['t', 'source'],
+      x: ['t', 'wheel', 'seq', 'spring', 'center', 'damper', 'rumble', 'hz', 'jolt', 'joltId', 'flags'],   // Force Feedback ans Lenkrad (Rohbytes)
     },
     start(meta) {
-      R = { format: 'obstacleracer-rec', v: 1, created: new Date().toISOString(), t0: now(), meta, cols: REC.cols, f: [], w: [], g: [], e: [], m: [], saved: false };
+      R = { format: 'obstacleracer-rec', v: 1, created: new Date().toISOString(), t0: now(), meta, cols: REC.cols, f: [], w: [], g: [], e: [], m: [], x: [], saved: false };
       frameN = 0; lastFrameT = 0;
       REC.ev('start', { cars: (meta.cars || []).length });
     },
@@ -53,6 +54,11 @@
       const both = (dv.getUint8(6) & 3) === 3;
       if (both && !w.recAB) REC.mark('lenkrad ' + w.nr);
       w.recAB = both;
+    },
+    ffb(w, a) {
+      if (!R) return;
+      const i8 = v => v > 127 ? v - 256 : v;
+      REC.push('x', [REC.t(), w.nr, a[1], a[2], i8(a[3]), a[4], a[5], a[6], i8(a[7]), a[8], a[9]]);
     },
     pad(g) {
       if (!R || !g) return;

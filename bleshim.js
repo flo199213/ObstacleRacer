@@ -56,7 +56,7 @@
     var p = m.req && pend[m.req];
     if (m.t === 'found') { if (scanL) scanL(m); }
     else if (m.t === 'scanEnd') { if (scanL) scanL(m); }
-    else if (m.t === 'connected') { if (p) { delete pend[m.req]; p.res(m.services.map(function (s) { return { uuid: full(s.uuid), chars: s.chars.map(function (c) { return { uuid: full(c.uuid), props: c.props }; }) }; })); } }
+    else if (m.t === 'connected') { if (m.link != null && devs[m.id]) devs[m.id]._link = m.link; if (p) { delete pend[m.req]; p.res(m.services.map(function (s) { return { uuid: full(s.uuid), chars: s.chars.map(function (c) { return { uuid: full(c.uuid), props: c.props }; }) }; })); } }
     else if (m.t === 'done') { if (p) { delete pend[m.req]; p.res(m.data); } }
     else if (m.t === 'error') { if (p) { delete pend[m.req]; p.rej(err('NetworkError', 'Bluetooth: ' + m.msg)); } else if (scanL) scanL(m); }
     else if (m.t === 'value') {

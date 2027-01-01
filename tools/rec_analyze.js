@@ -29,21 +29,38 @@ for (const [nr, a] of byWheel) {
   for (let i = 1; i < a.length; i++) {
     const g = a[i][wT] - a[i - 1][wT]; gaps.push(g);
     if (g > 150) big.push([a[i - 1][wT], g]);
-    const ds = (a[i][wSeq] - a[i - 1][wSeq] + 256) % 256; if (ds > 1) lost += ds - 1;
+    const ds = (a[i][wSeq] - a[i - 1][wSeq] + 256) % 256; if (ds > 1 && g < 1000) lost += ds - 1;   // über ein Wiederverbinden hinweg kein Verlust
   }
   gapsAll.push(...big.map(b => [nr, ...b]));
   const span = a.length > 1 ? a[a.length - 1][wT] - a[0][wT] : 0;
   say(`\nLenkrad ${nr}: ${a.length} Meldungen, ${span ? (a.length / span * 1000).toFixed(1) : 0} /s · Abstand Median ${pct(gaps, 0.5).toFixed(1)} ms, 99 % ${pct(gaps, 0.99).toFixed(1)} ms, max ${Math.max(0, ...gaps).toFixed(0)} ms · verlorene Meldungen (Nummernsprünge) ${lost}`);
-  const same = a.filter((r, i) => i && r[wDeg] === a[i - 1][wDeg] && r[wGas] === a[i - 1][wGas] && r[wBrk] === a[i - 1][wBrk]).length;
-  say(`  Meldungen ohne Änderung zur vorigen: ${(same / Math.max(1, a.length) * 100).toFixed(0)} % (hoch = sendet regelmäßig, wie vorgesehen; nahe 0 % = sendet nur bei Änderung, dann sind Pausen normal und die Grenze WHEEL.STALE greift fälschlich)`);
+  // Bluetooth-Takt: Meldungen, die innerhalb von 3 ms ankommen, hat das Betriebssystem gebündelt ausgeliefert.
+  // Abschnitte zwischen Pausen > 1 s getrennt betrachten (nach Wiederverbinden kann der Takt anders sein).
+  const segs = [[a[0]]]; for (let i = 1; i < a.length; i++) { if (a[i][wT] - a[i - 1][wT] > 1000) segs.push([]); segs[segs.length - 1].push(a[i]); }
+  for (const sg of segs) {
+    if (sg.length < 20) continue;
+    const starts = [sg[0][wT]]; let n = 1, sizes = [];
+    for (let i = 1; i < sg.length; i++) { if (sg[i][wT] - sg[i - 1][wT] < 3) n++; else { sizes.push(n); n = 1; starts.push(sg[i][wT]); } }
+    sizes.push(n);
+    const bg = starts.slice(1).map((t, i) => t - starts[i]), tk = pct(bg, 0.5);
+    say(`  ${s(sg[0][wT])} – ${s(sg[sg.length - 1][wT])}: Lieferung alle ${tk.toFixed(0)} ms (${(1000 / Math.max(1, tk)).toFixed(0)}× pro Sekunde), meist ${pct(sizes, 0.5)} Meldungen je Lieferung` +
+      (tk > 35 ? ' – langsamer Bluetooth-Takt: Eingabe kommt ruckelig und bis zu ' + tk.toFixed(0) + ' ms verspätet an' : ''));
+  }
   if (big.length) say(`  Pausen > 150 ms: ${big.length}` + big.slice(0, 15).map(([t, g]) => `\n    bei ${s(t)}: ${g.toFixed(0)} ms`).join('') + (big.length > 15 ? '\n    …' : ''));
+  // Force Feedback unmittelbar vor langen Pausen (Verdacht: Motorstrom bringt das Lenkrad zum Absturz)
+  const X = rows('x');
+  if (X.length) for (const [t, g] of big.filter(b => b[1] > 1000)) {
+    const xs = X.filter(r => r[1] === nr && r[0] <= t + 5 && r[0] > t - 500);
+    const cx = k => col('x', k);
+    say(`    Force Feedback vor der Pause bei ${s(t)}: ` + (xs.length ? xs.slice(-6).map(r => `${(r[0] - t).toFixed(0)} ms: Feder ${r[cx('spring')]} Mitte ${r[cx('center')]} Dämpf. ${r[cx('damper')]} Rubbeln ${r[cx('rumble')]}@${r[cx('hz')]} Stoß ${r[cx('jolt')]}`).join(' | ') : 'keins gesendet'));
+  }
 }
 
 // ---------- Ereignisse ----------
 const E = rows('e'), eT = col('e', 't'), eTy = col('e', 'type'), eD = col('e', 'data');
 const cnt = {}; for (const r of E) cnt[r[eTy]] = (cnt[r[eTy]] || 0) + 1;
 say('\nEreignisse: ' + Object.entries(cnt).map(([k, v]) => k + ' ' + v).join(' · '));
-const important = ['wheelDisconnected', 'wheelRetry', 'wheelConnected', 'wheelSetupError', 'wheelStale', 'wheelFresh', 'ffbStuck', 'ffbError', 'ffbSlow', 'visibility', 'blur', 'focus', 'padConnected', 'padDisconnected', 'longFrame', 'mark'];
+const important = ['wheelWatchdog', 'wheelDisconnected', 'wheelRetry', 'wheelConnected', 'wheelSetupError', 'wheelStale', 'wheelFresh', 'ffbStuck', 'ffbError', 'ffbSlow', 'visibility', 'blur', 'focus', 'padConnected', 'padDisconnected', 'longFrame', 'mark'];
 const imp = E.filter(r => important.includes(r[eTy]));
 if (imp.length) say('Wichtige Ereignisse:' + imp.slice(0, 60).map(r => `\n  ${s(r[eT]).padStart(9)}  ${r[eTy]} ${r[eD] == null ? '' : JSON.stringify(r[eD])}`).join('') + (imp.length > 60 ? `\n  … (${imp.length - 60} weitere)` : ''));
 

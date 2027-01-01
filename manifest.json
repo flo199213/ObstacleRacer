@@ -1,7 +1,7 @@
 {
  "app": "ObstacleRacer",
  "format": 1,
- "version": "453eb0ae4062",
+ "version": "c3862edf4bd1",
  "minShell": 1,
  "entry": "index.html",
  "files": [
@@ -12,8 +12,8 @@
   },
   {
    "path": "bleshim.js",
-   "sha256": "0ac603ab3ea5c483ae4ea9d31ec5e90efa8671523bdfb0ba2e13a46fecb454fd",
-   "size": 13075
+   "sha256": "12d73fd744dbf9b2400fbdb7c4856184217ad93a4758212a72ce00051ce0f031",
+   "size": 13136
   },
   {
    "path": "drive.js",
@@ -37,8 +37,8 @@
   },
   {
    "path": "index.html",
-   "sha256": "42e67078d91b2e88e7e89218323ba1b1d932f5e059f7861a83e4c95741f59f29",
-   "size": 315416
+   "sha256": "9cc3119aa3b8529c952bfc68dbe538b62024de2976cd3c45c34dd0cf95cb2a8c",
+   "size": 316284
   },
   {
    "path": "jsQR.min.js",
@@ -57,8 +57,8 @@
   },
   {
    "path": "rec.js",
-   "sha256": "bc131358fb22327794bf1f467839de3010fc522f5880d729dd46796baa4c8ac2",
-   "size": 5452
+   "sha256": "d13564748ccb749513c48fbd20c39659e4258a1f457ec2ba87dc4ba97fa6d311",
+   "size": 5797
   }
  ]
 }
