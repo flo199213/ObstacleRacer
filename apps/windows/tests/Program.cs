@@ -139,6 +139,28 @@ static class T
             Ok(r.Status == WebUpdater.Status.Offline && dt < 2900, $"Update(): {r.Status} nach {dt:0} ms");
         }
 
+        Console.WriteLine("11) Ein-Datei-exe: Datenordner, Lade-DLL und Web-Kopie aus den Ressourcen");
+        {
+            string pd = Path.Combine(Portable.ExeDir, "ObstacleRacer-Daten");
+            if (Directory.Exists(pd)) Directory.Delete(pd, true);
+            Portable.Init();
+            Ok(Portable.DataDir == pd || Portable.DataDir.EndsWith("ObstacleRacer"), $"Datenordner: {Portable.DataDir}");
+            string ld = Portable.LoaderDir();
+            Ok(ld != null && File.Exists(Path.Combine(ld, "WebView2Loader.dll")) && new FileInfo(Path.Combine(ld, "WebView2Loader.dll")).Length > 50000, $"Lade-DLL entpackt: {ld}");
+            string bd = Portable.BundledDir();
+            var man = Json.Parse(File.ReadAllText(Path.Combine(bd, "manifest.json"))) as Dictionary<string, object>;
+            bool allOk = true; int n = 0;
+            foreach (var fo in (List<object>)man["files"]) { var f = (Dictionary<string, object>)fo; string fp = Path.Combine(bd, ((string)f["path"]).Replace('/', Path.DirectorySeparatorChar)); n++;
+                if (!File.Exists(fp) || Sha(File.ReadAllBytes(fp)) != (string)f["sha256"]) allOk = false; }
+            Ok(allOk && n > 3, $"Web-Kopie entpackt und geprüft: {n} Dateien in {bd}");
+            var t1 = Directory.GetLastWriteTimeUtc(bd); string bd2 = Portable.BundledDir();
+            Ok(bd2 == bd && Directory.GetLastWriteTimeUtc(bd2) == t1, "zweiter Start entpackt nicht erneut");
+            var bu = new WebUpdater(Path.Combine(Portable.DataDir, "web"), bd, "http://127.0.0.1:1/", 1);
+            var act = bu.GetActive();
+            Ok(act.Version == (string)man["version"], $"Updater nutzt die entpackte Kopie: {act.Version} ({act.Source})");
+            Directory.Delete(pd, true);
+        }
+
         Console.WriteLine();
         Console.WriteLine(fails == 0 ? $"ALLE {checks} PRÜFUNGEN OK" : $"{fails} von {checks} PRÜFUNGEN FEHLGESCHLAGEN");
         try { Directory.Delete(tmp, true); } catch { }

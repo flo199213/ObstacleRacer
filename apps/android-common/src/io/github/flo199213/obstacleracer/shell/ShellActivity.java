@@ -51,7 +51,9 @@ import java.util.concurrent.TimeUnit;
  */
 public abstract class ShellActivity extends Activity {
     /** Version dieser Hülle. Nur erhöhen, wenn sich die Schnittstelle zur Web-App ändert (→ minShell im Manifest). */
-    public static final int SHELL_VERSION = 2;   // 2: keys() und touch() – Bedienlogik liegt ganz in der Web-App
+    public static final int SHELL_VERSION = 3;   // 2: keys() und touch() – Bedienlogik liegt ganz in der Web-App; 3: allgemeiner Bluetooth-LE-Baustein (ble*)
+    static final int REQ_BLE = 8;
+    private Ble ble;
     public static final String ORIGIN = "https://appassets.androidplatform.net/";
     public static final String PUBLIC_URL = "https://flo199213.github.io/ObstacleRacer/";
     static final String TAG = "ObstacleShell";
@@ -110,6 +112,7 @@ public abstract class ShellActivity extends Activity {
         s.setUserAgentString(s.getUserAgentString() + " ObstacleShell/" + SHELL_VERSION + " (" + platform() + ")");
         WebView.setWebContentsDebuggingEnabled(true);   // chrome://inspect am PC hilft bei Fehlersuche
 
+        ble = new Ble(this, json -> ui.post(() -> { if (web != null) web.evaluateJavascript("window.ObstacleBLE&&window.ObstacleBLE(" + json + ")", null); }));
         web.addJavascriptInterface(new Bridge(), "ObstacleShell");
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chrome());
@@ -161,7 +164,7 @@ public abstract class ShellActivity extends Activity {
     @Override public void onWindowFocusChanged(boolean has) { super.onWindowFocusChanged(has); if (has) immersive(); }
     @Override protected void onResume() { super.onResume(); web.onResume(); web.resumeTimers(); immersive(); }
     @Override protected void onPause() { web.onPause(); super.onPause(); }
-    @Override protected void onDestroy() { if (web != null) { web.destroy(); } super.onDestroy(); }
+    @Override protected void onDestroy() { if (ble != null) ble.closeAll(); if (web != null) { web.destroy(); } super.onDestroy(); }
 
     /** Zurück: erst an die Seite (Escape schließt Menüs), zweimal schnell hintereinander beendet die App. */
     protected boolean handleBack() {
@@ -220,6 +223,7 @@ public abstract class ShellActivity extends Activity {
 
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+        if (code == REQ_BLE) { boolean ok = res.length > 0; for (int r : res) if (r != PackageManager.PERMISSION_GRANTED) ok = false; ble.permissionResult(ok); return; }
         if (code == 7 && camRequest != null) {
             PermissionRequest r = camRequest; camRequest = null;
             if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) r.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
@@ -317,6 +321,15 @@ public abstract class ShellActivity extends Activity {
         @JavascriptInterface public void keys(boolean claim) { keysClaimed = claim; }
         /** Echten Finger-Druck auslösen: action 0=ab, 1=auf, 2=bewegen, 3=abbrechen; x/y in CSS-Pixeln. */
         @JavascriptInterface public void touch(int action, float x, float y) { ui.post(() -> injectTouch(action, x, y)); }
+        // Bluetooth LE (Shell 3): reiner GATT-Baustein, Antworten über window.ObstacleBLE – die Web-App baut navigator.bluetooth daraus
+        @JavascriptInterface public String bleState() { return ble.state(); }
+        @JavascriptInterface public void bleScan(String ms) { ui.post(() -> ble.scan(ms)); }
+        @JavascriptInterface public void bleStopScan() { ui.post(() -> ble.stopScan()); }
+        @JavascriptInterface public void bleConnect(String id, String req) { ui.post(() -> ble.connect(id, req)); }
+        @JavascriptInterface public void bleDisconnect(String id) { ui.post(() -> ble.disconnect(id)); }
+        @JavascriptInterface public void bleRead(String id, String svc, String chr, String req) { ui.post(() -> ble.read(id, svc, chr, req)); }
+        @JavascriptInterface public void bleWrite(String id, String svc, String chr, String b64, boolean withResponse, String req) { ui.post(() -> ble.write(id, svc, chr, b64, withResponse, req)); }
+        @JavascriptInterface public void bleNotify(String id, String svc, String chr, boolean on, String req) { ui.post(() -> ble.notify(id, svc, chr, on, req)); }
     }
 
     private void injectTouch(int action, float x, float y) {

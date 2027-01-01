@@ -24,10 +24,24 @@
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" />
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
   </ItemGroup>
-  <!-- Web-App (laut ../../manifest.json) als mitgelieferte Offline-Kopie in den Ordner web\ neben der exe -->
-  <Target Name="CopyWebApp" AfterTargets="Build;Publish">
-    <Exec Command="python3 &quot;$(MSBuildProjectDirectory)/copy_web.py&quot; &quot;$(OutDir)web&quot;" Condition="'$(OS)' != 'Windows_NT'" />
-    <Exec Command="python &quot;$(MSBuildProjectDirectory)\copy_web.py&quot; &quot;$(OutDir)web&quot;" Condition="'$(OS)' == 'Windows_NT'" />
-    <Exec Command="python3 &quot;$(MSBuildProjectDirectory)/copy_web.py&quot; &quot;$(PublishDir)web&quot;" Condition="'$(OS)' != 'Windows_NT' And '$(PublishDir)' != '' And Exists('$(PublishDir)')" />
+  <ItemGroup>
+    <Reference Include="System.IO.Compression" />
+  </ItemGroup>
+  <!-- Eine einzige exe: WebView2-Bibliotheken, WebView2Loader.dll (je Architektur) und die Web-App (web.zip laut
+       ../../manifest.json) werden eingebettet; Portable.cs lädt bzw. entpackt sie zur Laufzeit. -->
+  <PropertyGroup>
+    <WV2Dir>$(NuGetPackageRoot)microsoft.web.webview2/1.0.2903.40/</WV2Dir>
+  </PropertyGroup>
+  <Target Name="MakeWebZip" BeforeTargets="BeforeBuild">
+    <Exec Command="python3 &quot;$(MSBuildProjectDirectory)/copy_web.py&quot; --zip &quot;$(IntermediateOutputPath)web.zip&quot;" Condition="'$(OS)' != 'Windows_NT'" />
+    <Exec Command="python &quot;$(MSBuildProjectDirectory)\copy_web.py&quot; --zip &quot;$(IntermediateOutputPath)web.zip&quot;" Condition="'$(OS)' == 'Windows_NT'" />
+    <ItemGroup>
+      <EmbeddedResource Include="$(IntermediateOutputPath)web.zip" LogicalName="web.zip" />
+      <EmbeddedResource Include="$(WV2Dir)lib/net462/Microsoft.Web.WebView2.Core.dll" LogicalName="lib.Microsoft.Web.WebView2.Core.dll" />
+      <EmbeddedResource Include="$(WV2Dir)lib/net462/Microsoft.Web.WebView2.WinForms.dll" LogicalName="lib.Microsoft.Web.WebView2.WinForms.dll" />
+      <EmbeddedResource Include="$(WV2Dir)runtimes/win-x64/native/WebView2Loader.dll" LogicalName="native.win-x64.WebView2Loader.dll" />
+      <EmbeddedResource Include="$(WV2Dir)runtimes/win-x86/native/WebView2Loader.dll" LogicalName="native.win-x86.WebView2Loader.dll" />
+      <EmbeddedResource Include="$(WV2Dir)runtimes/win-arm64/native/WebView2Loader.dll" LogicalName="native.win-arm64.WebView2Loader.dll" />
+    </ItemGroup>
   </Target>
 </Project>

@@ -9,5 +9,15 @@
   <ItemGroup>
     <Compile Include="../WebUpdater.cs" />
     <Compile Include="../Json.cs" />
+    <Compile Include="../Portable.cs" />
   </ItemGroup>
+  <!-- für den Test der Ein-Datei-exe: dieselben Ressourcen wie im echten Build (Web-Kopie + eine Lade-DLL) -->
+  <Target Name="MakeWebZip" BeforeTargets="BeforeBuild">
+    <Exec Command="python3 &quot;$(MSBuildProjectDirectory)/../copy_web.py&quot; --zip &quot;$(IntermediateOutputPath)web.zip&quot;" Condition="'$(OS)' != 'Windows_NT'" />
+    <Exec Command="python &quot;$(MSBuildProjectDirectory)\..\copy_web.py&quot; --zip &quot;$(IntermediateOutputPath)web.zip&quot;" Condition="'$(OS)' == 'Windows_NT'" />
+    <ItemGroup>
+      <EmbeddedResource Include="$(IntermediateOutputPath)web.zip" LogicalName="web.zip" />
+      <EmbeddedResource Include="$(NuGetPackageRoot)microsoft.web.webview2/1.0.2903.40/runtimes/win-x64/native/WebView2Loader.dll" LogicalName="native.win-x64.WebView2Loader.dll" />
+    </ItemGroup>
+  </Target>
 </Project>

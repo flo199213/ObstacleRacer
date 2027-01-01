@@ -176,10 +176,16 @@ von oben im Comic-Stil** generiert.
 32. **Nachbesserungen 2027-01-01 (3):**
     - **Symbol „App beenden“:** Das Zeichen ⏻ fehlt in den Android-TV-Schriften (erschien als Kästchen mit X). Es ist jetzt eine kleine SVG-Grafik (`POW_SVG`).
     - **Greifen am TV ohne Menüs:** Beim Greifen (Doppel-OK) darf die Seite kein langes Drücken erkennen. Die Hülle setzt dafür `window.__tvGrab`, `startLP()` löst dann nicht aus.
-    - **Lenkung wie ein Auto:** Die Lenkeingabe ist ein Lenkwinkel. Im Stand dreht sich das Auto nicht; erst wenn es rollt, fährt es einen Bogen (kleinster Wendekreis ≈ 1,2 Wagenlängen, ab etwa halbem Tempo volle Drehrate).
+    - **Lenkung wie ein Auto:** Die Lenkeingabe ist ein Lenkwinkel. Im Stand dreht sich das Auto nicht; erst wenn es rollt, fährt es einen Bogen (seit Version 7.5: kleinster Wendekreis 0,6 Wagenlängen, volle Drehrate schon bei geringem Tempo).
     - **Besserer Motorklang:** nachgebildeter Vierzylinder mit 4-Gang-Getriebe (Drehzahl steigt, beim Hochschalten Abfall mit kurzer Zugkraftpause), Klangfarbe nach Last (unter Gas kräftig und rau, ohne Gas gedämpft). Gleiche Klangerzeugung am Beamer und am Handy.
 
 33. **Hüllen ohne Logik, Samsung-TV (2027-01-01):** Keine App-Hülle darf Bedienlogik enthalten, die sich ändern könnte; sie werden einmal installiert und nie wieder. Die Fernbedienungs-Bedienung liegt deshalb komplett in der Web-App. Zusätzlich gibt es eine Hülle für Samsung Smart TV (Tizen).
+
+34. **Fahrgefühl, Lenkrad am TV, portable exe (2027-01-01):**
+    - **Mehr Kontrolle, kein Kleben an der Bande.** Die Fahrphysik ist ein eigenes Modul (`drive.js`) mit Stellschrauben-Tabelle und Prüfstand (`tools/drive_test.js`), damit man das Fahren gezielt und messbar verbessern kann, ohne den Rest anzufassen.
+    - **Bluetooth-Lenkrad am Beamer (Android TV).** Die Android-WebView hat kein Web Bluetooth. Die Android-Hülle bekommt deshalb einen allgemeinen Bluetooth-LE-Baustein (Hülle 3). Die Web-App baut daraus `navigator.bluetooth` nach, mit eigener, fernbedienbarer Geräteauswahl. Dafür ist einmalig die App-Version 3.0 nötig.
+    - **Keine Kontextmenüs beim Greifen am Beamer.** Die Android-WebView meldet langes Halten des Fingers zusätzlich als `contextmenu`. Das wird jetzt ignoriert; bei Touch öffnet nur das eigene lange Drücken ein Menü, beim Greifen gar keins.
+    - **Windows als eine einzige portable exe.** `ObstacleRacer.exe` allein reicht, ohne ZIP und ohne Installation. Daten liegen neben der exe.
 
 ## Entscheidungen
 | Datum | Entscheidung | Begründung |
@@ -382,18 +388,13 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
   - Maske `buildMask()`: Rotkanal 0 = Bande, 1 = Rasen, 2 = Asphalt, 3 = Boxengasse; die Boxenmauer ist ein schwarzer Strich. Der Grünkanal markiert Hindernisse. `surfAt(x,y)` liest sie aus.
   - Anzeige: `occGrid()` baut ein 6-px-Belegungsraster aus Maske (Strecke, Rasen, Hindernisse) und allen sichtbaren Pixeln der Streckenebenen (Garagen, Schilder, Brücke). `findFree()` sucht darüber eine freie Fläche, bevorzugt am Rand. `hudLayout()` probiert die Stufen `full` → `compact` → `mini` (je Schrift 100–60 %) → `btn`. Nur wenn selbst der Knopf nicht passt, wird `mini` an die Stelle mit der geringsten Überdeckung gelegt (halbtransparent). `placeRaceBtn()` legt den DOM-Knopf `#raceBtn` rechts in den Kopf der Anzeige.
   - **Korridore** (gegen Abkürzungen): `startRace()` berechnet je Streckenpunkt und Seite `limP`/`limN`. Das ist die erlaubte seitliche Entfernung: Fahrbahn + Curb + eigener Rasen, aber nur bis zu der Stelle, an der ein anderer Streckenabschnitt näher liegt. Als „anderer Abschnitt“ gilt ein Punkt, dessen Index um mehr als `K = 2,6·hw0/sp` entfernt ist; gesucht wird über ein Raster. Mindestens bleibt die Fahrbahnbreite. An der Brücke ergibt das genau die Fahrbahnbreite für beide Ebenen. `passable(c,x,y)` = Maske befahrbar UND (Boxengasse ODER innerhalb des Korridors des nächsten Punkts im Fenster −20…+30 um `c.idx`). `carFree` und die Bandennormale nutzen `passable`.
-  - Physik `stepCar()` (Arcade, Vorbild Micro Machines / Corner Cutters):
-    - Höchsttempo `vmax = 6,5·hw0` pro Sekunde, auf Rasen 55 %, mit Schaden bis −35 % (Reifen beeinflussen das Tempo nicht)
-    - Beschleunigung 1,7·vmax/s (Rasen 60 %), Bremse 3·vmax/s, rückwärts bis 0,4·vmax
-    - Lenken über eine Drehrate: Ziel 4,2 rad/s × Lenkeingabe, voll ab 12 % vmax, bei Höchsttempo −18 %. `c.w` folgt dem Ziel mit Rate 12/s; Stöße addieren Drehimpuls.
-    - Haftung: Rasen 0,6; Reifen volle Haftung bis 35 % Restprofil, darunter quadratisch fallend bis 0,22
-    - Seitenführung als begrenzte Querkraft `2,9·vmax·grip` pro Sekunde: Drift ab ca. 83 % Tempo mit vollem Einschlag, mit leeren Reifen starkes Rutschen. `c.slip` = Querschlupf/vmax.
-    - Drift = Asphalt, Schlupf > 0,14, Tempo > 0,35·vmax; Boost nach Drift > 0,55 s.
-    - Bremsspuren: bei Schlupf > 0,2 oder Vollbremsung auf Asphalt; sie werden auf die Ebene `race.marks` gezeichnet (`skidMark`) und bleiben das ganze Rennen.
-    - Bandenstoß: Normale aus 16 Proben, Rückprall 1,55, Restgeschwindigkeit 85 %, Drehimpuls 6·Aufprall, Schaden 0,3·(Aufprall − 0,1) ab 18 % vmax
-    - Auto gegen Auto: Impuls 0,85·Relativgeschwindigkeit, Drehimpuls 4·Aufprall, Schaden ab 30 % vmax
-    - An der Bande kann man mit Gas/Bremse auch im Stand lenken.
-    - Reifenverschleiß ∝ Strecke (Rasen ×3,2, Lenken bis ×1,5, Driften zusätzlich), etwa 4 Runden bis leer
+  - **Fahrphysik `drive.js`** (eigene Datei, `window.DRIVE`, auch `require`-bar in Node). `stepCar(c, inp, dt)` in `index.html` ruft nur `DRIVE.step(c, inp, dt, driveWorld())`:
+    - `driveWorld()` ist die Schnittstelle zur Spielwelt (einmal je Rennen in `race.W`): Maße und Regeln (`vmax`, `carL`, `carW`, `lapLen`, `dmgOn`, `tireOn`), `surf` (= `surfAt`), `free` (= `carFree`, nutzt `passable` mit Korridoren), Rückrufe `event` (→ `raceEvent`), `ffb` (→ `ffbKick`), `puff`, `sparks`, `skid` (→ `skidMark`).
+    - Alle Stellschrauben stehen in der Tabelle `DRIVE.P` (Kommentar je Wert). Ablauf je Teilschritt (höchstens 1/120 s): `surface` → `steer` → `drive` → `tires` → `move`.
+    - Werte: Höchsttempo `vmax = 6,5·hw0`/s, Rasen 55 %, Schaden bis −35 %. Beschleunigung 1,7 vmax/s, Bremse 3, rückwärts bis 0,4. Drehrate bis 4,2 rad/s, proportional zum Tempo bis zum kleinsten Wendekreis 0,6 Wagenlängen, bei Höchsttempo −18 %. Seitenführung 2,9·vmax·Haftung/s (Drift ab etwa 83 % mit vollem Einschlag). Reifen volle Haftung bis 35 % Restprofil, dann bis 0,22. Drift ab Schlupf 0,14 und 35 % Tempo, Boost nach Drift > 0,55 s.
+    - **Bande** (Grund für das frühere „Kleben“): Früher blieb das Auto bei einem Treffer stehen, prallte mit 1,55 zurück und konnte sich in die Bande hineindrehen. Jetzt: Die Lenkung dreht nie in eine Bande hinein. Beim Treffer wird nur der Anteil senkrecht zur Bande zurückgeworfen (Rückprall 0,3), entlang der Bande gleitet das Auto weiter (−8 %). Beim Schrammen richtet es sich an der Bande aus (6/s), und eine Überlappung wird entlang der Normalen herausgeschoben. `c.wall` zählt die Zeit in Kontakt.
+    - Auto gegen Auto bleibt in `index.html` (Impuls 0,85·Relativgeschwindigkeit, Drehimpuls 4·Aufprall, Schaden ab 30 % vmax), ebenso die Bremsspuren-Ebene `race.marks`.
+    - **Prüfstand** `node tools/drive_test.js [anderes-modul.js]`: Korridor und Oval ohne Browser; prüft Stand-Lenkung, Beschleunigung, Wendekreis, Drehung nach 1 s, Freikommen nach Bandentreffer (35°, 70 %), Kontaktzeit, Tempo danach, Schrammen, Oval-Runden und Bandenzeit. Mit einem zweiten Modul als Argument lassen sich zwei Stände vergleichen. Vor jeder Änderung an `drive.js` und danach laufen lassen.
   - Siegerbild: `winnerBox()` sucht per Binärsuche das größte Feld (Breite 1,15·q, Höhe 1,05·q + Knopfzeile) ohne Hindernispixel, möglichst mittig. `drawWinner()` zeichnet alles in dieses Feld (Clip), Konfetti in Feldkoordinaten. Die Knöpfe `.endrow` werden unten im Feld platziert und mitskaliert.
   - **Sound** (`SND`, `MUS`): `sndInit()` erzeugt den AudioContext beim Klick auf „Rennen starten!“ (Browser verlangen eine Nutzergeste). Kette: Quellen → Busse `music` 0,5 / `sfx` 0,55 / `eng` 0,16 (Motor-Obergrenze) → `master` (0 bei Ton aus) → Kompressor.
     - `raceEvent(type, c, mag)` ist der zentrale Ereignispunkt. Er erzeugt sofort die sichtbaren Effekte (`RC.parts`, `RC.fx` mit Ringen und Pops), legt das Ereignis in `RC.ev` ab und zählt es in `RC.stats`. Abklingzeiten je Auto: Drift 0,8 s, Treffer 0,15 s, Überholen 0,8 s.
@@ -442,6 +443,7 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
     - `info()` liefert JSON `{platform, shell, web, source, pending, publicUrl, updateUrl}`.
     - Dazu `restart()`, `setOrientation('landscape'|'portrait'|'auto')`, `setUpdateUrl(url)` und `exit()`.
     - Ab Hülle 2 (Android): `keys(true)` – Fernbedienung und Zurück gehen als `window.ObstacleKeys(name, action, repeat)` an die Seite (`name` wie `DPAD_LEFT`, `BACK`; `action` 0 = ab, 1 = auf; Lautstärke/Home bleiben beim System; nach jedem Seitenwechsel wieder aus). `touch(action, x, y)` – echter Finger-Druck in CSS-Pixeln (0 ab, 1 auf, 2 bewegen, 3 abbrechen).
+    - Ab Hülle 3 (Android): Bluetooth LE als reiner GATT-Baustein (`Ble.java`): `bleState()` ('1'/'off'/'0'), `bleScan(ms)`, `bleStopScan()`, `bleConnect(id, req)`, `bleDisconnect(id)`, `bleRead(id, svc, chr, req)`, `bleWrite(id, svc, chr, base64, mitAntwort, req)`, `bleNotify(id, svc, chr, an, req)`. Antworten kommen als `window.ObstacleBLE({t, …})` (`found`, `scanEnd`, `connected` mit Diensten und Merkmalen, `done`, `value`, `disconnected`, `error`). Aufträge je Gerät laufen nacheinander (Zeitlimit 8 s). Rechte: ab Android 12 BLUETOOTH_SCAN/CONNECT, davor Standort; gefragt wird bei der ersten Suche. `bleshim.js` (Web-App) baut daraus `navigator.bluetooth` mit eigener Geräteauswahl (filtert nach Dienst/Namensanfang, bedienbar mit TV-Zeiger, Zurück bricht ab). Der Lenkrad-Code in `index.html` bleibt unverändert; mit alter Hülle (< 3) zeigt die Lobby einen Hinweis auf App-Version 3.0.
     - Samsung/Tizen: zusätzlich `openPage('anleitung.html')` (Seitenwechsel über den Lader), `keys()` meldet Kanal-/Farb-/Medientasten an. Tasten kommen dort als normale `keydown`-Ereignisse (Tizen-keyCodes, Zurück = 10009).
     - **Grundsatz: Hüllen enthalten keine Bedienlogik.** Alles Verhalten steckt in der Web-App, damit es per Update kommt. Neue Hüllen-Funktionen nur als allgemeine Bausteine (Tasten, Touch, Seite, Beenden) und abwärtskompatibel: Die Web-App prüft mit `typeof ObstacleShell.x === 'function'`.
   - Fernbedienungs-Zeiger in der Web-App (`TVC`, `tvInit()` … `tvTouch()` in `index.html`), aktiv bei `platform` `android-tv` (mit `keys`) und `tizen`:
@@ -463,9 +465,11 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
     - Achtung: Das d8 aus build-tools 34 stürzt an den Klassendateien von JDK 21 ab (MethodParameters ohne Namen), deshalb build-tools 36.
   - Windows (`apps/windows`):
     - `ShellForm` ist ein randloses Vollbildfenster (F11 schaltet um, `--window` startet im Fenster). Kamera und Autoplay sind erlaubt; Browser-Kürzel wie Strg+R/W sind aus.
-    - Die mitgelieferte Kopie liegt in `web\` neben der exe, die Daten in `%LOCALAPPDATA%\ObstacleRacer`.
-    - Bauen (auch unter Linux): `apps/windows/build.sh` erzeugt `dist/ObstacleRacer-Windows.zip`.
-    - Updater-Test: `dotnet run --project apps/windows/tests`.
+    - **Eine portable exe** (`Portable.cs`): Die WebView2-Bibliotheken (Core, WinForms), die `WebView2Loader.dll` für x64/x86/arm64 und die Web-Kopie (`web.zip`, laut `manifest.json`) sind als Ressourcen eingebettet. `Program.Main` hängt zuerst einen `AssemblyResolve`-Handler an, der die Bibliotheken aus dem Speicher lädt. Die Lade-DLL wird nach `<Daten>\bin\<arch>` entpackt (`SetLoaderDllFolderPath`), die Web-Kopie nach `<Daten>\bundled\<Version>` (nur einmal je Version, ältere werden gelöscht).
+    - Datenordner: `ObstacleRacer-Daten` neben der exe (portabel, z. B. USB-Stick). Gibt es schon eine alte Installation in `%LOCALAPPDATA%\ObstacleRacer` (mit WebView2-Profil), wird die weiter genutzt, damit Strecken erhalten bleiben. Ist der exe-Ordner nicht beschreibbar, dient LocalAppData als Ausweichort.
+    - Voraussetzung bleibt die WebView2-Laufzeit (auf Windows 10/11 vorinstalliert).
+    - Bauen (auch unter Linux): `apps/windows/build.sh` erzeugt `dist/ObstacleRacer.exe` (~1,4 MB). `copy_web.py --zip` erzeugt die eingebettete Web-Kopie.
+    - Updater-Test: `dotnet run --project apps/windows/tests` (19 Prüfungen, davon 5 für das Entpacken aus den Ressourcen).
   - iOS (`apps/ios`):
     - `ShellViewController`: WKWebView, `LocalServer` (Network.framework, nur Loopback, Port 38217 ff.; startet nach dem Hintergrund neu), Kamera über `requestMediaCapturePermissionFor`.
     - Projekt mit XcodeGen (`project.yml`); die Web-Kopie packt `copy_web.py` als Build-Schritt ein.
@@ -621,9 +625,12 @@ Der ESP rechnet daraus das Motormoment (Anteile von −1…1, Summe begrenzt): `
   - Ältere Tests (Rennen, Abkürzungssperre, Vollbild, Einpassen, Streckenbau) laufen weiter; sie müssen jetzt zuerst „Neues Spiel starten“ antippen.
   - Bei kleiner Runde mit Schwierigkeit „Schwer“ passen nur wenige Kurven auf die Fläche.
   - Ist der beste Versuch ein Fehlschlag, kann seine rote Linie selbst verschlungen aussehen. Sie zeigt nur, wo es zu eng ist.
-- Am Handy aufrufbar unter https://claude.ai/artifact/9EKjEW1z5QpnULU2NFeeoe. Nach Änderungen muss das Artifact neu veröffentlicht werden (Slug `42a551e6-7b12-4ec1-9488-0230a6b8444d`, Dateien `index.html`, `anleitung.html`, `peerjs.min.js`, `qrcode.min.js`, `jsQR.min.js`, `manifest.json`, `fonts/bangers.css`, `fonts/bangers-latin.woff2`, `fonts/bangers-latin-ext.woff2`).
+- Am Handy aufrufbar unter https://claude.ai/artifact/9EKjEW1z5QpnULU2NFeeoe. Nach Änderungen muss das Artifact neu veröffentlicht werden (Slug `42a551e6-7b12-4ec1-9488-0230a6b8444d`, Dateien `index.html`, `drive.js`, `bleshim.js`, `anleitung.html`, `peerjs.min.js`, `qrcode.min.js`, `jsQR.min.js`, `manifest.json`, `fonts/bangers.css`, `fonts/bangers-latin.woff2`, `fonts/bangers-latin-ext.woff2`).
 
 ## Offene Punkte / Nächste Schritte
+- [ ] Fahrgefühl mit echten Spielern bewerten und gezielt in `drive.js` nachstellen (Prüfstand vorher und nachher laufen lassen)
+- [ ] Lenkrad am echten Android-TV (XGIMI Halo) mit App 3.0 testen: Rechteabfrage, Suche, Verbindung, Lenkwerte, Force Feedback, Wiederverbinden
+- [ ] Windows-exe auf einem echten Windows-PC testen (Start vom USB-Stick, Datenordner, Update)
 - [ ] Samsung-TV: auf dem echten Fernseher testen (Laden online/offline, Fernbedienung, Sound, Mehrspieler/WebRTC, Leistung)
 - [ ] **Kreativere Strecken bei „Schwer“** (Wunsch vom 2027-01-01): Der Generator soll von sich aus Streckenteile einbauen, etwa die Brücke (Achterschleife) oder Haarnadelkurven. Die Boxengasse nur, wenn man sie selbst eingefügt hat
 - [ ] Lenkrad mit echter Hardware testen (ESP32-C3 Super Mini): Verbindung in Chrome/Edge, Lenkgefühl, ggf. `WHEEL.LOCK` und Totzone anpassen. Getestet ist bisher nur mit einem nachgebildeten Web-Bluetooth-Gerät in Playwright

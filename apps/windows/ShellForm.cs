@@ -22,7 +22,7 @@ namespace ObstacleRacer
         const int StartWaitMs = 4000;
 
         readonly WebView2 web = new WebView2();
-        readonly string dataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ObstacleRacer");
+        readonly string dataDir = Portable.DataDir;   // neben der exe (portabel) oder %LOCALAPPDATA%\ObstacleRacer
         WebUpdater updater;
         WebUpdater.Active active;
         volatile string pending;
@@ -72,13 +72,19 @@ namespace ObstacleRacer
 
         async Task StartAsync()
         {
-            // WebView2Loader.dll liegt bei AnyCPU unter runtimes\win-<arch>\native – explizit setzen
-            var arch = System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture;
-            string rid = arch == System.Runtime.InteropServices.Architecture.Arm64 ? "win-arm64" : Environment.Is64BitProcess ? "win-x64" : "win-x86";
-            string loader = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "runtimes", rid, "native");
-            if (File.Exists(Path.Combine(loader, "WebView2Loader.dll")) && !File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "WebView2Loader.dll")))
-                try { CoreWebView2Environment.SetLoaderDllFolderPath(loader); } catch (Exception) { }
-            string bundled = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "web");
+            // WebView2Loader.dll und die Web-Kopie stecken in der exe und werden in den Datenordner entpackt
+            string bundled;
+            try
+            {
+                string loader = Portable.LoaderDir();
+                if (loader != null) CoreWebView2Environment.SetLoaderDllFolderPath(loader);
+                bundled = Portable.BundledDir();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, "ObstacleRacer konnte seine Dateien nicht entpacken:\n" + ex.Message + "\n\nDatenordner: " + dataDir, "ObstacleRacer", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                Close(); return;
+            }
             updater = new WebUpdater(Path.Combine(dataDir, "web"), bundled, PublicUrl, ShellVersion);
 
             // kurz auf ein Update warten, dann laden; längere Downloads laufen weiter und gelten beim nächsten Start

@@ -287,6 +287,8 @@ body.cstick .cpad .jzone{display:block}
 </div>
 <script src="peerjs.min.js"></script>
 <script src="qrcode.min.js"></script>
+<script src="drive.js"></script>
+<script src="bleshim.js"></script>
 <script>
 {
 'use strict';
@@ -781,7 +783,9 @@ function cancelLP() { if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; } }
 function startLP(fn) { cancelLP(); lpFired = false; lpTimer = setTimeout(() => { lpTimer = null; if (window.__tvGrab) return; lpFired = true; gesture = null; try { navigator.vibrate && navigator.vibrate(15); } catch (e) {} fn(); }, LONGPRESS); }
 function touched(o) { dirty = true; state.failTrack = null; if (o && o.piece && state.track) state.track = null; }
 
+let lastPtrType = 'mouse';
 cv.addEventListener('pointerdown', e => {
+  lastPtrType = e.pointerType || 'mouse';
   if (NET.role !== 'host') return;
   if (race) { if (race.phase === 'done') return; return; }
   if (e.button === 2) return;
@@ -875,6 +879,9 @@ cv.addEventListener('pointerup', endPointer);
 cv.addEventListener('pointercancel', endPointer);
 cv.addEventListener('contextmenu', e => {
   e.preventDefault(); if (state.drawFree || state.drawGuide || race || NET.role !== 'host') return;
+  // Bei Touch (auch dem eingespeisten Finger der TV-Fernbedienung) meldet der Browser langes Halten zusätzlich als
+  // contextmenu. Das Menü öffnet dort schon startLP() – und beim Greifen gar nicht. Nur Maus (Rechtsklick) zählt hier.
+  if (window.__tvGrab || lpFired || lastPtrType === 'touch' || lastPtrType === 'pen' || pointers.size) return;
   const p = pos(e), o = state.mode === 'edit' ? hitObject(p.x, p.y) : null;
   if (o) { state.selected = o; draw(); openObjectMenu(o, p); } else openMainMenu(p);
 });
@@ -2472,6 +2479,9 @@ function openLobby() {
         body.append(add);
       }
       const hint = document.createElement('div'); hint.className = 'hint'; hint.textContent = 'Symbol antippen wechselt die Steuerung. Gamepads erscheinen, sobald an ihnen eine Taste gedrückt wurde.'; body.append(hint);
+      if (!wheelOk() && SHELL && /^android/.test(SHELL.platform || '')) {   // alte Android-Hülle (< 3) ohne Bluetooth-Baustein
+        const h2 = document.createElement('div'); h2.className = 'hint'; h2.textContent = '🛞 Bluetooth-Lenkrad: braucht einmalig die App-Version 3.0 (die alte Hülle kann noch kein Bluetooth).'; body.append(h2);
+      }
       if (wheelOk()) {
         const wb = document.createElement('button'); wb.className = 'addp'; wb.textContent = '🛞 Lenkrad verbinden';
         wb.onclick = async e => { e.stopPropagation(); const w = await wheelConnect(); if (!w) return; const id = 'wh:' + w.id;
@@ -2847,69 +2857,23 @@ function botInput(c, dt) {
   const fwd = V.dot([c.vx, c.vy], [Math.cos(c.a), Math.sin(c.a)]);
   return { thr: fwd < vt ? 1 : 0, brk: fwd > vt * 1.08 + 2 ? 1 : 0, steer: clamp(da * 2.4, -1, 1) };
 }
-// Arcade-Fahrphysik im Stil klassischer Top-down-Racer (Micro Machines / Corner Cutters):
-// sofortiges Anfahren, direktes Einlenken über Drehrate, leichtes Übersteuern/Driften bei hohem Tempo,
-// federnde Banden und Zusammenstöße mit Drehimpuls, Bremsspuren.
+// Fahrphysik: steht komplett in drive.js (DRIVE). Hier nur die Anbindung an die Spielwelt (Untergrund, Banden, Effekte).
+function driveWorld() {
+  const RC = race; if (RC.W) return RC.W;
+  return RC.W = {
+    get vmax() { return race.vmax; }, get carL() { return race.carL; }, get carW() { return race.carW; }, get lapLen() { return race.lapLen; },
+    get dmgOn() { return race.dmgOn; }, get tireOn() { return race.tireOn; },
+    surf: surfAt, free: carFree,
+    event: (type, c, mag) => raceEvent(type, c, mag),
+    ffb: (c, side, mag) => ffbKick(c, side, mag),
+    puff: (c, x, y) => race.parts.push({ x: x + rnd(-2, 2), y: y + rnd(-2, 2), vx: rnd(-8, 8), vy: rnd(-8, 8), r: race.carW * 0.18, life: 0.4, t: 0, col: rgbOf(c.color) }),
+    sparks: (x, y) => { for (let k = 0; k < 4; k++) race.parts.push({ x, y, vx: rnd(-30, 30), vy: rnd(-30, 30), r: race.carW * 0.18, life: 0.35, t: 0, col: [255, 210, 63] }); },
+    skid: (c, prev, a) => skidMark(c, prev, a),
+  };
+}
 function stepCar(c, inp, dt) {
-  const RC = race, vmax = RC.vmax;
-  const surf = surfAt(c.x, c.y), grass = surf === 1;
-  const dmgF = race.dmgOn ? 1 - 0.35 * Math.min(1, c.dmg) : 1, tireF = race.tireOn ? c.tire : 1;
-  // Reifen bremsen nicht, sie nehmen nur Haftung: bis ~35 % Restprofil volle Haftung, darunter rutschen die Autos stark
-  if (c.boost > 0) c.boost -= dt;
-  const tg = clamp(tireF / 0.35, 0, 1), top = vmax * (grass ? 0.55 : 1) * dmgF * (c.bot ? c.skill : 1) * (c.boost > 0 ? 1.25 : 1), grip = (grass ? 0.6 : 1) * (0.22 + 0.78 * tg * tg);
-  let f = [Math.cos(c.a), Math.sin(c.a)];
-  let vf = c.vx * f[0] + c.vy * f[1];
-  // Lenken: Die Eingabe ist ein Lenkwinkel (c.st). Gedreht wird nur, wenn das Auto rollt: bei wenig Tempo
-  // wie ein echtes Auto proportional zum Tempo (fester Wendekreis), darüber volle Drehrate. Im Stand dreht nichts.
-  c.st = (c.st || 0) + (inp.steer - (c.st || 0)) * Math.min(1, 16 * dt);
-  c.thrIn = inp.thr || 0;
-  const spd = Math.abs(vf), sf = clamp(spd / (4.2 * RC.carL * 1.2), 0, 1) * (1 - 0.18 * clamp(spd / vmax, 0, 1));   // kleinster Wendekreis ≈ 1,2 Wagenlängen
-  const sdir = vf < 0 ? -1 : 1;
-  const wT = c.st * 4.2 * sf * sdir * (0.75 + 0.25 * grip);
-  c.w = (c.w || 0) + (wT - (c.w || 0)) * Math.min(1, 12 * dt);   // Drehimpuls (Stöße) klingt schnell ab
-  c.a += c.w * dt;
-  f = [Math.cos(c.a), Math.sin(c.a)]; const r = [-f[1], f[0]];
-  vf = c.vx * f[0] + c.vy * f[1]; let vl = c.vx * r[0] + c.vy * r[1];
-  const acc = vmax * 1.7 * (grass ? 0.6 : 1) * (c.boost > 0 ? 1.5 : 1), vf0 = vf;
-  if (inp.thr && !c.done) vf += acc * inp.thr * dt * (vf < 0 ? 2.5 : 1);
-  if (inp.brk && !c.done) { if (vf > 2) vf = Math.max(0, vf - vmax * 3 * inp.brk * dt); else vf = Math.max(-vmax * 0.4, vf - acc * 0.7 * inp.brk * dt); }
-  if (!inp.thr && !inp.brk || c.done) vf *= 1 - Math.min(1, (c.done ? 1.4 : grass ? 1.8 : 0.7) * dt);
-  if (vf > top) vf -= (vf - top) * Math.min(1, 3 * dt);
-  // Seitenführung: begrenzte Querkraft. Mit vollen Reifen nur leichtes Driften bei Vollgas und vollem Einschlag.
-  const latMax = vmax * 2.9 * grip * dt; vl -= Math.sign(vl) * Math.min(Math.abs(vl), latMax); vl *= Math.exp(-1.5 * grip * dt);
-  c.slip = Math.abs(vl) / vmax; c.slipS = vl / vmax;
-  c.accN = (c.accN || 0) + ((vf - vf0) / Math.max(dt, 1e-4) / (vmax * 1.7) - (c.accN || 0)) * Math.min(1, 10 * dt);
-  // Drift → nach einem ordentlichen Drift gibt es einen kurzen Boost (Auspuffflamme)
-  if (surf === 2 && c.slip > 0.14 && Math.abs(vf) > vmax * 0.35) { c.drift += dt; c.driftOff = 0; if (c.drift > 0.12 && c.drift - dt <= 0.12) raceEvent('drift', c);
-    c.dPuff = (c.dPuff || 0) - dt; if (c.dPuff <= 0) { c.dPuff = 0.05; RC.parts.push({ x: c.x - f[0] * RC.carL * 0.45 + rnd(-2, 2), y: c.y - f[1] * RC.carL * 0.45 + rnd(-2, 2), vx: rnd(-8, 8), vy: rnd(-8, 8), r: RC.carW * 0.18, life: 0.4, t: 0, col: rgbOf(c.color) }); } }
-  else if (c.drift > 0) { c.driftOff = (c.driftOff || 0) + dt; if (c.driftOff > 0.08) { if (c.drift > 0.55 && !c.done) { c.boost = 0.9; raceEvent('boost', c); } c.drift = 0; } }
-  c.vx = f[0] * vf + r[0] * vl; c.vy = f[1] * vf + r[1] * vl;
-  // Reifenverschleiß
-  const dist = Math.hypot(c.vx, c.vy) * dt;
-  if (race.tireOn && dist > 0) c.tire = Math.max(0, c.tire - dist * (grass ? 3.2 : 1) * (1 + 0.5 * Math.abs(c.st) * clamp(Math.abs(vf) / vmax, 0, 1) + 2 * c.slip) / (RC.lapLen * 4));
-  // Bremsspuren beim Driften / Vollbremsen auf Asphalt
-  const skid = surf === 2 && (c.slip > 0.2 || (inp.brk && vf > vmax * 0.5));
-  if (skid && c.lastSkid) skidMark(c, c.lastSkid, Math.min(1, c.slip * 2 + 0.25));
-  c.lastSkid = skid ? [[c.x - f[0] * RC.carL * 0.3 + r[0] * RC.carW * 0.42, c.y - f[1] * RC.carL * 0.3 + r[1] * RC.carW * 0.42], [c.x - f[0] * RC.carL * 0.3 - r[0] * RC.carW * 0.42, c.y - f[1] * RC.carL * 0.3 - r[1] * RC.carW * 0.42]] : null;
-  // Bewegen mit Bande
-  const nx = c.x + c.vx * dt, ny = c.y + c.vy * dt;
-  if (carFree(c, nx, ny, c.a)) { c.x = nx; c.y = ny; return; }
-  // Normale der Bande aus der Umgebung schätzen
-  let sx = 0, sy = 0; const rr = RC.carL * 0.7;
-  for (let k = 0; k < 16; k++) { const a = k / 16 * TAU, dx = Math.cos(a), dy = Math.sin(a); if (!passable(c, nx + dx * rr, ny + dy * rr)) { sx += dx; sy += dy; } }
-  const nl = Math.hypot(sx, sy); let nrm = nl > 0 ? [-sx / nl, -sy / nl] : V.norm([-c.vx, -c.vy]);
-  const vn = c.vx * nrm[0] + c.vy * nrm[1];
-  if (vn < 0) {
-    c.vx -= nrm[0] * vn * 1.55; c.vy -= nrm[1] * vn * 1.55; c.vx *= 0.85; c.vy *= 0.85;   // federnde Bande
-    const imp = -vn / vmax;
-    c.w = (c.w || 0) + Math.sign(V.cross(nrm, f) || 1) * imp * 6;                     // schräg angefahren → Auto dreht sich weg
-    if (imp > 0.08) ffbKick(c, Math.sign(V.cross(nrm, f) || 1), 0.35 + imp * 1.6);      // Aufprall: Lenkrad reißt mit
-    if (race.dmgOn && imp > 0.18) c.dmg = Math.min(1, c.dmg + (imp - 0.1) * 0.3);
-    if (imp > 0.15) raceEvent('hit', c, imp);
-    if (imp > 0.25) for (let k = 0; k < 4; k++) RC.parts.push({ x: nx, y: ny, vx: rnd(-30, 30), vy: rnd(-30, 30), r: RC.carW * 0.18, life: 0.35, t: 0, col: [255, 210, 63] });
-  }
-  c.lastSkid = null;
-  if (!carFree(c, c.x, c.y, c.a)) { c.x += nrm[0] * 1.2; c.y += nrm[1] * 1.2; }
+  c.thrIn = inp.thr || 0;   // für den Motorklang (Last)
+  DRIVE.step(c, inp, dt, driveWorld());
 }
 function skidMark(c, prev, a) {
   const RC = race, f = [Math.cos(c.a), Math.sin(c.a)], r = [-f[1], f[0]], g = RC.marks.getContext('2d');

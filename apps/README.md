@@ -8,7 +8,7 @@ Auch die Bedienung (Fernbedienungs-Zeiger, Scrollen, Greifen, Zurück, Beenden) 
 |---|---|---|
 | Android TV (z. B. XGIMI Halo) | `android-tv/dist/ObstacleRacer-AndroidTV.apk` | `android-tv/build.sh` oder Android Studio |
 | Android-Handy/-Tablet | `android-phone/dist/ObstacleRacer-Android.apk` | `android-phone/build.sh` oder Android Studio |
-| Windows 10/11 | `windows/dist/ObstacleRacer-Windows.zip` | `windows/build.sh` (.NET-SDK 8) |
+| Windows 10/11 | `windows/dist/ObstacleRacer.exe` (eine Datei, portabel) | `windows/build.sh` (.NET-SDK 8) |
 | iPhone/iPad | – (muss auf einem Mac gebaut werden) | `ios/`: `brew install xcodegen && xcodegen`, dann in Xcode |
 | Samsung Smart TV (Tizen, ab Modelljahr 2022) | `samsung-tv/dist/ObstacleRacer-SamsungTV-unsigniert.wgt` (muss mit deinem Samsung-Zertifikat signiert werden) | `samsung-tv/build.sh` |
 
@@ -21,7 +21,9 @@ Auch die Bedienung (Fernbedienungs-Zeiger, Scrollen, Greifen, Zurück, Beenden) 
    - Vom PC mit `adb install ObstacleRacer-AndroidTV.apk` (Netzwerk-Debugging in den Entwickleroptionen einschalten).
 3. ObstacleRacer erscheint in der App-Leiste (mit Banner).
 
-Ab Version 2.0 der TV-App muss sie nie wieder neu installiert werden. Ältere Versionen (1.x) funktionieren weiter, bekommen aber keine Verbesserungen an der Fernbedienung mehr.
+Ab Version 2.0 der TV-App kommen alle Verbesserungen an Spiel und Bedienung per Update. **Version 3.0** bringt einmalig Bluetooth für das Lenkrad dazu; wer kein Lenkrad nutzt, kann bei 2.0 bleiben. Installiert wird einfach über die alte Version (gleiche Signatur), Strecken bleiben erhalten.
+
+**Bluetooth-Lenkrad** (ab App 3.0): Rennen-Menü → *🛞 Lenkrad verbinden*. Beim ersten Mal fragt Android nach „Geräte in der Nähe“; bitte erlauben. Lenkrad einschalten, in der Liste auswählen. Bluetooth muss am Beamer eingeschaltet sein.
 
 **Bedienung mit der Fernbedienung** (Android TV und Samsung gleich)
 - **Steuerkreuz:** Zeiger bewegen (gedrückt halten = schneller)
@@ -39,7 +41,8 @@ Am besten spielt man mit Handys als Controller (QR-Code scannen) oder mit einem 
 Die APK öffnen und installieren („Unbekannte Apps installieren“ für Browser/Dateimanager erlauben). Beim ersten QR-Scan fragt die App nach der Kamera.
 
 ## Windows
-ZIP entpacken (z. B. nach `C:\Spiele\ObstacleRacer`) und `ObstacleRacer.exe` starten.
+`ObstacleRacer.exe` irgendwohin legen (Desktop, USB-Stick, `C:\Spiele`) und starten. Die Datei allein reicht, es wird nichts installiert.
+- Strecken und Einstellungen liegen im Ordner `ObstacleRacer-Daten` neben der exe. Wer die exe samt diesem Ordner kopiert, nimmt alles mit. (Gab es schon eine ältere Installation, nutzt die App weiter deren Daten in `%LOCALAPPDATA%\ObstacleRacer`.)
 - Die App läuft im Vollbild. **F11** schaltet zwischen Vollbild und Fenster um, **Alt+F4** beendet sie.
 - Voraussetzung ist die WebView2-Laufzeit; auf Windows 10/11 ist sie normalerweise schon da.
 - Beim ersten Start fragt Windows SmartScreen eventuell nach, weil die exe nicht signiert ist: *Weitere Informationen → Trotzdem ausführen*.
@@ -73,7 +76,7 @@ Samsung erlaubt eigene Apps nur im Entwicklermodus und nur mit einem Samsung-Zer
 Die Hülle lädt bei Netz immer die neueste Version von GitHub Pages und merkt sie sich für offline. Ohne Netz startet sie mit dem gemerkten oder mitgelieferten Stand. Strecke und Einstellungen bleiben dabei immer erhalten. Neu signieren und installieren musst du nur, wenn sich die Hülle selbst ändert; Samsung-Zertifikate laufen allerdings nach einiger Zeit ab, dann muss man einmal neu signieren.
 
 ## Was die Apps nicht können
-- **Bluetooth-Lenkrad:** Web Bluetooth gibt es in App-WebViews nicht. Das Lenkrad geht weiter in Chrome/Edge am PC.
+- **Bluetooth-Lenkrad:** geht in der Android-App ab Version 3.0 und im PC-Browser (Chrome/Edge). Nicht in der Windows-App, der iPhone-App und am Samsung-TV; deren WebViews haben kein Web Bluetooth, und die Hüllen haben dafür (noch) keinen Baustein.
 - **Mehrspieler ohne Internet:** Die Verbindungsvermittlung läuft über den öffentlichen PeerJS-Server.
 - **Samsung:** Ob Mehrspieler (WebRTC) und Sound auf dem Fernseher laufen, ist ungetestet; Tizen unterstützt WebRTC nicht auf allen Modellen. Am sichersten ist der Samsung-TV als Anzeige mit Gamepad oder Tastatur.
 
