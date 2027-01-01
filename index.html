@@ -4436,6 +4436,7 @@ homeInit();
    „✕“ blendet die Empfehlung auf diesem Gerät dauerhaft aus. */
 (function appHint() {
   if (SHELL) return;
+  try { if (window.top !== window) return; } catch (e) { return; }   // eingebettet (z. B. Artifact-Ansicht): dort sind Downloads gesperrt
   try { if (localStorage.getItem('obstacleracer.appHint') === 'no') return; } catch (e) {}
   const ua = navigator.userAgent, RAW = 'https://github.com/flo199213/ObstacleRacer/raw/main/apps/';
   const tv = /Android/i.test(ua) && /\bTV\b|AFT|BRAVIA|XGIMI|Leanback|GoogleTV|SMART-TV|Android TV/i.test(ua);
@@ -4447,7 +4448,7 @@ homeInit();
   else if (ios) h = { t: '🍎 iPhone / iPad', d: 'Eine direkt installierbare App gibt es für iOS nicht (Apple erlaubt das nur über den App Store oder am Mac gebaut). Tipp: Teilen → „Zum Home-Bildschirm“ startet das Spiel wie eine App.', url: null };
   if (!h) return;
   const box = document.getElementById('hApp');
-  box.innerHTML = `<button class="x" aria-label="Ausblenden">✕</button><b>${h.t}</b>${h.d}` + (h.url ? `<br><a class="dl" href="${h.url}" target="_blank" rel="noopener" download>⬇ ${h.btn}</a><small>${h.n}</small>` : '');
+  box.innerHTML = `<button class="x" aria-label="Ausblenden">✕</button><b>${h.t}</b>${h.d}` + (h.url ? `<br><a class="dl" href="${h.url}" target="_blank" rel="noopener">⬇ ${h.btn}</a><small>${h.n}</small>` : '');
   box.querySelector('.x').onclick = e => { e.stopPropagation(); box.classList.add('hidden'); try { localStorage.setItem('obstacleracer.appHint', 'no'); } catch (x) {} };
   box.classList.remove('hidden');
 })();
