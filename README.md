@@ -217,6 +217,21 @@ von oben im Comic-Stil** generiert.
       - Verzögerung Eingabe → Drehung 83 ms (vorher ~135 ms). Beste Runde 8,9 s, schneller als der Bot auf Mittel (~11 s).
       - **Aussetzer:** Auch der vierte kam 45 ms nach dem Sprung des Gases auf 255. Über alle drei Aufzeichnungen (166 Sprünge auf 255 in 127 s): Von 42 schnellen Durchzügen (≥ 70 in 30 ms) endeten 3 im Aussetzer, von 124 langsamen 1. Zufällig läge ein Sprung nur mit ~9 % Wahrscheinlichkeit so kurz vor einer Pause, bei 4 von 4 Pausen also praktisch ausgeschlossen. **Die Ursache liegt im Lenkrad:** Der Abzug schlägt an den Anschlag → Wackelkontakt/Spannungseinbruch oder Firmware-Fehler bei Vollausschlag.
       - Wächter jetzt nach 0,6 s (Prüfung alle 100 ms). In keiner Aufzeichnung gab es eine normale Pause über 150 ms. `rec_analyze.js` zeigt das Gas vor jeder Pause.
+    - **Vierte Aufzeichnung, Lenkrad-Testseite, tempoabhängige Lenkung (v7.10):**
+      - **Aussetzer:** Der Nutzer vermutet, dass das Vollgas eine Folge des Abbruchs ist, nicht die Ursache. Die Daten stützen das: Im selben Moment, in dem das Gas auf 255 springt, springt auch der Lenkwinkel um 12–16° in einer einzigen Meldung (15 ms). Das sind in jeder Aufzeichnung die größten Winkelsprünge überhaupt; normal sind höchstens ~8° (99,9 %). Beide Sensoren spinnen also gleichzeitig, ~45 ms bevor das Lenkrad verstummt: ein elektrischer Einbruch (Versorgung/Masse, evtl. durch den FFB-Motor), kein Bedienfehler.
+      - **Testseite `lenkrad.html`** (Wunsch des Nutzers: „die Werte als fortlaufende Kurven, um die Aussetzer grafisch zu sehen und das Problem zu isolieren“). Erreichbar im Dialog „Controller verbinden“ → „📈 Lenkrad-Test“.
+        - Kurven für Winkel, Gas, Bremse, Tasten und Meldungsabstand; Fenster 5–60 s; anhalten und zurückblättern.
+        - Automatisch markiert: Pausen > 100 ms (rot), Sprünge > 10° bzw. Pedal > 120 in einer Meldung (orange), Nummernlücken, Abbrüche.
+        - Vergrößerung des letzten Aussetzers (1 s davor, jede Meldung ein Punkt).
+        - Force-Feedback-Schalter (aus / Kraft 0 / Feder leicht–stark / Rubbeln / Stoß je Sekunde / wie im Rennen), um die Motorlast als Ursache zu prüfen.
+        - Wächter wie im Spiel (0,6 s, Schonfrist 1,5 s nach dem Verbinden), Markierung mit der Leertaste.
+        - Speichern als `obstacleracer-lenkradtest-….json` (Tabellen `w`, `e`, `x`).
+        - Nutzt `bleshim.js` und läuft damit auch in den Apps (Windows 2.x, Android 3.x) und in Chrome/Edge.
+      - **Schlangenlinien:** Auf Geraden (Radius > 15 WL, > 60 % Tempo) drehte das Auto im Mittel mit 1,23 rad/s hin und her (nötig ≈ 0); die Lenkung lag im Mittel bei 0,36. Bei Höchsttempo ergaben 18° Lenkrad 0,69 rad/s, voller Einschlag einen Radius von 2,0 WL, also viel zu scharf. Maßnahme, wie in Arcade-Rennspielen üblich (tempoabhängige Lenkung):
+        - `yawHighSpeedCut` 0,18 → 0,5 mit Verlauf `yawCutPow` 1,5: bei mittlerem Tempo fast volle Lenkung, bei Höchsttempo halbe.
+        - Für analoge Eingaben `steerExpo` 0,35 · Tempo: um die Mitte feinfühliger, voller Einschlag bleibt voll.
+        - Ergebnis bei Höchsttempo: 18° Lenkrad → 0,28 rad/s (2,5-mal ruhiger), voller Einschlag → Radius 3,2 WL. Enge Kurven (1,8–2,3 WL) gehen bis ~85 % Tempo. Einlenken analog 67 ms.
+      - Bots sind dadurch ~12 % langsamer (Mittel 36–39 s statt 33 s). Bewusst so gelassen: Der Nutzer ist deutlich schneller als der Mittel-Bot (8,9 gegen ~11 s pro Runde).
     - **Lenkrad in der Windows-App:** WebView2 hat kein Web Bluetooth. Die Windows-Hülle bekommt deshalb denselben allgemeinen Bluetooth-Baustein wie Android (Hülle 2). Einmal die exe ersetzen; sie bleibt eine einzige portable Datei.
 
 ## Entscheidungen
@@ -426,7 +441,7 @@ Alles steht in `index.html`, gegliedert in Abschnitte mit `/* ---------- … ---
     - Werte: Höchsttempo `vmax = 6,5·hw0`/s, Rasen 55 %, Schaden bis −35 %. Beschleunigung 1,7 vmax/s, Bremse 3, rückwärts bis 0,4. Drehrate bis 4,2 rad/s, proportional zum Tempo bis zum kleinsten Wendekreis 0,6 Wagenlängen, bei Höchsttempo −18 %. Seitenführung 2,9·vmax·Haftung/s (Drift ab etwa 83 % mit vollem Einschlag). Reifen volle Haftung bis 35 % Restprofil, dann bis 0,22. Drift ab Schlupf 0,14 und 35 % Tempo, Boost nach Drift > 0,55 s.
     - **Bande** (Grund für das frühere „Kleben“): Früher blieb das Auto bei einem Treffer stehen, prallte mit 1,55 zurück und konnte sich in die Bande hineindrehen. Jetzt: Die Lenkung dreht nie in eine Bande hinein. Beim Treffer wird nur der Anteil senkrecht zur Bande zurückgeworfen (Rückprall 0,3), entlang der Bande gleitet das Auto weiter (−8 %). Beim Schrammen richtet es sich an der Bande aus (6/s), und eine Überlappung wird entlang der Normalen herausgeschoben. `c.wall` zählt die Zeit in Kontakt.
     - Auto gegen Auto bleibt in `index.html` (Impuls 0,85·Relativgeschwindigkeit, Drehimpuls 4·Aufprall, Schaden ab 30 % vmax), ebenso die Bremsspuren-Ebene `race.marks`.
-    - **Prüfstand** `node tools/drive_test.js [anderes-modul.js]`: Korridor und Oval ohne Browser; prüft Stand-Lenkung, Beschleunigung, Höchsttempo bei Vollgas (97–103 %), Dauertempo bei Halbgas (60–90 %), Einlenkzeit Tastatur gegen analog, Wendekreis, Drehung nach 1 s, Freikommen nach Bandentreffer (35°, 70 %), Kontaktzeit, Tempo danach, Schrammen, Oval-Runden und Bandenzeit. Mit einem zweiten Modul als Argument lassen sich zwei Stände vergleichen. Vor jeder Änderung an `drive.js` und danach laufen lassen.
+    - **Prüfstand** `node tools/drive_test.js [anderes-modul.js]`: Korridor und Oval ohne Browser; prüft Stand-Lenkung, Beschleunigung, Höchsttempo bei Vollgas (97–103 %), Dauertempo bei Halbgas (60–90 %), Einlenkzeit Tastatur gegen analog (bis 63 % der erreichten Drehrate), Drehrate bei Höchsttempo mit vollem Einschlag (1,6–2,6 rad/s) und mit 18° Lenkrad (< 0,35 rad/s), Wendekreis, Drehung nach 1 s, Freikommen nach Bandentreffer (35°, 70 %), Kontaktzeit, Tempo danach, Schrammen, Oval-Runden und Bandenzeit. Mit einem zweiten Modul als Argument lassen sich zwei Stände vergleichen. Vor jeder Änderung an `drive.js` und danach laufen lassen.
   - Siegerbild: `winnerBox()` sucht per Binärsuche das größte Feld (Breite 1,15·q, Höhe 1,05·q + Knopfzeile) ohne Hindernispixel, möglichst mittig. `drawWinner()` zeichnet alles in dieses Feld (Clip), Konfetti in Feldkoordinaten. Die Knöpfe `.endrow` werden unten im Feld platziert und mitskaliert.
   - **Sound** (`SND`, `MUS`): `sndInit()` erzeugt den AudioContext beim Klick auf „Rennen starten!“ (Browser verlangen eine Nutzergeste). Kette: Quellen → Busse `music` 0,5 / `sfx` 0,55 / `eng` 0,16 (Motor-Obergrenze) → `master` (0 bei Ton aus) → Kompressor.
     - `raceEvent(type, c, mag)` ist der zentrale Ereignispunkt. Er erzeugt sofort die sichtbaren Effekte (`RC.parts`, `RC.fx` mit Ringen und Pops), legt das Ereignis in `RC.ev` ab und zählt es in `RC.stats`. Abklingzeiten je Auto: Drift 0,8 s, Treffer 0,15 s, Überholen 0,8 s.
@@ -647,6 +662,12 @@ Der ESP rechnet daraus das Motormoment (Anteile von −1…1, Summe begrenzt): `
   - Beitreten per Code, Spieler erscheint in der Lobby, Rennstart erreicht das Handy, Gas und Lenken per Touch steuern das Auto auf dem Host.
   - Zustandsbilder im Abstand von 16,7 ms; die Handy-Position weicht nur wenige Pixel (≈ 35 ms Puffer) vom Host ab.
   - Kicken, Umbenennen, Beitritt während des Rennens („pending“ beim Host, Zuschauen am Handy, danach in der Liste), Verbindungsabbruch mit automatischem Wiederverbinden (Auto bleibt), Neuladen des Hosts (Handy kommt von selbst zurück), Ergebnisbild am Handy.
+  - Version 7.10: Lenkrad-Testseite und tempoabhängige Lenkung (Anforderung 36). Getestet:
+    - Prüfstand 15/15; die alte Physik fällt bei beiden neuen Lenkprüfungen durch (3,46 rad/s bzw. 0,69 rad/s).
+    - Testseite mit nachgebildetem Lenkrad (Sinus-Lenkung/-Gas, dann Sprung und Stille ohne Abbruchmeldung): Der Sprung wird orange markiert, der Wächter trennt nach 0,7 s und verbindet neu. Die Pause (1,7 s) wird gezählt, die Vergrößerung zeigt sie. Force Feedback wird gesendet (~33/s); Speichern über `saveFile`. Erreichbar aus dem Controller-Dialog.
+    - Bots (3 Runden, nur Bots): Leicht 43 s, Mittel 36–39 s, Schwer 31–32 s.
+    - Regressionstests bestehen.
+  - Version 7.9.2: dritte Aufzeichnung ausgewertet (Rasen 27 → 17 %), Wächter nach 0,6 s, `rec_analyze.js` zeigt das Gas vor Pausen.
   - Version 7.9.1: Handy-Layout.
     - Abstand zwischen „App beenden“ und dem Beitreten-Formular (`.hexit` unten 18 px).
     - Zahlenfelder in der Lobby: Wird es zu eng, rutschen die Knöpfe unter den Text (`.opt` mit `flex-wrap`), statt ihn zu überdecken; weiche Trennung in „Boxen­stopp“.
@@ -721,7 +742,9 @@ Der ESP rechnet daraus das Motormoment (Anteile von −1…1, Summe begrenzt): `
 - [ ] Fahrgefühl mit echten Spielern bewerten und gezielt in `drive.js` nachstellen (Prüfstand vorher und nachher laufen lassen)
 - [ ] **Lenkrad-Aussetzer klären:** Der Nutzer fährt mit der Windows-App (exe 2.0) und „Aufzeichnen“; Aufzeichnungen mit `tools/rec_analyze.js` auswerten. Dann Ursache beheben (Firmware sendet nur bei Änderung? Windows staut Meldungen? Force Feedback?) und Fahrgefühl in `drive.js` nachstellen
 - [x] Windows-App 2.0 auf echtem Windows: Start, Bluetooth-Suche, Lenkrad und Speichern der Aufzeichnung funktionieren (Aufzeichnung des Nutzers vom 01.01.2027)
-- [ ] **Lenkrad-Hardware:** Aussetzer beim ruckartigen Durchziehen des Gas-Abzugs bis zum Anschlag (belegt über 3 Aufzeichnungen, siehe Anforderung 36, v7.9.2). Test im Stand, Reset-Grund des ESP (`esp_reset_reason()`), Verkabelung/Stromversorgung am Abzug prüfen
+- [ ] **Lenkrad-Hardware mit `lenkrad.html` eingrenzen:** wild lenken und Gas geben, Force Feedback aus ↔ stark vergleichen. Kommen die Aussetzer nur mit FFB, ist es die Motor-Stromversorgung; Sprünge (orange) direkt vor Pausen (rot) zeigen den elektrischen Einbruch
+- [ ] Fahrgefühl der tempoabhängigen Lenkung (v7.10) mit neuer Aufzeichnung prüfen: Drehrate auf Geraden (vorher 1,23 rad/s), Rasenanteil
+- [ ] **(alt) Lenkrad-Hardware:** Aussetzer beim ruckartigen Durchziehen des Gas-Abzugs bis zum Anschlag (belegt über 3 Aufzeichnungen, siehe Anforderung 36, v7.9.2). Test im Stand, Reset-Grund des ESP (`esp_reset_reason()`), Verkabelung/Stromversorgung am Abzug prüfen
 - [x] Nach dem neuen Antrieb (v7.9) erneut mit dem Lenkrad aufgezeichnet: Rasen 27 → 17 %, kein Übertempo mehr
 - [ ] (alt) Nach dem neuen Antrieb (v7.9) erneut mit dem Lenkrad aufzeichnen: Rasenanteil, Kurventempo, Anschlag-Anteil vergleichen (Ziel: Rasen deutlich < 25 %); ggf. `WHEEL.LOCK` oder `thrCurve` nachstellen
 - [x] Windows-App 2.1: Der schnelle Takt greift (15 ms statt 60 ms)
