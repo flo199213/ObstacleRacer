@@ -83,8 +83,8 @@
       if (st === '0') { rej(err('NotFoundError', 'Dieses Gerät hat kein Bluetooth LE.')); return; }
       if (st === 'off') { rej(err('NotFoundError', 'Bluetooth ist ausgeschaltet – bitte in den Einstellungen einschalten.')); return; }
       var seen = {}, all = {}, nAll = 0, showAll = false, box = document.createElement('div'), done = false;
-      box.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;font:600 16px system-ui,sans-serif';
-      box.innerHTML = '<div style="background:#222;color:#fff;border:3px solid #ffd23f;border-radius:14px;padding:16px 18px;min-width:min(420px,86vw);max-width:92vw">' +
+      box.style.cssText = 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:10000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;font:600 16px system-ui,sans-serif';
+      box.innerHTML = '<div style="background:#222;color:#fff;border:3px solid #ffd23f;border-radius:14px;padding:16px 18px;min-width:420px;min-width:min(420px,86vw);max-width:92vw">' +
         '<div style="font-size:20px;margin-bottom:8px">Lenkrad verbinden</div><div data-s style="opacity:.8;margin-bottom:10px">Suche läuft … Lenkrad einschalten.</div>' +
         '<div data-l style="display:flex;flex-direction:column;gap:8px;max-height:50vh;overflow:auto"></div>' +
         '<div data-h style="display:none;margin-top:10px;padding:8px 10px;border-radius:10px;background:#333;font-weight:400;font-size:14px;line-height:1.4"></div>' +

@@ -81,7 +81,7 @@
   // 1. Untergrund
   function surface(c, inp, W) {
     const s = W.surf(c.x, c.y), grass = s === 1;
-    const dmgF = W.dmgOn ? 1 - P.dmgTopLoss * Math.min(1, c.dmg || 0) : 1, tireF = W.tireOn ? (c.tire ?? 1) : 1;
+    const dmgF = W.dmgOn ? 1 - P.dmgTopLoss * Math.min(1, c.dmg || 0) : 1, tireF = W.tireOn ? ((c.tire != null ? c.tire : 1)) : 1;
     const tg = clamp(tireF / P.tireGood, 0, 1), boost = c.boost > 0;
     return {
       s, grass,
@@ -141,7 +141,7 @@
       if (c.driftOff > P.driftEndGap) { if (c.drift > P.driftBoostMin && !c.done) { c.boost = P.boostTime; W.event('boost', c, 1); } c.drift = 0; }
     }
     const v = Math.hypot(vf, vl), dist = v * dt;
-    if (W.tireOn && dist > 0) c.tire = Math.max(0, (c.tire ?? 1) - dist * (S.grass ? 3.2 : 1) * (1 + 0.5 * Math.abs(c.st || 0) * clamp(Math.abs(vf) / W.vmax, 0, 1) + 2 * c.slip) / (W.lapLen * 4));
+    if (W.tireOn && dist > 0) c.tire = Math.max(0, (c.tire != null ? c.tire : 1) - dist * (S.grass ? 3.2 : 1) * (1 + 0.5 * Math.abs(c.st || 0) * clamp(Math.abs(vf) / W.vmax, 0, 1) + 2 * c.slip) / (W.lapLen * 4));
     const skid = S.s === 2 && (c.slip > 0.2 || ((inp.brk || 0) && vf > W.vmax * 0.5));
     const pts = skid ? [[c.x - f[0] * W.carL * 0.3 + r[0] * W.carW * 0.42, c.y - f[1] * W.carL * 0.3 + r[1] * W.carW * 0.42],
                         [c.x - f[0] * W.carL * 0.3 - r[0] * W.carW * 0.42, c.y - f[1] * W.carL * 0.3 - r[1] * W.carW * 0.42]] : null;

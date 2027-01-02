@@ -61,7 +61,7 @@ Mit einer kostenlosen Apple-ID läuft die App 7 Tage, danach muss man sie erneut
 ## Samsung Smart TV (Tizen)
 Samsung erlaubt eigene Apps nur im Entwicklermodus und nur mit einem Samsung-Zertifikat, das an deinen Fernseher gebunden ist. Das Signieren muss deshalb bei dir passieren; einmal eingerichtet, ist es schnell erledigt.
 
-**Voraussetzung:** Fernseher ab Modelljahr 2022 (Tizen 6.5 oder neuer). Ältere Modelle haben einen zu alten Browser-Kern für die Web-App.
+**Voraussetzung:** Fernseher ab Modelljahr 2019 (Tizen 5.0 oder neuer, Browser-Kern Chromium 63+). Auf dem Computer mit Chromium 63 und 76 getestet, auf einem echten Fernseher noch nicht.
 
 1. **Entwicklermodus am Fernseher:** *Apps* öffnen, auf der Fernbedienung nacheinander **1 2 3 4 5** drücken, *Developer mode* auf **On** stellen, die IP-Adresse deines PCs eintragen, Fernseher aus- und wieder einschalten.
 2. **Tizen Studio am PC** installieren (kostenlos, developer.samsung.com → Tizen Studio). Im *Package Manager* unter *Extension SDK* die **Samsung TV Extensions** installieren.

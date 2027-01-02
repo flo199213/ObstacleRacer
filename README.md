@@ -2,7 +2,7 @@
 
 > Zentrales Projektgedächtnis. Eine neue Session muss allein mit dieser Datei weiterarbeiten können.
 > Aufbau: erst **Arbeitsweise** (wie man hier baut, testet, veröffentlicht), dann **was das Spiel kann**, dann **wie es gebaut ist**,
-> am Ende **Entscheidungen, Versionen, offene Punkte**. Aktueller Stand: **Version 7.22** (2027-01-02).
+> am Ende **Entscheidungen, Versionen, offene Punkte**. Aktueller Stand: **Version 7.23** (2027-01-02).
 
 - Spielen im Browser: https://flo199213.github.io/ObstacleRacer/ (GitHub Pages, Branch `main`, Wurzelordner)
 - Vorschau als Artifact (am Handy testbar): https://claude.ai/artifact/9EKjEW1z5QpnULU2NFeeoe
@@ -61,14 +61,28 @@ apps/android-tv/build.sh; apps/android-phone/build.sh; apps/windows/build.sh; ap
 geänderte Dateien (meist `index.html`, `manifest.json`). **Zuletzt Version `1798860511-ccb4` (v7.22).** Im Artifact sind Downloads
 gesperrt; die App-Empfehlung erscheint dort deshalb nicht.
 
-### 2.4 Grundsatz App-Hüllen (Vorgabe des Nutzers)
+### 2.4 Browser-Kompatibilität (wichtig für Fernseher)
+Samsung-Fernseher haben alte Chromium-Versionen (Tizen 5.0 = 63, 5.5 = 69, 6.0 = 76, 6.5 = 85). Bis v7.22 stand ein `??` im Code:
+Chromium < 80 verwirft dann das **ganze** Skript → schwarzes Bild mit leerem Vollbild-Knopf. Regeln seit v7.23:
+- JavaScript höchstens ES2018: kein `??`, kein `?.`, kein `??=`/`||=`; keine APIs jünger als Chromium 63 (z. B. `.at()`, `replaceAll`,
+  `structuredClone`); `flat`/`flatMap` werden am Anfang von `index.html` nachgerüstet.
+- CSS: kein `inset` (top/right/bottom/left schreiben); vor jedes `clamp()`/`min()`/`max()` einen festen Ersatzwert
+  (`font-size:22px;font-size:clamp(…)`), sonst fällt die Angabe weg. `gap` bei Flexbox fehlt unter Chromium 84 (nur Optik).
+- Fremdbibliotheken einmal herunterrechnen: `npx esbuild datei.js --target=chrome63 --minify --legal-comments=inline` (so bei `peerjs.min.js`, `jsQR.min.js`).
+- `python3 tools/make_manifest.py` warnt bei `??`, `?.` und `inset`.
+- Test mit alten Chromium-Versionen: Snapshots von `storage.googleapis.com/chromium-browser-snapshots/Linux_x64/<rev>/chrome-linux.zip`
+  (r508578 = Chromium 63, braucht `libgconf-2-4` aus Ubuntu 22.04 per `dpkg -x` + `LD_LIBRARY_PATH`; r665006 = Chromium 76).
+  Playwright spricht deren Protokoll nicht: über rohes CDP steuern (WebSocket, `Runtime.evaluate`, `Page.captureScreenshot`) oder
+  `chrome --headless --screenshot=… --virtual-time-budget=4000 URL`.
+
+### 2.5 Grundsatz App-Hüllen (Vorgabe des Nutzers)
 Hüllen werden **einmal** installiert und nie wieder. Alles Verhalten steckt in der Web-App und kommt per Update. Neue Hüllen-Funktionen
 nur als **allgemeine, abwärtskompatible Bausteine** (Tasten, Touch, Bluetooth LE, Vibration, Datei speichern …); die Web-App prüft mit
 `typeof ObstacleShell.x === 'function'`. Ist ein Hüllen-Update unvermeidbar, dem Nutzer ehrlich sagen, warum.
 
 ---
 
-## 3. Funktionsumfang (Stand 7.22)
+## 3. Funktionsumfang (Stand 7.23)
 
 ### 3.1 Einrichten
 - **Plattform:** reine Browser-App, Hauptdatei `index.html` (Vanilla JS, Canvas 2D, keine Build-Schritte), läuft offline und am Handy.
@@ -229,7 +243,7 @@ Rennen, Handy und Steuerung. Einmaliger Stand (etwa Version 6.5); wird nicht aut
 | Android-Handy | `apps/android-phone/dist/ObstacleRacer-Android.apk` | 4 (App 4.0, versionCode 4) |
 | Windows 10/11 | `apps/windows/dist/ObstacleRacer.exe` (eine portable Datei) | 2 (Dateiversion 2.1.0) |
 | iPhone/iPad | nur auf einem Mac mit Xcode baubar | 2 |
-| Samsung Smart TV (Tizen ≥ 6.5) | `apps/samsung-tv/dist/ObstacleRacer-SamsungTV-unsigniert.wgt` | Lader 1 |
+| Samsung Smart TV (Tizen ≥ 5.0, Chromium ≥ 63) | `apps/samsung-tv/dist/ObstacleRacer-SamsungTV-unsigniert.wgt` | Lader 1 |
 
 - Leere Hülle im Vollbild; beim Start höchstens 4 s Update-Prüfung gegen GitHub Pages (nur geänderte Dateien), offline mitgelieferte Kopie.
   Dauert ein Update länger, gilt es beim nächsten Start („Update bereit – jetzt neu starten“).
@@ -496,6 +510,7 @@ ESP: `Kraft·(Mitte − Winkel/max) − Dämpfung·Lenkgeschwindigkeit + Rubbeln
 | 7.14 | Schießen/Öl/Geschenke/Dreher, App-Empfehlung, iOS-Hülle 2 (Vibration) |
 | 7.15 | Joysticks wirklich Standard (`cmode2`), Android-Hülle 4 (Vibration), Wiesen teilen statt entfernen |
 | 7.16–7.16.1 | „Falsche Richtung“ am Handy, Handy-Vibration stärker, Vibrationsschalter wieder entfernt |
+| 7.23 | Läuft auf älteren Fernsehern (Samsung Tizen 5/6, Chromium 63–79): kein `??`, CSS-Ersatzwerte, PeerJS/jsQR herabgerechnet, Warnung in `make_manifest.py` |
 | 7.22 | Zufallswinkel ±2° beim Abprallen, Standardwerte Boxenstopp 1 s / Totalschaden 3 s |
 | 7.21 | Eingeschränkt = ±30°, normal = max. Winkel des Lenkrads; `lenkrad.html` zeigt/stellt die Lenkung ein und protokolliert jeden Tastendruck |
 | 7.20 | Lenkrad-Empfindlichkeit normal/eingeschränkt (voller Einschlag bei 90° bzw. 45°) |

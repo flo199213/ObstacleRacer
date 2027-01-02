@@ -1,24 +1,24 @@
 {
  "app": "ObstacleRacer",
  "format": 1,
- "version": "321e2d37bdd4",
+ "version": "3576f472067c",
  "minShell": 1,
  "entry": "index.html",
  "files": [
   {
    "path": "anleitung.html",
-   "sha256": "f50cf9cd399e83aa13725c150015f20b9ec9211374e2888fcc96a8eca09b9f30",
-   "size": 71980
+   "sha256": "671088c35c5eb72b7f76549a1ba81192e09f4bea12dbc3359e2988a0c6f1e462",
+   "size": 72319
   },
   {
    "path": "bleshim.js",
-   "sha256": "12d73fd744dbf9b2400fbdb7c4856184217ad93a4758212a72ce00051ce0f031",
-   "size": 13136
+   "sha256": "2e944ae5019157945dd016b041ff1098a8e09b270de092c90a38ef6d325b6a0e",
+   "size": 13174
   },
   {
    "path": "drive.js",
-   "sha256": "5ae59d167ea62f81ade09701daa579890eaa5c24064b6ecfb39d682b7669a48d",
-   "size": 13233
+   "sha256": "78d68b9991397a3b2b5f474e369a835ad6870857f70c63b502ed20fe508b5bff",
+   "size": 13267
   },
   {
    "path": "fonts/bangers-latin-ext.woff2",
@@ -37,23 +37,23 @@
   },
   {
    "path": "index.html",
-   "sha256": "2a92999d7ff36a1b35681afd2f7a159093074f28df90064c97cbb96aef22eadc",
-   "size": 366268
+   "sha256": "6ba299a40d522b9c108c2fad24aedc580febdf6eb0592e630fe05d905c090e6d",
+   "size": 367893
   },
   {
    "path": "jsQR.min.js",
-   "sha256": "450040edad5640e9576c8927f680798c64218535518968e96d44a40b66e98392",
-   "size": 130589
+   "sha256": "7d6fe66f43088328d89b4dac5b6d3970c68301ff24acde23b93a2ea863581db6",
+   "size": 130600
   },
   {
    "path": "lenkrad.html",
-   "sha256": "e64b25f994c4527b250eab96be0bf072fb1b86e5e86bab11c741ba9c59cf0663",
-   "size": 20530
+   "sha256": "bbdb2765d5c16b9f386e84ce81f0afcadc74d27cf024a92aaf164e1e249f6001",
+   "size": 20556
   },
   {
    "path": "peerjs.min.js",
-   "sha256": "9807b682c1c8fd0757f6e9c9ebf4abae02f04d7fb7f2479fc97f80de0d888fb1",
-   "size": 87054
+   "sha256": "7c5350acc71c9faba7bb2e80b54f5979e915df1758b2b68b8b1befcefb721c1d",
+   "size": 86658
   },
   {
    "path": "qrcode.min.js",
@@ -62,8 +62,8 @@
   },
   {
    "path": "rec.js",
-   "sha256": "d13564748ccb749513c48fbd20c39659e4258a1f457ec2ba87dc4ba97fa6d311",
-   "size": 5797
+   "sha256": "af34e4b92829c81a9b420a02d3cf7c9b991ccea08474c0a622d94b3d966c3fae",
+   "size": 5815
   }
  ]
 }

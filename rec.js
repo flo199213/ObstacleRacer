@@ -44,7 +44,7 @@
         if (c.bot && frameN % 6) return;
         const inp = c.lastInp || {};
         REC.push('f', [t, r3(race.clock), i, r1(c.x), r1(c.y), r3(c.a), r1(c.vx), r1(c.vy), r3(c.w || 0), r3(inp.thr || 0), r3(inp.brk || 0), r3(inp.steer || 0),
-          surfAt(c.x, c.y), r3(c.wall || 0), r1(c.prog), r3(c.dmg || 0), r3(c.tire ?? 1), r3(c.slip || 0), r3(c.broken || 0), r3(c.pit || 0), c.done ? 1 : 0]);
+          surfAt(c.x, c.y), r3(c.wall || 0), r1(c.prog), r3(c.dmg || 0), r3((c.tire != null ? c.tire : 1)), r3(c.slip || 0), r3(c.broken || 0), r3(c.pit || 0), c.done ? 1 : 0]);
       });
     },
     wheel(w, dv) {

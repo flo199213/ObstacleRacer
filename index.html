@@ -22,7 +22,7 @@ body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webki
 *{box-sizing:border-box}
 #cv{position:fixed;left:0;top:0;touch-action:none;display:block}
 body.proj.mhide #cv{cursor:none}
-.backdrop{position:fixed;inset:0;z-index:13}
+.backdrop{position:fixed;top:0;right:0;bottom:0;left:0;z-index:13}
 .menu{position:fixed;z-index:14;background:#16161a;border:3px solid #fff;border-radius:14px;box-shadow:6px 6px 0 #ffd23f;
   padding:6px;min-width:250px;max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:auto}
 .menu h3{font:400 22px/1.1 Bangers,Impact,sans-serif;letter-spacing:.5px;margin:6px 10px 6px;color:#ffd23f}
@@ -44,7 +44,7 @@ body.proj.mhide #cv{cursor:none}
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:11px/1.1 inherit;font-family:inherit;padding:2px}
 .grid button:active,.grid button:hover{border-color:#ffd23f}
 .grid canvas{width:40px;height:40px}
-.box{position:fixed;z-index:20;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100vw - 32px));
+.box{position:fixed;z-index:20;left:50%;top:50%;transform:translate(-50%,-50%);width:440px;width:min(440px,calc(100vw - 32px));
   background:#fff;color:#111;border:4px solid #111;border-radius:16px;box-shadow:8px 8px 0 #e8312f;padding:18px 20px 16px;max-height:calc(100vh - 24px);overflow:auto}
 .box h2{font:400 32px/1.05 Bangers,Impact,sans-serif;letter-spacing:.5px;margin:0 0 8px;color:#e8312f}
 .box p,.box li{margin:0 0 8px;font-size:16px}
@@ -80,7 +80,7 @@ html.shell .racebtn.fsbtn{display:none!important}
 body.proj .racebtn.fsbtn{opacity:.28}
 body.proj .racebtn.fsbtn:hover,body.proj .racebtn.fsbtn:focus-visible{opacity:1}
 .racebtn.stop{background:#16161a;color:#fff;border-color:#fff;box-shadow:4px 4px 0 #ffd23f;font-size:18px}
-.lobby{width:min(400px,calc(100vw - 16px))}
+.lobby{width:400px;width:min(400px,calc(100vw - 16px))}
 .lobby .sec{font:400 19px/1 Bangers,Impact,sans-serif;letter-spacing:.5px;color:#ffd23f;margin:10px 10px 6px;display:flex;align-items:center;gap:8px}
 .lobby .sec::after{content:"";flex:1;height:2px;background:#333}
 .prow{display:flex;align-items:center;gap:6px;padding:3px 8px}
@@ -110,13 +110,13 @@ body.proj .racebtn.fsbtn:hover,body.proj .racebtn.fsbtn:focus-visible{opacity:1}
 .endrow button{font:400 26px/1 Bangers,Impact,sans-serif;letter-spacing:1px;padding:12px 24px;min-height:52px;background:#ffd23f;color:#111;border:4px solid #111;border-radius:14px;box-shadow:5px 5px 0 #e8312f;cursor:pointer}
 .endrow button+button{background:#fff}
 /* Startmenü */
-.home{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:max(16px,var(--sat,0px)) max(16px,var(--sar,0px)) max(16px,var(--sab,0px)) max(16px,var(--sal,0px));overflow:auto;
+.home{position:fixed;top:0;right:0;bottom:0;left:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:16px 16px 16px 16px;padding:max(16px,var(--sat,0px)) max(16px,var(--sar,0px)) max(16px,var(--sab,0px)) max(16px,var(--sal,0px));overflow:auto;
   background:radial-gradient(circle at 1px 1px,rgba(255,210,63,.13) 1.4px,transparent 1.6px) 0 0/14px 14px,#000}
 .home::before,.home::after{content:"";position:fixed;left:0;right:0;height:18px;background:repeating-conic-gradient(#fff 0 25%,#111 0 50%) 0 0/18px 18px}
 .home::before{top:0}.home::after{bottom:0}
-.hcard{width:min(460px,100%);text-align:center}
+.hcard{width:460px;width:min(460px,100%);text-align:center}
 .logo{display:flex;flex-direction:column;align-items:center;line-height:.86;transform:rotate(-4deg);margin:10px 0 14px}
-.logo span{font:400 clamp(54px,16vw,92px)/.9 Bangers,Impact,sans-serif;letter-spacing:2px;color:#ffd23f;-webkit-text-stroke:3px #111;text-shadow:5px 5px 0 #e8312f,8px 8px 0 #fff}
+.logo span{font:400 92px/.9 Bangers,Impact,sans-serif;font:400 clamp(54px,16vw,92px)/.9 Bangers,Impact,sans-serif;letter-spacing:2px;color:#ffd23f;-webkit-text-stroke:3px #111;text-shadow:5px 5px 0 #e8312f,8px 8px 0 #fff}
 .logo span+span{color:#fff;text-shadow:5px 5px 0 #e8312f,8px 8px 0 #ffd23f;margin-left:22%}
 .tag{color:#ccc;margin:6px 0 22px;font-size:15px}
 .hbtns{display:flex;flex-direction:column;gap:16px}
@@ -160,7 +160,7 @@ body.client #cv{cursor:default}
 body.land .cpad .cside{top:64px;bottom:0;width:var(--cw)}
 body.land .cpad .cr .mainb{flex-direction:column}
 body.port .cpad .cside{bottom:0;height:var(--ch);width:50%}
-.cpad .act{flex:0 0 22%;font-size:clamp(15px,4.2vmin,22px);gap:6px;background:rgba(40,40,70,.95)}
+.cpad .act{flex:0 0 22%;font-size:22px;font-size:clamp(15px,4.2vmin,22px);gap:6px;background:rgba(40,40,70,.95)}
 .cpad .act svg{width:auto;height:58%;max-height:30px}
 .cpad .act.fire{background:rgba(90,40,10,.95)}
 .cpad .jzone{display:none;flex:1;position:relative;background:rgba(22,22,26,.55);border:3px dashed rgba(255,255,255,.28);border-radius:22px;touch-action:none;overflow:hidden}
@@ -172,7 +172,7 @@ body.port .cpad .cside{bottom:0;height:var(--ch);width:50%}
 body.nowpn .cpad .act{display:none}
 body.cstick .cpad .mainb{display:none}
 body.cstick .cpad .jzone{display:block}
-.rotate{position:fixed;inset:0;z-index:60;background:#000;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px}
+.rotate{position:fixed;top:0;right:0;bottom:0;left:0;z-index:60;background:#000;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px}
 .rotate b{font:400 34px/1.05 Bangers,Impact,sans-serif;letter-spacing:1px;color:#ffd23f}
 .rotate p{margin:0;color:#bbb;font-size:15px}
 .rphone{width:64px;height:110px;border:5px solid #fff;border-radius:14px;position:relative;animation:rphone 2.4s ease-in-out infinite;margin-bottom:10px}
@@ -187,18 +187,18 @@ body.port .cpad .cside{padding-bottom:calc(10px + var(--sab,0px))}
   touch-action:none;-webkit-user-select:none;user-select:none;display:flex;align-items:center;justify-content:center;box-shadow:4px 4px 0 #ffd23f;padding:0;transition:transform .05s}
 .cpad button svg{width:46%;max-width:72px;fill:currentColor}
 .cpad .gas{background:rgba(31,61,34,.95);flex:1.5}.cpad .brk{background:rgba(70,26,26,.95)}
-.cpad .brk,.cpad .gas{font-size:clamp(17px,5.2vmin,30px)}
+.cpad .brk,.cpad .gas{font-size:30px;font-size:clamp(17px,5.2vmin,30px)}
 .cpad button.on{background:#ffd23f;color:#111;transform:translate(3px,3px);box-shadow:1px 1px 0 #e8312f}
-.chud{position:fixed;z-index:7;left:calc(max(var(--vx),var(--sal,0px)) + 8px);top:calc(8px + var(--sat,0px));display:flex;flex-direction:column;gap:2px;pointer-events:none;
+.chud{position:fixed;z-index:7;left:calc(var(--vx) + 8px);left:calc(max(var(--vx),var(--sal,0px)) + 8px);top:calc(8px + var(--sat,0px));display:flex;flex-direction:column;gap:2px;pointer-events:none;
   background:rgba(22,22,26,.82);border:2px solid #fff;border-radius:12px;padding:6px 10px;box-shadow:3px 3px 0 #ffd23f;min-width:104px}
 .chud .hp{font:400 34px/1 Bangers,Impact,sans-serif;color:#ffd23f}.chud .hp small{font-size:18px;color:#fff}
 .chud .hl,.chud .ht{font:400 18px/1.1 Bangers,Impact,sans-serif;letter-spacing:.5px}
 .chud .hbar{display:flex;align-items:center;gap:6px;font-size:11px;color:#ccc}.chud .hbar i{flex:1;height:7px;background:#333;border-radius:4px;overflow:hidden;min-width:50px}.chud .hbar em{display:block;height:100%}
 .cmsg{position:fixed;z-index:8;left:var(--vx);top:0;width:var(--vw);height:var(--vh);display:flex;align-items:center;justify-content:center;pointer-events:none;text-align:center}
-.cmsg .big{font:400 clamp(56px,18vmin,130px)/1 Bangers,Impact,sans-serif;color:#fff;-webkit-text-stroke:3px #111;text-shadow:5px 5px 0 #e8312f}
+.cmsg .big{font:400 130px/1 Bangers,Impact,sans-serif;font:400 clamp(56px,18vmin,130px)/1 Bangers,Impact,sans-serif;color:#fff;-webkit-text-stroke:3px #111;text-shadow:5px 5px 0 #e8312f}
 .cmsg .big.go{color:#ffd23f}
-.cmsg .res{background:rgba(22,22,26,.9);border:3px solid #fff;border-radius:16px;box-shadow:6px 6px 0 #ffd23f;padding:12px 18px;min-width:min(300px,90%)}
-.cmsg .res .big{font-size:clamp(44px,12vmin,80px)}
+.cmsg .res{background:rgba(22,22,26,.9);border:3px solid #fff;border-radius:16px;box-shadow:6px 6px 0 #ffd23f;padding:12px 18px;min-width:300px;min-width:min(300px,90%)}
+.cmsg .res .big{font-size:80px;font-size:clamp(44px,12vmin,80px)}
 .cmsg ol{list-style:none;margin:8px 0;padding:0;text-align:left}
 .cmsg li,.cpanel li{display:flex;align-items:center;gap:8px;padding:3px 0;font-weight:600}
 .cmsg li i,.cpanel li i{width:22px;height:14px;border-radius:4px;border:2px solid #111;flex:none;background:#555}
@@ -206,13 +206,13 @@ body.port .cpad .cside{padding-bottom:calc(10px + var(--sab,0px))}
 .cmsg li.me,.cpanel li.me{color:#ffd23f}
 .cmsg .wait,.cpanel .wait{color:#aaa;font-size:13px}
 .cwrong{position:fixed;z-index:7;left:var(--vx);top:0;width:var(--vw);height:var(--vh);display:flex;align-items:center;justify-content:center;pointer-events:none;background:rgba(232,49,47,.38);animation:cwrong .8s steps(1,end) infinite}
-.cwrong b{font:400 clamp(44px,14vmin,110px)/1 Bangers,Impact,sans-serif;color:#fff;-webkit-text-stroke:3px #111;text-shadow:5px 5px 0 #111;letter-spacing:1px}
+.cwrong b{font:400 110px/1 Bangers,Impact,sans-serif;font:400 clamp(44px,14vmin,110px)/1 Bangers,Impact,sans-serif;color:#fff;-webkit-text-stroke:3px #111;text-shadow:5px 5px 0 #111;letter-spacing:1px}
 @keyframes cwrong{50%{background:rgba(232,49,47,.12);opacity:.55}}
 .cbanner{position:fixed;z-index:9;left:calc(var(--vx) + var(--vw) / 2);transform:translateX(-50%);bottom:calc(100% - var(--vh) + 10px);max-width:calc(var(--vw) - 20px);background:#ffd23f;color:#111;
   border:3px solid #111;border-radius:10px;padding:6px 12px;font-weight:700;font-size:14px;text-align:center;pointer-events:none}
 .cbtns{position:fixed;z-index:11;right:calc(62px + var(--sar,0px));top:calc(10px + var(--sat,0px));display:flex;gap:8px}
 .cbtns .racebtn{position:static;width:44px;height:44px;min-height:0;font-size:18px;box-shadow:3px 3px 0 #ffd23f}
-.cpanel{position:fixed;z-index:10;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,calc(100vw - 24px));max-height:calc(100vh - 80px);overflow:auto;
+.cpanel{position:fixed;z-index:10;left:50%;top:50%;transform:translate(-50%,-50%);width:420px;width:min(420px,calc(100vw - 24px));max-height:calc(100vh - 80px);overflow:auto;
   background:#16161a;border:4px solid #fff;border-radius:18px;box-shadow:6px 6px 0 #ffd23f;padding:16px 18px;text-align:left}
 .cpanel h2{font:400 34px/1 Bangers,Impact,sans-serif;letter-spacing:1px;color:#ffd23f;margin:0 0 6px}
 .cpanel .sub{margin:0 0 12px;color:#ccc}.cpanel .code{color:#ffd23f;letter-spacing:2px}
@@ -226,12 +226,12 @@ body.port .cpad .cside{padding-bottom:calc(10px + var(--sab,0px))}
 .spin{width:38px;height:38px;border:5px solid #333;border-top-color:#ffd23f;border-radius:50%;animation:spin .8s linear infinite;margin:10px auto 4px}
 @keyframes spin{to{transform:rotate(360deg)}}
 .codeqr{position:fixed;left:4px;top:21px;z-index:12;cursor:zoom-in;image-rendering:pixelated;border-radius:2px}
-.qrbig{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;cursor:zoom-out}
+.qrbig{position:fixed;top:0;right:0;bottom:0;left:0;z-index:40;background:rgba(0,0,0,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;cursor:zoom-out}
 .qrbig canvas{image-rendering:pixelated;border-radius:6px}.qrbig p{color:#fff;font-size:18px;text-align:center;margin:0 16px}
 .scanbtn{width:100%}
-.scan{position:fixed;inset:0;z-index:45;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
-.scan video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.scan .sframe{position:relative;width:min(70vw,70vh);aspect-ratio:1;border:4px solid #ffd23f;border-radius:18px;box-shadow:0 0 0 100vmax rgba(0,0,0,.45)}
+.scan{position:fixed;top:0;right:0;bottom:0;left:0;z-index:45;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+.scan video{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;object-fit:cover}
+.scan .sframe{position:relative;width:70vh;width:min(70vw,70vh);aspect-ratio:1;border:4px solid #ffd23f;border-radius:18px;box-shadow:0 0 0 100vmax rgba(0,0,0,.45)}
 .scan p,.scan button{position:relative}.scan p{color:#fff;font-weight:700;margin:0;text-shadow:0 1px 3px #000}
 </style>
 </head>
@@ -297,6 +297,13 @@ body.port .cpad .cside{padding-bottom:calc(10px + var(--sab,0px))}
   <button id="fbCancel">Abbrechen</button>
   <button id="fbDone" class="ok">Fertig</button>
 </div>
+<script>
+/* Ältere Browser (Samsung-TV mit Tizen 5/6 = Chromium 63–76): fehlende Array-Funktionen nachrüsten.
+   Regel für den Code: keine Syntax neuer als ES2018 (keine Null-Koaleszenz / optionale Verkettung), in CSS zu clamp()/min()/max() einen Ersatzwert davor, kein inset. */
+if (!Array.prototype.flat) Object.defineProperty(Array.prototype, 'flat', { configurable: true, writable: true, value: function (d) {
+  d = d === undefined ? 1 : Math.floor(d); var out = []; (function f(a, k) { for (var i = 0; i < a.length; i++) { if (Array.isArray(a[i]) && k > 0) f(a[i], k - 1); else out.push(a[i]); } })(this, d); return out; } });
+if (!Array.prototype.flatMap) Object.defineProperty(Array.prototype, 'flatMap', { configurable: true, writable: true, value: function (fn, t) { return Array.prototype.map.call(this, fn, t).flat(); } });
+</script>
 <script src="peerjs.min.js"></script>
 <script src="qrcode.min.js"></script>
 <script src="drive.js"></script>
@@ -1334,7 +1341,7 @@ function assemble(segs) {
   const pts = [], pin = [], zone = [], piece = [], ref = []; let startIdx = -1;
   segs.forEach((sg, si) => {
     if (sg.start) startIdx = pts.length + Math.floor(sg.pts.length / 2);
-    sg.pts.forEach((p, k) => { pts.push(p); pin.push(sg.pin ? 1 : 0); zone.push(sg.zone ?? -1); piece.push(sg.piece ?? -1); ref.push(si, k); });
+    sg.pts.forEach((p, k) => { pts.push(p); pin.push(sg.pin ? 1 : 0); zone.push((sg.zone != null ? sg.zone : -1)); piece.push((sg.piece != null ? sg.piece : -1)); ref.push(si, k); });
   });
   return { pts, pin, zone, piece, ref, startIdx };
 }
@@ -2272,7 +2279,7 @@ function engVoice() {
 // Stimme eines Autos nachführen: Tempo → Gang/Drehzahl, Last (0 … 1) → Klangfarbe, vol = Lautstärke
 function engDrive(v, c, load, vol, now, dt, i) {
   const fr = clamp(Math.hypot(c.vx, c.vy) / race.vmax, 0, 1.3), rpm = engGear(c, fr) * (c.boost > 0 ? 1.06 : 1);
-  load = clamp(load, 0, 1); c.sndL = (c.sndL ?? load) + (load - (c.sndL ?? load)) * Math.min(1, dt * 8);
+  load = clamp(load, 0, 1); c.sndL = ((c.sndL != null ? c.sndL : load)) + (load - ((c.sndL != null ? c.sndL : load))) * Math.min(1, dt * 8);
   if (c.sndShift > 0) c.sndShift -= dt;
   const shifting = c.sndShift > 0, L = shifting ? 0.1 : c.sndL, tc = shifting ? 0.012 : 0.04;
   const f = 34 + 196 * rpm + Math.sin((race.clock || performance.now() / 1000) * 7 + i) * 0.6;   // Zündfrequenz 4-Zylinder ≈ 1000 … 7000 U/min
@@ -2345,7 +2352,7 @@ function sndUpdate(dt) {
   rank.forEach((i, k) => { if (k < 2) prio[i] = 1; else if (k === 2) prio[i] = sc[i] > 0.9 ? 1 : 0.35; });
   const raw = RC.cars.map((c, i) => {
     // Betrag der tatsächlichen Tempoänderung (Gas wie Bremse); mit Vorzeichen geglättet, damit Zittern sich aufhebt
-    const sp = Math.hypot(c.vx, c.vy), da = dt > 0 ? (sp - (c.sndV ?? sp)) / dt : 0; c.sndV = sp;
+    const sp = Math.hypot(c.vx, c.vy), da = dt > 0 ? (sp - ((c.sndV != null ? c.sndV : sp))) / dt : 0; c.sndV = sp;
     c.sndAc = (c.sndAc || 0) + (da - (c.sndAc || 0)) * Math.min(1, dt * 6);
     const tg = clamp((Math.abs(c.sndAc) / (RC.vmax * 1.7) - 0.06) * 1.3, 0, 1);
     c.sndA = (c.sndA || 0) + (tg - (c.sndA || 0)) * Math.min(1, dt * (tg > (c.sndA || 0) ? 20 : 4));
@@ -2353,7 +2360,7 @@ function sndUpdate(dt) {
   });
   const tot = raw.reduce((a, b) => a + b, 0), norm = tot > 1.3 ? 1.3 / tot : 1;
   RC.cars.forEach((c, i) => { const v = SND.voices[i]; if (!v) return;
-    const load = Math.max(c.sndA || 0, (c.thrIn ?? (c.sndA > 0.1 ? 1 : 0)) * 0.75);
+    const load = Math.max(c.sndA || 0, ((c.thrIn != null ? c.thrIn : (c.sndA > 0.1 ? 1 : 0))) * 0.75);
     engDrive(v, c, load, on ? raw[i] * norm : 0, now, dt, i);
     if (v.p) v.p.pan.setTargetAtTime(clamp(c.x / W * 2 - 1, -0.8, 0.8), now, 0.1); });
 }
@@ -2381,7 +2388,7 @@ function hapEv(type, c, mag) {
 }
 function raceEvent(type, c, mag = 1) {
   if (REC.on && type !== 'drift' && type !== 'beep') REC.ev('race', [type, c && race ? race.cars.indexOf(c) : null, typeof mag === 'number' ? Math.round(mag * 1000) / 1000 : mag]);
-  const RC = race; if (c) { c.evT = c.evT || {}; const cool = { drift: 0.8, hit: 0.15, bump: 0.25, overtake: 0.8 }[type] || 0; if (cool && RC.clock - (c.evT[type] ?? -9) < cool) return; c.evT[type] = RC.clock; }
+  const RC = race; if (c) { c.evT = c.evT || {}; const cool = { drift: 0.8, hit: 0.15, bump: 0.25, overtake: 0.8 }[type] || 0; if (cool && RC.clock - ((c.evT[type] != null ? c.evT[type] : -9)) < cool) return; c.evT[type] = RC.clock; }
   if (RC.ev.length < 60) RC.ev.push({ type, c, mag });
   if (!RC.client) hapEv(type, c, mag);
   if (NET.role === 'host' && !RC.client) NET.evq.push([type, c ? RC.cars.indexOf(c) : -1, Math.round(mag * 100) / 100]);
@@ -2725,8 +2732,8 @@ function ctrlAssign(id) {
 function openCtrlDialog(done) {
   const box = document.createElement('div'); let open = true, raf = 0;
   box.className = 'ctrldlg';
-  box.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;font:600 16px system-ui,sans-serif';
-  box.innerHTML = '<div style="background:#222;color:#fff;border:3px solid #ffd23f;border-radius:14px;padding:16px 18px;width:min(460px,88vw);max-height:86vh;overflow:auto">' +
+  box.style.cssText = 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:10000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;font:600 16px system-ui,sans-serif';
+  box.innerHTML = '<div style="background:#222;color:#fff;border:3px solid #ffd23f;border-radius:14px;padding:16px 18px;width:460px;max-width:88vw;max-height:86vh;overflow:auto">' +
     '<div style="font:400 26px/1 Bangers,Impact,sans-serif;letter-spacing:.5px;margin-bottom:12px">Controller verbinden</div>' +
     '<div style="margin-bottom:6px">🛞 Lenkrad</div><div data-wh style="margin-bottom:14px"></div>' +
     '<div style="margin-bottom:6px">🎮 Gamepad</div><div data-gp-h style="font-weight:400;font-size:14px;line-height:1.4;opacity:.85;margin-bottom:8px"></div>' +
@@ -2862,7 +2869,7 @@ function openLobby() {
       if (DIAG.on) toggle(g1, 'Aufzeichnen', 'rec');
       { const o = document.createElement('div'); o.className = 'opt' + (R.bots ? '' : ' off'); const l = document.createElement('span'); l.textContent = 'Bot-Stärke';
         const b = document.createElement('button'); b.className = 'tg'; b.textContent = botLvl().name; b.disabled = !R.bots; b.setAttribute('aria-label', 'Bot-Stärke: ' + botLvl().name);
-        b.onclick = e => { e.stopPropagation(); R.botLvl = ((R.botLvl ?? 1) + 1) % BOT_LVL.length; save(); render(); }; o.append(l, b); g1.append(o); }
+        b.onclick = e => { e.stopPropagation(); R.botLvl = (((R.botLvl != null ? R.botLvl : 1)) + 1) % BOT_LVL.length; save(); render(); }; o.append(l, b); g1.append(o); }
       sec('Regeln');
       const hasPit = (state.track.decor || []).some(d => d.type === 'pit');
       if (R.weapons === undefined) R.weapons = true;
@@ -3147,8 +3154,8 @@ function carAction(c, kind) {
   const RC = race; if (!RC || RC.client || c.spin || c.done || !RC.wpnOn) return;
   const f = [Math.cos(c.a), Math.sin(c.a)], L = RC.carL;
   if (kind === 'fire') {
-    if ((c.ammo ?? WPN.ammo) < 1) return;
-    c.ammo = (c.ammo ?? WPN.ammo) - 1;
+    if (((c.ammo != null ? c.ammo : WPN.ammo)) < 1) return;
+    c.ammo = ((c.ammo != null ? c.ammo : WPN.ammo)) - 1;
     const sp = RC.vmax * WPN.shotSpd, vf = Math.max(0, c.vx * f[0] + c.vy * f[1]);
     RC.shots.push({ x: c.x + f[0] * L * 0.62, y: c.y + f[1] * L * 0.62, vx: f[0] * (sp + vf * 0.5), vy: f[1] * (sp + vf * 0.5), own: c, t: 0, b: 0, idx: c.idx, col: c.color });
     raceEvent('shoot', c);
@@ -3185,7 +3192,7 @@ function spinStep(c, dt) {
 function weaponsUpdate(dt, running) {
   const RC = race, L = RC.carL;
   if (!running) return;
-  for (const c of RC.cars) if (!c.done) c.ammo = Math.min(WPN.ammo, (c.ammo ?? WPN.ammo) + dt / WPN.reload);
+  for (const c of RC.cars) if (!c.done) c.ammo = Math.min(WPN.ammo, ((c.ammo != null ? c.ammo : WPN.ammo)) + dt / WPN.reload);
   // Geschosse (in kleinen Schritten, damit sie nicht durch Banden tunneln)
   for (let i = RC.shots.length - 1; i >= 0; i--) {
     const sh = RC.shots[i]; sh.t += dt; let dead = sh.t > WPN.shotLife;
@@ -3221,7 +3228,7 @@ function weaponsUpdate(dt, running) {
       if ((c.x - o.x) ** 2 + (c.y - o.y) ** 2 < (o.r + RC.carW * 0.2) ** 2) spinStart(c, 'oil'); }
   }
   // Geschenke: tauchen ab und zu auf der Fahrbahn auf
-  RC.giftT = (RC.giftT ?? rnd(...WPN.giftEvery)) - dt;
+  RC.giftT = ((RC.giftT != null ? RC.giftT : rnd(...WPN.giftEvery))) - dt;
   if (RC.giftT <= 0 && RC.wpnOn) { RC.giftT = rnd(...WPN.giftEvery);
     if (RC.gifts.length < WPN.giftMax) { const t = RC.t;
       for (let tries = 0; tries < 20; tries++) { const i = Math.floor(Math.random() * RC.n); if (RC.under[i] || Math.abs(mod(i - t.start + RC.n / 2, RC.n) - RC.n / 2) < 8) continue;
@@ -3236,7 +3243,7 @@ function weaponsUpdate(dt, running) {
 }
 // Anzeige am Auto (nur Spieler): 5 Punkte für die Schüsse (der nächste füllt sich sichtbar), dahinter Ölflecken-Vorrat
 function drawAmmo(c) {
-  const RC = race, L = RC.carL, Wd = RC.carW, lw = RC.lw, am = c.ammo ?? WPN.ammo, r = Math.max(2.2, Wd * 0.11), gap = r * 2.7;
+  const RC = race, L = RC.carL, Wd = RC.carW, lw = RC.lw, am = (c.ammo != null ? c.ammo : WPN.ammo), r = Math.max(2.2, Wd * 0.11), gap = r * 2.7;
   const n = WPN.ammo + (c.oil || 0), x0 = c.x - (n - 1) * gap / 2, y = c.y + L * 0.62;
   ctx.save(); ctx.lineWidth = Math.max(1, lw * 0.7); ctx.strokeStyle = '#111';
   for (let k = 0; k < WPN.ammo; k++) { const x = x0 + k * gap, fill = clamp(am - k, 0, 1);
@@ -3255,7 +3262,7 @@ function botArms(c, inp, dt) {
     c.botCd = rnd(0.25, 0.6);
     for (const o of RC.cars) { if (o === c || o.done || o.spin) continue; const dx = o.x - c.x, dy = o.y - c.y, d = Math.hypot(dx, dy); if (d < L * 0.8) continue;
       const ah = (dx * f[0] + dy * f[1]) / d;
-      if (ah > 0.99 && d < L * 7 && (c.ammo ?? 5) >= 1 && Math.random() < 0.08 + 0.17 * (c.skill || 0.7)) { fire = 1; c.botCd = rnd(2.5, 5); break; }
+      if (ah > 0.99 && d < L * 7 && ((c.ammo != null ? c.ammo : 5)) >= 1 && Math.random() < 0.08 + 0.17 * (c.skill || 0.7)) { fire = 1; c.botCd = rnd(2.5, 5); break; }
       if (c.oil > 0 && ah < -0.9 && d < L * 4 && Math.random() < 0.5) { drop = 1; c.botCd = rnd(1.5, 3); break; } }
     if (!drop && c.oil > 0 && Math.random() < 0.03) drop = 1;
   }
@@ -3446,7 +3453,7 @@ const BOT_LVL = [
   { name: 'Mittel', sk: [0.675, 0.75], wob: 0.45, band: 0.7 },
   { name: 'Schwer', sk: [0.82, 0.92], wob: 0.35, band: 0 },
 ];
-const botLvl = () => BOT_LVL[clamp(state.race.botLvl ?? 1, 0, BOT_LVL.length - 1)];
+const botLvl = () => BOT_LVL[clamp((state.race.botLvl != null ? state.race.botLvl : 1), 0, BOT_LVL.length - 1)];
 function botBand(c) {   // Faktor aufs Zieltempo
   const L = botLvl(); if (!L.band || race.phase !== 'run') return 1;
   let lead = -Infinity; for (const o of race.cars) if (!o.bot && !o.done) lead = Math.max(lead, o.prog);
@@ -3940,7 +3947,7 @@ const r1 = v => Math.round(v * 10) / 10, r2 = v => Math.round(v * 100) / 100, r3
 function snapStr(now) {
   const RC = race, a = ['s', ++NET.seq, Math.round(now), r3(RC.clock), PHASES.indexOf(RC.phase), r2(RC.endT || 0), RC.firstT == null ? -1 : r2(RC.firstT)];
   for (const c of RC.cars) a.push(r1(c.x), r1(c.y), r3(c.a), r1(c.vx), r1(c.vy), r1(c.prog), c.idx, r2(c.dmg), r2(c.tire), r2(c.broken), r2(c.pit), r2(c.pitT || 0),
-    (c.done ? 1 : 0) | (c.boost > 0 ? 2 : 0), r2(c.finishT || 0), r2(c.accN || 0), r2(c.st || 0), r2(c.ammo ?? WPN.ammo), (c.oil || 0) + (c.spin ? 8 : 0));
+    (c.done ? 1 : 0) | (c.boost > 0 ? 2 : 0), r2(c.finishT || 0), r2(c.accN || 0), r2(c.st || 0), r2((c.ammo != null ? c.ammo : WPN.ammo)), (c.oil || 0) + (c.spin ? 8 : 0));
   return JSON.stringify(a);
 }
 function netHostTick() {
