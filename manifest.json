@@ -1,7 +1,7 @@
 {
  "app": "ObstacleRacer",
  "format": 1,
- "version": "9a8f4c9cc83e",
+ "version": "10c9e3bb079e",
  "minShell": 1,
  "entry": "index.html",
  "files": [
@@ -37,8 +37,8 @@
   },
   {
    "path": "index.html",
-   "sha256": "e3d7ef62e2a64b61bf7522ceba31249cdb25e30a034aba869a4600bf51112858",
-   "size": 365453
+   "sha256": "ae8071cac88a442909e579b1ac0e0f079627798178f4dcd1b62bf5890073a7ca",
+   "size": 365740
   },
   {
    "path": "jsQR.min.js",
@@ -47,8 +47,8 @@
   },
   {
    "path": "lenkrad.html",
-   "sha256": "e76f1149c4a24d8ff0be1f4eb77b27147f2d6beb509ca51fe0fa1ba52881b867",
-   "size": 17786
+   "sha256": "e64b25f994c4527b250eab96be0bf072fb1b86e5e86bab11c741ba9c59cf0663",
+   "size": 20530
   },
   {
    "path": "peerjs.min.js",

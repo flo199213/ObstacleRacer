@@ -36,6 +36,7 @@ canvas{width:100%;display:block;background:#111116;border:1px solid #2a2a30;bord
   <button id="bConn" class="pri">Lenkrad verbinden</button>
   <button id="bDisc" disabled>Trennen</button>
   <button id="bCenter" disabled>Mitte setzen</button>
+  <label>Lenkung <select id="sens" disabled><option value="">normal</option><option value="lim">eingeschränkt (±30°)</option></select></label>
   <label>Force Feedback <select id="ffb">
     <option value="off">aus (ESP-eigen)</option>
     <option value="zero">aktiv, Kraft 0</option>
@@ -75,6 +76,13 @@ const T0 = performance.now(), now = () => performance.now() - T0;
 // Puffer: je Meldung [t, seq, deg, gas, brk, btn, flags]; Ereignisse [t, typ, text]
 const M = [], E = [], FF = [];
 let dev = null, chIn = null, chCmd = null, chFfb = null, maxDeg = 100, conn = false, removed = false, lastT = 0, connT = 0, retryN = 0, retrying = false;
+// Lenk-Empfindlichkeit wie im Spiel (gleicher Speicher obstacleracer.wsens je Lenkrad-ID): normal = max. Winkel (≤ 90°), eingeschränkt = ±30°
+const WSENS_KEY = 'obstacleracer.wsens', DEAD = 1.5;
+const wsensAll = () => { try { return JSON.parse(localStorage.getItem(WSENS_KEY)) || {}; } catch (e) { return {}; } };
+const lockDeg = () => { const n = Math.min(90, maxDeg); return dev && wsensAll()[dev.id] === 'lim' ? Math.min(30, n) : n; };
+const carSteer = deg => { const lk = lockDeg(); return Math.abs(deg) < DEAD ? 0 : Math.max(-1, Math.min(1, (deg - Math.sign(deg) * DEAD) / (lk - DEAD))); };
+// Tasten: jede Flanke zählen und protokollieren, sehr kurze Impulse als mögliche Störung markieren
+const BT = [{ n: 'A (Schießen)', k: 0, on: 0, t: 0, min: 1e9 }, { n: 'B (Ablegen)', k: 0, on: 0, t: 0, min: 1e9 }]; let btnOther = 0;
 let nPause = 0, nJump = 0, nDisc = 0, nSeq = 0, lastPause = null, paused = false, viewEnd = 0, ffbSeq = 0, joltId = 0, ffbBusy = false;
 
 function ev(type, text, cls) {
@@ -100,6 +108,11 @@ function onValue(e) {
       }
     }
   }
+  BT.forEach((b, i) => { const on = (r[5] >> i) & 1;
+    if (on && !b.on) { b.k++; b.t = t; }
+    if (!on && b.on) { const d = t - b.t; b.min = Math.min(b.min, d); ev('btn', `Taste ${b.n}: ${d.toFixed(0)} ms gedrückt${d < 40 ? ' – sehr kurz, evtl. Störimpuls' : ''}`, d < 40 ? 'j' : 'c'); }
+    b.on = on; });
+  if (r[5] & ~3) { if (!(btnOther & r[5] & ~3)) ev('btn', `unbekannte Tasten-Bits: 0x${r[5].toString(16)} (das Spiel nutzt nur Bit 0 = A und Bit 1 = B)`, 'j'); btnOther |= r[5] & ~3; }
   M.push(r); if (M.length > 400000) M.splice(0, 100000);
   lastT = t;
 }
@@ -114,6 +127,7 @@ async function setup() {
   chIn = inp; inp.addEventListener('characteristicvaluechanged', onValue);
   await inp.startNotifications();
   conn = true; connT = now(); retryN = 0;   // lastT bleibt: die Pause über das Wiederverbinden hinweg wird mitgezählt
+  $('sens').value = wsensAll()[dev.id] || '';
   ev('conn', `verbunden: ${dev.name || 'Lenkrad'} (max. ${maxDeg}°${chFfb ? ', Force Feedback' : ''}${dev._link ? ', ' + dev._link : ''})`, 'c');
   ui();
 }
@@ -170,7 +184,8 @@ const LANES = [
   { name: 'Winkel °', h: 0.34, get: r => r[2], min: () => -maxDeg * 1.2, max: () => maxDeg * 1.2, col: '#4dabf7', zero: true },
   { name: 'Gas', h: 0.17, get: r => r[3], min: () => 0, max: () => 255, col: '#69db7c' },
   { name: 'Bremse', h: 0.13, get: r => r[4], min: () => 0, max: () => 255, col: '#ff8787' },
-  { name: 'Tasten', h: 0.08, get: r => (r[5] & 1) + (r[5] & 2 ? 2 : 0), min: () => 0, max: () => 3.4, col: '#da77f2', step: true },
+  { name: 'Am Auto', h: 0.14, get: r => carSteer(r[2]), min: () => -1.15, max: () => 1.15, col: '#f783ac', zero: true, lbl: () => 'voll ab ±' + lockDeg() + '°' },
+  { name: 'Tasten', h: 0.1, dotsOn: true, get: r => (r[5] & 1) + (r[5] & 2 ? 2 : 0), min: () => 0, max: () => 3.4, col: '#da77f2', step: true },
   { name: 'Abstand ms', h: 0.18, gap: true, min: () => 0, max: () => 120, col: '#ffd43b' },
 ];
 function fit(c) { const d = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight; if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); } const g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); return [g, w, h]; }
@@ -192,14 +207,15 @@ function plot(c, t0, t1, dots) {
     const h = H * L.h / LANES.reduce((a, l) => a + l.h, 0), lo = L.min(), hi = L.max(), Y = v => y + h - 4 - (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo) * (h - 8);
     g.fillStyle = '#888'; g.font = '12px system-ui'; g.fillText(L.name, 6, y + 14);
     g.strokeStyle = '#26262c'; g.lineWidth = 1; g.beginPath(); g.moveTo(X0, y + h); g.lineTo(X0 + xw, y + h); g.stroke();
-    if (L.zero) { g.strokeStyle = '#333'; g.beginPath(); g.moveTo(X0, Y(0)); g.lineTo(X0 + xw, Y(0)); g.stroke(); g.fillStyle = '#666'; g.fillText('±' + maxDeg, 6, y + 30); }
+    if (L.zero) { g.strokeStyle = '#333'; g.beginPath(); g.moveTo(X0, Y(0)); g.lineTo(X0 + xw, Y(0)); g.stroke(); g.fillStyle = '#666'; g.fillText(L.lbl ? L.lbl() : '±' + maxDeg, 6, y + 30); }
+    if (L.name === 'Winkel °') { const lk = lockDeg(); g.strokeStyle = '#f783ac'; g.setLineDash([5, 4]); for (const v of [lk, -lk]) { g.beginPath(); g.moveTo(X0, Y(v)); g.lineTo(X0 + xw, Y(v)); g.stroke(); } g.setLineDash([]); g.fillStyle = '#f783ac'; g.fillText('voll ±' + lk, 6, y + 46); }
     if (L.gap) { g.strokeStyle = '#3a2a2a'; g.beginPath(); g.moveTo(X0, Y(PAUSE_MS)); g.lineTo(X0 + xw, Y(PAUSE_MS)); g.stroke(); g.fillStyle = '#666'; g.fillText('100', 6, Y(PAUSE_MS) + 4); }
     g.strokeStyle = L.col; g.fillStyle = L.col; g.lineWidth = 1.6; g.beginPath(); let first = true;
     for (let i = Math.max(L.gap ? 1 : 0, i0); i < i1; i++) {
       const r = M[i], v = L.gap ? r[0] - M[i - 1][0] : L.get(r), x = X(r[0]), yy = Y(v);
       const broken = i > 0 && r[0] - M[i - 1][0] > PAUSE_MS && !L.gap;   // über Pausen keine Linie ziehen
       if (first || broken) { g.moveTo(x, yy); first = false; } else if (L.step) { g.lineTo(x, Y(L.get(M[i - 1]))); g.lineTo(x, yy); } else g.lineTo(x, yy);
-      if (dots) g.fillRect(x - 1.5, yy - 1.5, 3, 3);
+      if (dots || (L.dotsOn && L.get(r) > 0)) g.fillRect(x - 1.5, yy - 1.5, 3, 3);   // Tasten: auch einzelne kurze Impulse sichtbar
     }
     g.stroke(); y += h;
   }
@@ -221,17 +237,19 @@ function frame() {
 // ---------- Anzeige und Bedienung ----------
 function rate() { const t = now(), i = idxAt(t - 1000); return M.length - i; }
 function ui() {
-  $('bConn').disabled = !!(dev && !removed); $('bDisc').disabled = !(dev && !removed); $('bCenter').disabled = !conn;
+  $('bConn').disabled = !!(dev && !removed); $('bDisc').disabled = !(dev && !removed); $('bCenter').disabled = !conn; $('sens').disabled = !dev;
 }
 setInterval(() => {
   const last = M[M.length - 1], gap = last ? now() - last[0] : 0;
   $('stat').innerHTML = !dev ? 'Nicht verbunden. „Lenkrad verbinden“ drücken.' :
     `${conn ? '<b style="color:#69db7c">verbunden</b>' : '<b class="bad">getrennt</b>'} · <b>${rate()}</b> Meldungen/s · letzte vor <b class="${gap > PAUSE_MS ? 'bad' : ''}">${gap.toFixed(0)} ms</b>` +
-    (last ? ` · Winkel <b>${last[2].toFixed(1)}°</b> Gas <b>${last[3]}</b> Bremse <b>${last[4]}</b>` : '') +
+    (last ? ` · Winkel <b>${last[2].toFixed(1)}°</b> → Auto <b>${Math.round(carSteer(last[2]) * 100)} %</b> Gas <b>${last[3]}</b> Bremse <b>${last[4]}</b>` +
+      BT.map((b, i) => ` · ${b.n[0]} <b style="color:${(last[5] >> i) & 1 ? '#69db7c' : '#555'}">●</b> ${b.k}×`).join('') + ` · Tasten-Byte <b>0x${last[5].toString(16).padStart(2, '0')}</b>` : '') +
     ` · Pausen <b class="${nPause ? 'bad' : ''}">${nPause}</b> · Abbrüche <b class="${nDisc ? 'bad' : ''}">${nDisc}</b> · Sprünge <b class="${nJump ? 'warn' : ''}">${nJump}</b> · Nummernlücken <b class="${nSeq ? 'warn' : ''}">${nSeq}</b> · ${(now() / 1000).toFixed(0)} s`;
 }, 200);
 $('bConn').onclick = connect;
 $('bDisc').onclick = () => { removed = true; conn = false; try { dev.gatt.disconnect(); } catch (e) {} ev('disc', 'getrennt (von Hand)'); dev = null; ui(); };
+$('sens').onchange = () => { if (!dev) return; const a = wsensAll(); if ($('sens').value) a[dev.id] = 'lim'; else delete a[dev.id]; try { localStorage.setItem(WSENS_KEY, JSON.stringify(a)); } catch (e) {} ev('sens', 'Lenkung: ' + ($('sens').value ? 'eingeschränkt' : 'normal') + ' – voller Einschlag ab ±' + lockDeg() + '° (gilt auch im Spiel)', 'c'); };
 $('bCenter').onclick = () => { if (chCmd) chCmd.writeValueWithoutResponse(new Uint8Array([1])).then(() => ev('cmd', 'Mitte gesetzt', 'c')).catch(() => {}); };
 $('bPause').onclick = () => { paused = !paused; $('bPause').textContent = paused ? 'Weiter' : 'Anhalten'; $('scrub').disabled = !paused; $('scrub').value = 1000; };
 const mark = () => ev('mark', '● Markierung', 'c');
