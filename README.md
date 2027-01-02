@@ -58,7 +58,7 @@ apps/android-tv/build.sh; apps/android-phone/build.sh; apps/windows/build.sh; ap
 
 ### 2.3 Artifact neu veröffentlichen
 `publish_files` (Patch-Modus) mit Slug `42a551e6-7b12-4ec1-9488-0230a6b8444d`, `shared_live: "public"`, `artifact_title: "ObstacleRacer"`,
-geänderte Dateien (meist `index.html`, `manifest.json`). **Zuletzt Version `1798851699-8fce` (v7.21).** Im Artifact sind Downloads
+geänderte Dateien (meist `index.html`, `manifest.json`). **Zuletzt Version `1798860511-ccb4` (v7.22).** Im Artifact sind Downloads
 gesperrt; die App-Empfehlung erscheint dort deshalb nicht.
 
 ### 2.4 Grundsatz App-Hüllen (Vorgabe des Nutzers)
