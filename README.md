@@ -2,7 +2,7 @@
 
 > Zentrales Projektgedächtnis. Eine neue Session muss allein mit dieser Datei weiterarbeiten können.
 > Aufbau: erst **Arbeitsweise** (wie man hier baut, testet, veröffentlicht), dann **was das Spiel kann**, dann **wie es gebaut ist**,
-> am Ende **Entscheidungen, Versionen, offene Punkte**. Aktueller Stand: **Version 7.25** (2027-01-02).
+> am Ende **Entscheidungen, Versionen, offene Punkte**. Aktueller Stand: **Version 7.26** (2027-01-02).
 
 - Spielen im Browser: https://flo199213.github.io/ObstacleRacer/ (GitHub Pages, Branch `main`, Wurzelordner)
 - Vorschau als Artifact (am Handy testbar): https://claude.ai/artifact/9EKjEW1z5QpnULU2NFeeoe
@@ -84,7 +84,7 @@ nur als **allgemeine, abwärtskompatible Bausteine** (Tasten, Touch, Bluetooth L
 
 ---
 
-## 3. Funktionsumfang (Stand 7.25)
+## 3. Funktionsumfang (Stand 7.26)
 
 ### 3.1 Einrichten
 - **Plattform:** reine Browser-App, Hauptdatei `index.html` (Vanilla JS, Canvas 2D, keine Build-Schritte), läuft offline und am Handy.
@@ -211,6 +211,12 @@ nur als **allgemeine, abwärtskompatible Bausteine** (Tasten, Touch, Bluetooth L
 - **Verbindungsprotokoll** (`NETLOG`, `netLog()`, `iceWatch()`): Browser/WebRTC des Spielgeräts, Vermittlung, jede Handy-Anfrage mit
   ICE-Zuständen und eigenen Verbindungswegen (host/srflx/relay). Klappt eine Anfrage nach 15 s nicht, meldet das Spielgerät es und zeigt das
   Protokoll im Rennen-Menü (sonst nur im Diagnosemodus); das Handy zeigt ab dem 2. Fehlversuch einen Hinweis mit ICE-Zustand. Auch in der Aufzeichnung (`netLog`).
+- **WebRTC-Ausweichweg für alte Fernseher** (Inline-Skript vor `peerjs.min.js`, v7.26): Lehnt `setRemoteDescription` das Angebot ab
+  (Samsung-TV meldete „Vermittlung: Fehler webrtc“, ICE blieb „new“), zweiter Versuch mit alter SDP-Schreibweise
+  (`m=application … DTLS/SCTP 5000` + `a=sctpmap`, ohne `max-message-size`/`extmap-allow-mixed`/mDNS-Kandidaten). Die Antwort wird
+  intern alt gesetzt, aber modern verschickt (`toJSON` am Antwortobjekt). Abgelehnte mDNS-Kandidaten (`….local`) werden übersprungen.
+  Test: `?rtclegacy=1` erzwingt den Weg für Angebote (Chromium 63 + aktuelles Handy, mit und ohne mDNS: verbunden).
+  Meldungen landen als „WebRTC: …“ im Verbindungsprotokoll; erste Protokollzeile zeigt Browser + User-Agent des Spielgeräts.
 - Host ist die einzige Wahrheit; Handys verbinden sich selbst neu (auch nach Neuladen des Hosts) und bekommen ihr Auto zurück.
 - Vermittlung über den öffentlichen PeerJS-Server (Internet nötig); eigener Server per `?peer=host:port`. STUN von Google, Rückfall TURN von PeerJS.
 
@@ -468,7 +474,8 @@ ESP: `Kraft·(Mitte − Winkel/max) − Dämpfung·Lenkgeschwindigkeit + Rubbeln
   Geräteauswahl nennt die Ursache; ggf. Hüllen-Baustein für Standort-Einstellungen).
 - [ ] iOS-Hülle 2 einmal auf einem Mac bauen und testen (Vibration über Core Haptics ist ungetestet).
 - [ ] Samsung-TV (läuft seit v7.24): Handys verbinden nicht, obwohl die Vermittlung grün ist (2027-01-02). Im Labor (Chromium 63 als Spielgerät)
-  klappt es; Ursache mit dem Verbindungsprotokoll v7.25 am echten Fernseher klären (WebRTC der Tizen-Engine? WLAN-Trennung? TURN?).
+  klappt es; Protokoll am TV: „Vermittlung: Fehler webrtc“ ×5, ICE „new“ (gleiches WLAN) → das TV lehnt das Angebot des Handys ab. v7.26 versucht es
+  mit alter SDP-Schreibweise; Rückmeldung vom echten TV steht aus (Fehlertext jetzt vollständig im Protokoll).
 - [ ] **Lenkrad-Tasten A/B kommen unregelmäßig an** (auch auf `lenkrad.html`, also im Lenkrad, nicht im Spiel; 2027-01-02). Verdacht: fehlender
   Pull-up/Pull-down (Eingang schwebt) oder Tasten werden nur selten/ohne Entprellung abgefragt. Abhilfe in der Firmware (nicht in diesem Repo):
   `pinMode(PIN, INPUT_PULLUP)`, Taster gegen GND (gedrückt = LOW); Tasten in der 1-kHz-Regelschleife abfragen, ~5 ms entprellen und Drücke bis zur
@@ -516,6 +523,7 @@ ESP: `Kraft·(Mitte − Winkel/max) − Dämpfung·Lenkgeschwindigkeit + Rubbeln
 | 7.14 | Schießen/Öl/Geschenke/Dreher, App-Empfehlung, iOS-Hülle 2 (Vibration) |
 | 7.15 | Joysticks wirklich Standard (`cmode2`), Android-Hülle 4 (Vibration), Wiesen teilen statt entfernen |
 | 7.16–7.16.1 | „Falsche Richtung“ am Handy, Handy-Vibration stärker, Vibrationsschalter wieder entfernt |
+| 7.26 | WebRTC-Ausweichweg (alte SDP-Schreibweise) für Samsung-TV, vollständige Fehlermeldungen im Protokoll |
 | 7.25 | Verbindungsprotokoll für „Handy verbindet nicht“ (Spielgerät und Handy) |
 | 7.24 | Zielflaggen-Streifen und Hover auf älteren Fernsehern (Ersatz für conic-gradient, :focus-visible getrennt) |
 | 7.23 | Läuft auf älteren Fernsehern (Samsung Tizen 5/6, Chromium 63–79): kein `??`, CSS-Ersatzwerte, PeerJS/jsQR herabgerechnet, Warnung in `make_manifest.py` |

@@ -302,6 +302,57 @@ body.port .cpad .cside{padding-bottom:calc(10px + var(--sab,0px))}
    Regel für den Code: keine Syntax neuer als ES2018 (keine Null-Koaleszenz / optionale Verkettung), in CSS zu clamp()/min()/max() einen Ersatzwert davor, kein inset. */
 if (!Array.prototype.flat) Object.defineProperty(Array.prototype, 'flat', { configurable: true, writable: true, value: function (d) {
   d = d === undefined ? 1 : Math.floor(d); var out = []; (function f(a, k) { for (var i = 0; i < a.length; i++) { if (Array.isArray(a[i]) && k > 0) f(a[i], k - 1); else out.push(a[i]); } })(this, d); return out; } });
+/* WebRTC älterer Fernseher (v7.26): Samsung/Tizen lehnt das Angebot moderner Handys ab („Fehler webrtc“, ICE bleibt „new“).
+   Schlägt setRemoteDescription fehl, noch einmal mit der alten SDP-Schreibweise versuchen (DTLS/SCTP + sctpmap, ohne neuere Zeilen
+   und ohne mDNS-Kandidaten „….local“); mDNS-Kandidaten, die addIceCandidate ablehnt, still überspringen. Für moderne Browser ändert
+   sich nichts, weil der erste Versuch klappt. Test: ?rtclegacy=1 nimmt sofort die alte Schreibweise. Meldungen → RTC_NOTES / onRtcNote. */
+window.RTC_NOTES = [];
+(function () {
+  var P = window.RTCPeerConnection && window.RTCPeerConnection.prototype; if (!P) return;
+  var note = function (t) { window.RTC_NOTES.push(t); if (window.onRtcNote) try { window.onRtcNote(t); } catch (e) {} };
+  var force = /[?&]rtclegacy=1/.test(location.search);
+  var legacy = function (sdp) {
+    var m = /a=sctp-port:(\d+)/.exec(sdp), port = m ? m[1] : '5000';
+    return sdp.replace(/m=application (\d+) UDP\/DTLS\/SCTP webrtc-datachannel/g, 'm=application $1 DTLS/SCTP ' + port)
+      .replace(/a=sctp-port:(\d+)\r\n/g, 'a=sctpmap:$1 webrtc-datachannel 1024\r\n')
+      .replace(/a=max-message-size:\d+\r\n/g, '').replace(/a=extmap-allow-mixed\r\n/g, '')
+      .replace(/a=candidate:[^\r\n]*\.local [^\r\n]*\r\n/g, '');
+  };
+  var sRD = P.setRemoteDescription;
+  P.setRemoteDescription = function (d) {
+    var pc = this; if (arguments.length > 1 || !d || !d.sdp) return sRD.apply(pc, arguments);
+    var retry = function (e) {
+      if (e) note((d.type === 'offer' ? 'Angebot' : 'Antwort') + ' abgelehnt: ' + ((e && (e.message || e.name)) || e));
+      var l = legacy(d.sdp); if (l === d.sdp) return Promise.reject(e);
+      return sRD.call(pc, new RTCSessionDescription({ type: d.type, sdp: l })).then(function (r) { pc._legacySdp = true; note('alte SDP-Schreibweise angenommen'); return r; },
+        function (e2) { note('auch alte Schreibweise abgelehnt: ' + ((e2 && (e2.message || e2.name)) || e2)); throw e2; });
+    };
+    return force && d.type === 'offer' && legacy(d.sdp) !== d.sdp ? retry(null) : sRD.call(pc, d).catch(retry);
+  };
+  /* Antwort: das alte Gerät setzt sie in alter Schreibweise, verschickt (JSON) wird sie in moderner, die neue Handys verstehen */
+  var modern = function (sdp) {
+    return sdp.replace(/m=application (\d+) DTLS\/SCTP (\d+)/g, 'm=application $1 UDP/DTLS/SCTP webrtc-datachannel')
+      .replace(/a=sctpmap:(\d+) webrtc-datachannel \d+\r\n/g, 'a=sctp-port:$1\r\n');
+  };
+  var cA = P.createAnswer;
+  P.createAnswer = function () {
+    var pc = this; if (arguments.length && typeof arguments[0] === 'function') return cA.apply(pc, arguments);
+    return cA.apply(pc, arguments).then(function (a) {
+      if (!pc._legacySdp || !a || !a.sdp || !/DTLS\/SCTP \d/.test(a.sdp)) return a;
+      var m = modern(a.sdp); return { type: a.type, sdp: a.sdp, toJSON: function () { return { type: a.type, sdp: m }; } };
+    });
+  };
+  var aIC = P.addIceCandidate;
+  P.addIceCandidate = function (c) {
+    var pc = this; if (arguments.length > 1) return aIC.apply(pc, arguments);
+    var str = c && (c.candidate || '');
+    if (force && /\.local /.test(str)) return Promise.resolve();
+    return aIC.call(pc, c).catch(function (e) {
+      if (/\.local /.test(str)) { if (!pc._mdnsNote) { pc._mdnsNote = 1; note('mDNS-Kandidaten des Handys übersprungen'); } return; }
+      note('Kandidat abgelehnt: ' + ((e && (e.message || e.name)) || e)); throw e;
+    });
+  };
+})();
 if (!Array.prototype.flatMap) Object.defineProperty(Array.prototype, 'flatMap', { configurable: true, writable: true, value: function (fn, t) { return Array.prototype.map.call(this, fn, t).flat(); } });
 </script>
 <script src="peerjs.min.js"></script>
@@ -2842,7 +2893,7 @@ function openLobby() {
       for (const k of PADS) if (!pads().some(g => padKey(g) === k)) devRow(`🎮 ${k.split('|')[1].slice(0, 40)} – nicht da (einschalten, Taste drücken)`, [['Vergessen', () => { PADS.delete(k); padsSave(); render(); }]]);
       if (NETLOG.length && (DIAG.on || NET.connFail)) { const lg = document.createElement('div'); lg.className = 'hint netlog';
         lg.style.cssText = 'white-space:pre-wrap;font:12px/1.35 ui-monospace,Consolas,monospace;max-height:150px;overflow:auto;background:#111;border:1px solid #333;border-radius:8px;padding:6px';
-        lg.textContent = 'Verbindungsprotokoll:\n' + NETLOG.slice(-14).join('\n'); body.append(lg); }
+        lg.textContent = 'Verbindungsprotokoll:\n' + (NET.info ? NET.info + '\n' : '') + NETLOG.filter((x, i, A) => i === 0 || x.slice(x.indexOf('s  ')) !== A[i - 1].slice(A[i - 1].indexOf('s  '))).slice(-14).join('\n'); body.append(lg); }
       if (NET.code) { const nh = document.createElement('div'); nh.className = 'hint nethint'; nh.innerHTML = '📱 Mit dem Handy mitfahren: diese Seite öffnen → „Spiel beitreten“ → Code <b></b>'; nh.querySelector('b').textContent = NET.code; body.append(nh); }
       // Optionen
       const grid2 = () => { const g = document.createElement('div'); g.className = 'opts'; body.append(g); return g; };
@@ -3807,6 +3858,7 @@ document.addEventListener('visibilitychange', () => { if (NET.role && document.v
 // --- Verbindungsprotokoll (v7.25): warum ein Handy nicht verbindet, sichtbar im Rennen-Menü und in der Aufzeichnung ---
 const NETLOG = [];
 function netLog(t) { NETLOG.push(Math.round(performance.now() / 1000) + ' s  ' + t); if (NETLOG.length > 40) NETLOG.shift(); REC.ev('netLog', t); if (lobbyRender && NET.role === 'host') lobbyRender(); }
+window.onRtcNote = t => netLog('WebRTC: ' + t);
 function iceWatch(pc, who) {
   const seen = {};
   pc.addEventListener('icecandidate', e => { if (e.candidate) { const m = / typ (\w+)/.exec(e.candidate.candidate || ''), ty = m ? m[1] : '?'; seen[ty] = (seen[ty] || 0) + 1; }
@@ -3823,6 +3875,7 @@ function netHost() {
   const code = newCode();   // bei jedem Wechsel vom Startmenü ins Spiel ein neuer Code
   try { localStorage.setItem(CODE_KEY, code); } catch (e) {}
   NET.code = code; showCode(); hostPeer(); wakeLock();
+  NET.info = 'Spielgerät: ' + uaShort() + ' · ' + navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 90);
   netLog('Spielgerät: ' + uaShort() + ', WebRTC ' + (typeof RTCPeerConnection === 'function' ? 'da' : 'FEHLT') + (typeof RTCPeerConnection === 'function' && RTCPeerConnection.prototype.createDataChannel ? ', Datenkanäle da' : ', keine Datenkanäle'));
 }
 function hostPeer() {
@@ -3836,7 +3889,7 @@ function hostPeer() {
   p.on('disconnected', () => { if (p !== NET.peer || p.destroyed) return; NET.status = 'wait'; showCode(); clearTimeout(NET.retryT); NET.retryT = setTimeout(() => { try { p.reconnect(); } catch (e) { hostPeer(); } }, 1500); });
   p.on('error', err => {
     if (p !== NET.peer) return;
-    netLog('Vermittlung: Fehler ' + err.type + (err.message ? ' – ' + String(err.message).slice(0, 80) : ''));
+    netLog('Vermittlung: Fehler ' + err.type + ' – ' + String(err.message || err).slice(0, 120));
     if (err.type === 'unavailable-id') {   // Code gerade belegt (z. B. zweiter Tab oder alte Sitzung): kurz warten, dann neuen Code nehmen
       if (++NET.idTries > 3) { NET.code = newCode(); NET.idTries = 0; try { localStorage.setItem(CODE_KEY, NET.code); } catch (e) {} if (lobbyRender) lobbyRender(); }
       clearTimeout(NET.retryT); NET.retryT = setTimeout(hostPeer, 2500); return;
