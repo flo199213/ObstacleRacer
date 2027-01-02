@@ -2235,10 +2235,20 @@ if (window.visualViewport) visualViewport.addEventListener('resize', () => { con
 const SND = { ctx: null, noise: null, voices: [] };
 const MUS = { timer: 0, step: 0, next: 0, I: 0.3, last: false };
 const midiF = m => 440 * Math.pow(2, (m - 69) / 12);
+/* Leichter Ton (v7.27) für schwache Geräte, v. a. Fernseher: größerer Audiopuffer, höchstens 3 einfache Motorstimmen
+   (Oszillator + Tiefpass) für die wichtigsten Autos, Motorwerte ~15×/s statt jedes Bild, Musik mit mehr Vorlauf und ohne Hi-Hats/Stabs.
+   state.race.sndQ: 0 = automatisch (Fernseher → leicht), 1 = voll, 2 = leicht. */
+const TV_UA = /Tizen|Web0S|webOS|SMART-TV|SmartTV|HbbTV|BRAVIA|NetCast|AFT[A-Z]|Android TV|GoogleTV/i;
+const sndLiteWant = () => { const q = state.race.sndQ || 0; return !!(q === 2) || !!(q === 0 && (TV_UA.test(navigator.userAgent) || (SHELL && /tv|tizen/.test(SHELL.platform || '')))); };
 function sndInit() {
+  if (SND.ctx && SND.lite !== sndLiteWant() && !(race && race.phase === 'run')) {   // Modus gewechselt: Kontext neu aufbauen
+    try { SND.ctx.close(); } catch (e) {} SND.ctx = null; SND.engWave = null; SND.voices = []; SND.pool = null;
+  }
   if (!SND.ctx) {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-    const a = SND.ctx = new AC();
+    SND.lite = sndLiteWant();
+    let a; try { a = new AC(SND.lite ? { latencyHint: 'playback' } : undefined); } catch (e) { a = new AC(); }
+    SND.ctx = a;
     const comp = a.createDynamicsCompressor(); comp.threshold.value = -12; comp.ratio.value = 4; comp.connect(a.destination);
     const g = (v, to) => { const n = a.createGain(); n.gain.value = v; n.connect(to); return n; };
     SND.master = g(0, comp);
@@ -2327,6 +2337,14 @@ function engVoice() {
   o1.start(); sub.start(); mod.start(); n.start(0, Math.random());
   return { o1, sub, mod, n, ng, drive, res, lp, g, p, src: [o1, sub, mod, n] };
 }
+const NOP = { setTargetAtTime() {} };
+function engVoiceLite() {
+  engShared();
+  const a = SND.ctx, o1 = a.createOscillator(); o1.setPeriodicWave(SND.engWave);
+  const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.8; lp.frequency.value = 900;
+  const g = a.createGain(); g.gain.value = 0; o1.connect(lp); lp.connect(g); g.connect(SND.eng); o1.start();
+  return { o1, lp, g, p: null, lite: true, sub: { frequency: NOP }, mod: { frequency: NOP }, res: { frequency: NOP }, ng: { gain: NOP }, drive: { gain: NOP }, src: [o1] };
+}
 // Stimme eines Autos nachführen: Tempo → Gang/Drehzahl, Last (0 … 1) → Klangfarbe, vol = Lautstärke
 function engDrive(v, c, load, vol, now, dt, i) {
   const fr = clamp(Math.hypot(c.vx, c.vy) / race.vmax, 0, 1.3), rpm = engGear(c, fr) * (c.boost > 0 ? 1.06 : 1);
@@ -2353,31 +2371,33 @@ function engGear(c, fr) {
 }
 function sndStart() {
   sndStop(); sndInit(); if (!SND.ctx) return;
-  SND.voices = race.cars.map(() => engVoice());
+  if (SND.lite) { SND.pool = [0, 1, 2].slice(0, race.cars.length).map(() => engVoiceLite()); SND.voices = []; SND.engAcc = 1; }
+  else { SND.pool = null; SND.voices = race.cars.map(() => engVoice()); }
   race.ev.push({ type: 'beep' });
 }
 function sndStop() {
   clearInterval(MUS.timer); MUS.timer = 0;
-  for (const v of SND.voices) { try { v.g.gain.setTargetAtTime(0, SND.ctx.currentTime, 0.03); for (const o of v.src) o.stop(SND.ctx.currentTime + 0.2); } catch (e) {} }
-  SND.voices = [];
+  for (const v of (SND.pool || SND.voices)) { try { v.g.gain.setTargetAtTime(0, SND.ctx.currentTime, 0.03); for (const o of v.src) o.stop(SND.ctx.currentTime + 0.2); } catch (e) {} }
+  SND.voices = []; SND.pool = null;
 }
 // dynamische Musik: Sequenzer mit Schichten, die mit der Intensität dazukommen
 const CHORDS = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]];   // Am F C G
-function musStart() { if (MUS.timer || !SND.ctx) return; MUS.step = 0; MUS.next = SND.ctx.currentTime + 0.05; MUS.timer = setInterval(musTick, 25); }
+function musStart() { if (MUS.timer || !SND.ctx) return; MUS.step = 0; MUS.next = SND.ctx.currentTime + 0.05; MUS.timer = setInterval(musTick, SND.lite ? 50 : 25); }
 function musTick() {
   const a = SND.ctx; if (!a) return;
-  while (MUS.next < a.currentTime + 0.12) { if (state.race.sound !== false) musStep(MUS.step, MUS.next); MUS.next += 60 / (MUS.last ? 152 : 136) / 4; MUS.step++; }
+  if (MUS.next < a.currentTime) MUS.next = a.currentTime + 0.02;   /* nach Aussetzer nicht alle verpassten Noten auf einmal */
+  while (MUS.next < a.currentTime + (SND.lite ? 0.4 : 0.12)) { if (state.race.sound !== false) musStep(MUS.step, MUS.next); MUS.next += 60 / (MUS.last ? 152 : 136) / 4; MUS.step++; }
 }
 function musStep(st, t) {
   const I = MUS.I, k = st % 16, ch = CHORDS[Math.floor(st / 16) % 4], o = SND.music;
   if (k % 4 === 0) sTone('sine', 160, 42, t, 0.16, 0.9, o, 0.002);                                         // Kick
   if (I > 0.3 && (k === 4 || k === 12)) { sNoise('highpass', 1600, 1600, 0.7, t, 0.13, 0.45, o); sTone('triangle', 210, 160, t, 0.08, 0.25, o); }   // Snare
-  if (I > 0.18 && (k % 4 === 2 || (I > 0.6 && k % 2 === 1))) sNoise('highpass', 7500, 7500, 0.7, t, 0.04, k % 4 === 2 ? 0.25 : 0.13, o);          // Hi-Hat
+  if (!SND.lite && I > 0.18 && (k % 4 === 2 || (I > 0.6 && k % 2 === 1))) sNoise('highpass', 7500, 7500, 0.7, t, 0.04, k % 4 === 2 ? 0.25 : 0.13, o);          // Hi-Hat
   if (k % 2 === 0) { const f = midiF(ch[0] - 24 + (k % 8 === 6 ? 12 : 0)), g = SND.ctx.createBiquadFilter(); g.type = 'lowpass'; g.frequency.value = 300 + 700 * I; g.connect(o);
     sTone('sawtooth', f, f, t, 0.13, 0.32, g, 0.004); }                                                       // Bass
   if (I > 0.45) { const f = midiF(ch[k % 3] + 12 + (k >= 8 ? 12 : 0)), g = SND.ctx.createBiquadFilter(); g.type = 'lowpass'; g.frequency.value = 900 + 3200 * I; g.connect(o);
     sTone('square', f, f, t, 0.09, 0.07 + 0.1 * (I - 0.45), g); }                                            // Arpeggio
-  if (I > 0.8 && (k === 0 || k === 10)) ch.forEach(m => sTone('sawtooth', midiF(m + 12), midiF(m + 12), t, 0.35, 0.05, o, 0.01));   // Stabs
+  if (!SND.lite && I > 0.8 && (k === 0 || k === 10)) ch.forEach(m => sTone('sawtooth', midiF(m + 12), midiF(m + 12), t, 0.35, 0.05, o, 0.01));   // Stabs
 }
 // Priorität: Zweikämpfe, Überholer und der Führende sind laut, alle anderen geduckt
 function sndUpdate(dt) {
@@ -2410,9 +2430,16 @@ function sndUpdate(dt) {
     return RC.phase === 'done' && c.done ? 0 : (Math.pow(c.sndA, 0.8) * 0.75 + 0.02 + 0.09 * sp / RC.vmax) * prio[i];
   });
   const tot = raw.reduce((a, b) => a + b, 0), norm = tot > 1.3 ? 1.3 / tot : 1;
+  let edt = dt;
+  if (SND.pool) {   // leichter Ton: nur ~15×/s, die 3 Stimmen folgen den lautesten Autos
+    SND.engAcc = (SND.engAcc || 0) + dt; if (SND.engAcc < 0.066) return; edt = SND.engAcc; SND.engAcc = 0;
+    const top = raw.map((v, i) => i).sort((a, b) => raw[b] - raw[a]).slice(0, SND.pool.length), old = SND.voices, nv = [], free = SND.pool.filter(v => !top.some(i => old[i] === v));
+    for (const i of top) nv[i] = old[i] && SND.pool.includes(old[i]) ? old[i] : free.shift();
+    SND.voices = nv;
+  }
   RC.cars.forEach((c, i) => { const v = SND.voices[i]; if (!v) return;
     const load = Math.max(c.sndA || 0, ((c.thrIn != null ? c.thrIn : (c.sndA > 0.1 ? 1 : 0))) * 0.75);
-    engDrive(v, c, load, on ? raw[i] * norm : 0, now, dt, i);
+    engDrive(v, c, load, on ? raw[i] * norm : 0, now, edt, i);
     if (v.p) v.p.pan.setTargetAtTime(clamp(c.x / W * 2 - 1, -0.8, 0.8), now, 0.1); });
 }
 // persönliches Feedback über die Vibration des eigenen Controllers (Gas, Grip, Rasen, Stöße)
@@ -2924,6 +2951,10 @@ function openLobby() {
       { const o = document.createElement('div'); o.className = 'opt' + (R.bots ? '' : ' off'); const l = document.createElement('span'); l.textContent = 'Bot-Stärke';
         const b = document.createElement('button'); b.className = 'tg'; b.textContent = botLvl().name; b.disabled = !R.bots; b.setAttribute('aria-label', 'Bot-Stärke: ' + botLvl().name);
         b.onclick = e => { e.stopPropagation(); R.botLvl = (((R.botLvl != null ? R.botLvl : 1)) + 1) % BOT_LVL.length; save(); render(); }; o.append(l, b); g1.append(o); }
+      { const o = document.createElement('div'); o.className = 'opt'; const l = document.createElement('span'); l.textContent = 'Ton';
+        const q = R.sndQ || 0, b = document.createElement('button'); b.className = 'tg';
+        b.textContent = q === 1 ? 'Voll' : q === 2 ? 'Leicht' : 'Auto (' + (sndLiteWant() ? 'leicht' : 'voll') + ')'; b.title = 'Leicht: weniger Rechenlast für Fernseher und schwache Geräte';
+        b.onclick = e => { e.stopPropagation(); R.sndQ = (q + 1) % 3; save(); render(); }; o.append(l, b); g1.append(o); }
       sec('Regeln');
       const hasPit = (state.track.decor || []).some(d => d.type === 'pit');
       if (R.weapons === undefined) R.weapons = true;
@@ -3763,7 +3794,7 @@ function drawWinner() {
   burst(cx, cy, br * 0.8, br * 0.6, 14, 0.12); ctx.fillStyle = '#ffd23f'; ctx.fill();
   // Rasterpunkte
   ctx.save(); burst(cx, cy, br * 0.8, br * 0.6, 14, 0.12); ctx.clip(); ctx.fillStyle = 'rgba(232,49,47,0.25)'; const ds = S * 0.022;
-  for (let y = cy - br; y < cy + br; y += ds) for (let x = cx - br; x < cx + br; x += ds) { ctx.beginPath(); ctx.arc(x + ((y / ds) % 2) * ds / 2, y, ds * 0.22, 0, TAU); ctx.fill(); }
+  ctx.beginPath(); for (let y = cy - br; y < cy + br; y += ds) for (let x = cx - br; x < cx + br; x += ds) { const px = x + ((y / ds) % 2) * ds / 2; ctx.moveTo(px + ds * 0.22, y); ctx.arc(px, y, ds * 0.22, 0, TAU); } ctx.fill();   /* ein Pfad statt Hunderter (v7.27, TV) */
   ctx.restore();
   // Siegerauto
   if (e > 0.2) { ctx.save(); ctx.translate(cx, cy + br * 0.28); const sc = S * 0.3 / race.carL * Math.min(1, e); ctx.scale(sc, sc); ctx.rotate(-Math.PI / 2 + Math.sin(tt * 4) * 0.12);
@@ -4767,9 +4798,18 @@ function tvKey(k, down, rep) {
   }
   if (k === 'pgup' || k === 'pgdn') { if (down) { tvScrollAt(TVC.x, TVC.y, 0, k === 'pgup' ? -1 : 1, innerHeight * 0.6, true); tvShow(); tvIdle(); } return; }
   const v = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[k]; if (!v) return;
+  /* v7.27: Tizen meldet gehaltene Tasten als neue Drücke (ohne repeat, teils mit keyup dazwischen). Gleiche Richtung, die schon läuft
+     oder eben erst losgelassen wurde (< 250 ms), setzt die Beschleunigung deshalb nicht zurück; Loslassen wirkt mit 120 ms Verzögerung. */
   if (down) {
-    if (!rep || (!TVC.dx && !TVC.dy)) { if (v[0]) TVC.dx = v[0]; if (v[1]) TVC.dy = v[1]; TVC.t0 = now; tvShow(); if (!TVC.raf) { TVC.last = now; TVC.raf = requestAnimationFrame(tvStep); } }
-  } else { if (v[0] && TVC.dx === v[0]) TVC.dx = 0; if (v[1] && TVC.dy === v[1]) TVC.dy = 0; }
+    clearTimeout(TVC.relT); TVC.relT = 0;
+    const same = (v[0] && TVC.dx === v[0]) || (v[1] && TVC.dy === v[1]), cont = same || (TVC.relK === k && now - TVC.relAt < 250);
+    if (v[0]) TVC.dx = v[0]; if (v[1]) TVC.dy = v[1];
+    if (!cont) TVC.t0 = now;
+    tvShow(); if (!TVC.raf) { TVC.last = now; TVC.raf = requestAnimationFrame(tvStep); }
+  } else {
+    clearTimeout(TVC.relT);
+    TVC.relT = setTimeout(() => { TVC.relT = 0; TVC.relK = k; TVC.relAt = performance.now(); if (v[0] && TVC.dx === v[0]) TVC.dx = 0; if (v[1] && TVC.dy === v[1]) TVC.dy = 0; }, 120);
+  }
 }
 function tvBack(now) {
   if (TVC.grab || TVC.press) { TVC.grab = false; window.__tvGrab = false; tvTouch(1); tvDraw(); return; }
@@ -4785,9 +4825,9 @@ function tvBack(now) {
 function tvKeyEscape() { const o = { key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true };
   (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', o)); (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keyup', o)); }
 function tvStep(now) {
-  TVC.raf = 0; const dt = clamp((now - TVC.last) / 16.67, 0.25, 4); TVC.last = now;
+  TVC.raf = 0; const dt = clamp((now - TVC.last) / 16.67, 0.25, 10); TVC.last = now;
   if (!TVC.dx && !TVC.dy) { TVC.holdX = TVC.holdY = 0; tvDraw(); tvIdle(); return; }
-  const held = now - TVC.t0, sp = (held < 150 ? 2 : Math.min(22, 2 + (held - 150) / 40)) * dt;
+  const held = now - TVC.t0, sp = (held < 120 ? 3 : Math.min(26, 3 + (held - 120) / 30)) * (innerWidth / 1920 > 0.5 ? innerWidth / 1920 : 0.5) * dt;
   let moved = true;
   if (!TVC.press) {   // am Rand einer Liste bzw. des Bildes: dort scrollen, der Zeiger bleibt stehen
     const sdx = TVC.dy ? 0 : TVC.dx, sdy = TVC.dy;
@@ -4829,7 +4869,7 @@ function tvTouch(a) {
 tvInit();
 // Samsung/Tizen: Seiten wechseln über die Hülle (sie lädt die Seite mit Schnittstelle und richtigem Stand)
 if (SHELL && typeof window.ObstacleShell.openPage === 'function') document.getElementById('hGuide').addEventListener('click', e => { e.preventDefault(); shellCall('openPage', 'anleitung.html'); });
-window.ObstacleRacer = { get race() { return race; }, get netlog() { return NETLOG; }, passable, carFree, surfAt, readCtrl, raceEvent, ctrlOptions, openCtrlDialog, REC, TVC, tvKey, worldPoly, toScreen, stepCar, engVoice, engGear, openLobby, openSettings, showHelp, NET, SND, MUS, netKick, startRace, endRace, raceStep, renderRace, pieceGeom, passEnds, snapPiece, reverseRace, findJoins, FAIL, state, generateTrack, draw, save, attempt, params, prepare, syncPiece, countCurves };
+window.ObstacleRacer = { get race() { return race; }, get netlog() { return NETLOG; }, get snd() { return SND; }, get mus() { return MUS; }, drawWinner, passable, carFree, surfAt, readCtrl, raceEvent, ctrlOptions, openCtrlDialog, REC, TVC, tvKey, worldPoly, toScreen, stepCar, engVoice, engGear, openLobby, openSettings, showHelp, NET, SND, MUS, netKick, startRace, endRace, raceStep, renderRace, pieceGeom, passEnds, snapPiece, reverseRace, findJoins, FAIL, state, generateTrack, draw, save, attempt, params, prepare, syncPiece, countCurves };
 }
 </script>
 </body>

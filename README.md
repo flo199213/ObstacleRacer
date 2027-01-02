@@ -2,7 +2,7 @@
 
 > Zentrales Projektgedächtnis. Eine neue Session muss allein mit dieser Datei weiterarbeiten können.
 > Aufbau: erst **Arbeitsweise** (wie man hier baut, testet, veröffentlicht), dann **was das Spiel kann**, dann **wie es gebaut ist**,
-> am Ende **Entscheidungen, Versionen, offene Punkte**. Aktueller Stand: **Version 7.26** (2027-01-02).
+> am Ende **Entscheidungen, Versionen, offene Punkte**. Aktueller Stand: **Version 7.27** (2027-01-02).
 
 - Spielen im Browser: https://flo199213.github.io/ObstacleRacer/ (GitHub Pages, Branch `main`, Wurzelordner)
 - Vorschau als Artifact (am Handy testbar): https://claude.ai/artifact/9EKjEW1z5QpnULU2NFeeoe
@@ -84,7 +84,7 @@ nur als **allgemeine, abwärtskompatible Bausteine** (Tasten, Touch, Bluetooth L
 
 ---
 
-## 3. Funktionsumfang (Stand 7.26)
+## 3. Funktionsumfang (Stand 7.27)
 
 ### 3.1 Einrichten
 - **Plattform:** reine Browser-App, Hauptdatei `index.html` (Vanilla JS, Canvas 2D, keine Build-Schritte), läuft offline und am Handy.
@@ -211,6 +211,12 @@ nur als **allgemeine, abwärtskompatible Bausteine** (Tasten, Touch, Bluetooth L
 - **Verbindungsprotokoll** (`NETLOG`, `netLog()`, `iceWatch()`): Browser/WebRTC des Spielgeräts, Vermittlung, jede Handy-Anfrage mit
   ICE-Zuständen und eigenen Verbindungswegen (host/srflx/relay). Klappt eine Anfrage nach 15 s nicht, meldet das Spielgerät es und zeigt das
   Protokoll im Rennen-Menü (sonst nur im Diagnosemodus); das Handy zeigt ab dem 2. Fehlversuch einen Hinweis mit ICE-Zustand. Auch in der Aufzeichnung (`netLog`).
+- **Leichter Ton** (v7.27, Lobby „Ton“: Auto/Voll/Leicht, `state.race.sndQ` 0/1/2; Auto = leicht auf Fernsehern, `TV_UA` bzw.
+  Hülle tv/tizen): AudioContext mit `latencyHint: 'playback'`, 3 einfache Motorstimmen (`engVoiceLite`: Oszillator + Tiefpass) für die
+  lautesten Autos, Motorwerte ~15×/s, Musik mit 0,4 s Vorlauf ohne Hi-Hats/Stabs; nach Aussetzern werden verpasste Noten übersprungen.
+- **TV-Zeiger** (v7.27): Tizen meldet gehaltene Tasten als neue Drücke → gleiche Richtung setzt die Beschleunigung nicht zurück,
+  Loslassen erst nach 120 ms; Tempo zeitbasiert (auch bei wenigen Bildern/s) und mit der Bildbreite skaliert.
+  Siegeranimation: Rasterpunkte als ein Pfad (vorher Hunderte Einzel-Fills pro Bild).
 - **WebRTC-Ausweichweg für alte Fernseher** (Inline-Skript vor `peerjs.min.js`, v7.26): Lehnt `setRemoteDescription` das Angebot ab
   (Samsung-TV meldete „Vermittlung: Fehler webrtc“, ICE blieb „new“), zweiter Versuch mit alter SDP-Schreibweise
   (`m=application … DTLS/SCTP 5000` + `a=sctpmap`, ohne `max-message-size`/`extmap-allow-mixed`/mDNS-Kandidaten). Die Antwort wird
@@ -281,7 +287,7 @@ Rennen, Handy und Steuerung. Einmaliger Stand (etwa Version 6.5); wird nicht aut
 | `peerjs.min.js`, `qrcode.min.js`, `jsQR.min.js` | mitgelieferte Bibliotheken (PeerJS, qrcode-generator 2.0.4 MIT, jsQR 1.4.0 Apache-2.0 nur bei Bedarf) |
 | `fonts/` | Bangers-Schrift lokal (OFL) |
 | `manifest.json` | Update-Manifest der Apps (erzeugt) |
-| `tools/` | `make_manifest.py`, `drive_test.js` (Prüfstand), `rec_analyze.js`, `make_icons.py` |
+| `tools/` | `make_manifest.py`, `drive_test.js` (Prüfstand), `rec_analyze.js`, `make_icons.py` (App-Symbole: Android adaptiv = `mipmap-anydpi-v26` + Vordergrund 70 % auf #0A0A0C; Samsung-TV volles Quadrat ohne Transparenz; iOS volles Quadrat; Windows abgerundet) |
 | `apps/` | Hüllen: `android-common` (Java-Quellen, Build-Skript, Updater-Test), `android-tv`, `android-phone`, `windows` (C#), `ios` (Swift), `samsung-tv` (Tizen) |
 
 **localStorage:** `obstacleracer.v1` (Zustand: Objekte, Strecke, Einstellungen, Rennen), `obstacleracer.pads` (verbundene Gamepads),
@@ -523,6 +529,7 @@ ESP: `Kraft·(Mitte − Winkel/max) − Dämpfung·Lenkgeschwindigkeit + Rubbeln
 | 7.14 | Schießen/Öl/Geschenke/Dreher, App-Empfehlung, iOS-Hülle 2 (Vibration) |
 | 7.15 | Joysticks wirklich Standard (`cmode2`), Android-Hülle 4 (Vibration), Wiesen teilen statt entfernen |
 | 7.16–7.16.1 | „Falsche Richtung“ am Handy, Handy-Vibration stärker, Vibrationsschalter wieder entfernt |
+| 7.27 | Leichter Ton für Fernseher, TV-Zeiger beschleunigt richtig, schnellere Siegeranimation; neue App-Symbole (adaptiv für Android, eckige TV-Kachel) |
 | 7.26 | WebRTC-Ausweichweg (alte SDP-Schreibweise) für Samsung-TV, vollständige Fehlermeldungen im Protokoll |
 | 7.25 | Verbindungsprotokoll für „Handy verbindet nicht“ (Spielgerät und Handy) |
 | 7.24 | Zielflaggen-Streifen und Hover auf älteren Fernsehern (Ersatz für conic-gradient, :focus-visible getrennt) |
