@@ -2,7 +2,7 @@
 
 > Zentrales Projektgedächtnis. Eine neue Session muss allein mit dieser Datei weiterarbeiten können.
 > Aufbau: erst **Arbeitsweise** (wie man hier baut, testet, veröffentlicht), dann **was das Spiel kann**, dann **wie es gebaut ist**,
-> am Ende **Entscheidungen, Versionen, offene Punkte**. Aktueller Stand: **Version 7.19** (2027-01-02).
+> am Ende **Entscheidungen, Versionen, offene Punkte**. Aktueller Stand: **Version 7.20** (2027-01-02).
 
 - Spielen im Browser: https://flo199213.github.io/ObstacleRacer/ (GitHub Pages, Branch `main`, Wurzelordner)
 - Vorschau als Artifact (am Handy testbar): https://claude.ai/artifact/9EKjEW1z5QpnULU2NFeeoe
@@ -68,7 +68,7 @@ nur als **allgemeine, abwärtskompatible Bausteine** (Tasten, Touch, Bluetooth L
 
 ---
 
-## 3. Funktionsumfang (Stand 7.19)
+## 3. Funktionsumfang (Stand 7.20)
 
 ### 3.1 Einrichten
 - **Plattform:** reine Browser-App, Hauptdatei `index.html` (Vanilla JS, Canvas 2D, keine Build-Schritte), läuft offline und am Handy.
@@ -151,14 +151,14 @@ nur als **allgemeine, abwärtskompatible Bausteine** (Tasten, Touch, Bluetooth L
 | Tastatur 1 | A / D | W / S | Strg links / Shift links | – |
 | Tastatur 2 | ← / → | ↑ / ↓ | Strg rechts / Shift rechts | – |
 | Gamepad (PlayStation-Profil) | linker Stick (analog), Steuerkreuz | R2 / L2 stufenlos, Steuerkreuz ↑/↓ | ✕ / ○ | Vibration (zwei Motoren) |
-| Lenkrad (Bluetooth, Eigenbau) | ±90° = voller Einschlag | Abzug ziehen / drücken | Taster A / B | Force Feedback |
+| Lenkrad (Bluetooth, Eigenbau) | ±90° = voller Einschlag (eingeschränkt: ±45°) | Abzug ziehen / drücken | Taster A / B | Force Feedback |
 | Handy – Joysticks (Standard) | linker Joystick | rechter Joystick hoch / runter | Knöpfe Feuer / Ablegen | Vibration |
 | Handy – Tasten | ◀ ▶ | Gas / Bremse | Knöpfe Feuer / Ablegen | Vibration |
 
 **Gleiche Voraussetzungen** (geprüft in v7.18; Unterschiede nur, wo die Bedienart sie erzwingt):
 - **Lenkwinkel:** Jede Steuerung erreicht vollen Einschlag ±1. Tastatur/Tasten digital (mit Glättung), Stick, Lenkrad und Joystick analog
   (`analog: true`: ohne Tastatur-Glättung, feinere Mitte über `steerExpo`). Totzonen werden umgerechnet statt abgeschnitten (`dzMap`):
-  Stick 0,15 innen / 0,95 außen, Lenkrad 1,5° (voll bei 90°), Handy-Joystick 12 %.
+  Stick 0,15 innen / 0,95 außen, Lenkrad 1,5° (voll bei 90°, eingeschränkt bei 45°), Handy-Joystick 12 %.
 - **Gas:** überall linear 0…1 (Tasten = voll); das Auto fährt Höchsttempo·Gas^(1/3).
 - **Bremse/Rückwärts:** eine Kennlinie für alle Menschen `brkH(v) = 0,65·v^1,7` (halb ≈ 0,2, voll 0,65 ≈ Stopp aus Höchsttempo in 0,5 s).
   Tasten zählen als voll durchgetreten. Bots bremsen unverändert mit 1.
@@ -197,7 +197,7 @@ nur als **allgemeine, abwärtskompatible Bausteine** (Tasten, Touch, Bluetooth L
 
 ### 3.5 Lenkrad (Eigenbau „Mini-Lenkrad“)
 ESP32-C3, Lenk-Poti, Abzug für Gas/Bremse, zwei Daumentaster, FFB-Motor. Verbindung über **Web Bluetooth** (Chrome/Edge; in den Apps über
-den Bluetooth-Baustein der Hülle: Android ab 3, Windows ab 2). Mehrere Lenkräder möglich; „Mitte setzen“ je Lenkrad; automatisches
+den Bluetooth-Baustein der Hülle: Android ab 3, Windows ab 2). Mehrere Lenkräder möglich; „Mitte setzen“ und **Lenkung normal/eingeschränkt** je Lenkrad (Rennen-Menü, neben „Mitte setzen“; eingeschränkt = voller Einschlag schon bei 45° statt 90°, gespeichert je Gerät in `obstacleracer.wsens`); automatisches
 Wiederverbinden. Gas/Bremse werden nach 300 ms ohne Meldung losgelassen, ein Wächter trennt nach 600 ms Stille und verbindet neu.
 **Force Feedback:** Rückstellkraft (mit Tempo härter, leichter auf Rasen/abgefahrenen Reifen/beim Driften), Gegenlenken und feines
 Rubbeln beim Rutschen, Rubbeln bei durchdrehenden Rädern und Rasen, Stöße bei Bande/Gegner, harter Schlag + schlaffes Lenkrad bei
@@ -255,7 +255,7 @@ Rennen, Handy und Steuerung. Einmaliger Stand (etwa Version 6.5); wird nicht aut
 | `apps/` | Hüllen: `android-common` (Java-Quellen, Build-Skript, Updater-Test), `android-tv`, `android-phone`, `windows` (C#), `ios` (Swift), `samsung-tv` (Tizen) |
 
 **localStorage:** `obstacleracer.v1` (Zustand: Objekte, Strecke, Einstellungen, Rennen), `obstacleracer.pads` (verbundene Gamepads),
-`obstacleracer.cmode2` (Handy-Steuerung, Standard Joysticks), `obstacleracer.csnd` (Ton am Handy), `obstacleracer.diag`,
+`obstacleracer.cmode2` (Handy-Steuerung, Standard Joysticks), `obstacleracer.csnd` (Ton am Handy), `obstacleracer.diag`, `obstacleracer.wsens` (Lenkrad-Empfindlichkeit je Gerät),
 `obstacleracer.appHint`, `obstacleracer.code` (Host-Code), `obstacleracer.join` (letzter Beitritt); sessionStorage `obstacleracer.cid`.
 
 ### 4.2 Objekte, Teile, Ansicht
@@ -487,6 +487,7 @@ ESP: `Kraft·(Mitte − Winkel/max) − Dämpfung·Lenkgeschwindigkeit + Rubbeln
 | 7.14 | Schießen/Öl/Geschenke/Dreher, App-Empfehlung, iOS-Hülle 2 (Vibration) |
 | 7.15 | Joysticks wirklich Standard (`cmode2`), Android-Hülle 4 (Vibration), Wiesen teilen statt entfernen |
 | 7.16–7.16.1 | „Falsche Richtung“ am Handy, Handy-Vibration stärker, Vibrationsschalter wieder entfernt |
+| 7.20 | Lenkrad-Empfindlichkeit normal/eingeschränkt (voller Einschlag bei 90° bzw. 45°) |
 | 7.19 | Boxenstopp mit Autopilot, Totalschaden danach heil, Schaden etwas langsamer, Schalter „Schießen & Öl“, deutlich schneller bei langen Geraden |
 | 7.18 | Steuerungen gleichgestellt (Bremse, Totzonen, Ereignis- und Dreher-Feedback an Gamepad/Lenkrad, Rutschen/Dreher/leichte Stöße am Handy) |
 | 7.17 | Boxengasse wieder befahrbar (Kantenglättungs-Nähte in der Maske, Trichter, kürzere Mauer, Einfahrtszone), Aufzeichnen nur im Diagnosemodus, README neu gegliedert |

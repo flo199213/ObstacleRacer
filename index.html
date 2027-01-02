@@ -2453,9 +2453,16 @@ function toast(t, ms = 3200) {
 }
 const wheelOk = () => !!(navigator.bluetooth && window.isSecureContext);
 const wheels = () => [...WHEEL.list.values()];
+// Lenk-Empfindlichkeit je Lenkrad (v7.20): normal = voller Einschlag bei 90°, eingeschränkt = schon bei 45° (weniger Drehen nötig).
+// Gespeichert je Gerät in localStorage obstacleracer.wsens { id: 'lim' }.
+const WSENS_KEY = 'obstacleracer.wsens', WHEEL_LIM = 45;
+const wsensAll = () => { try { return JSON.parse(localStorage.getItem(WSENS_KEY)) || {}; } catch (e) { return {}; } };
+const wheelLim = w => wsensAll()[w.id] === 'lim';
+function wheelSetLim(w, on) { const a = wsensAll(); if (on) a[w.id] = 'lim'; else delete a[w.id]; try { localStorage.setItem(WSENS_KEY, JSON.stringify(a)); } catch (e) {} w.lim = on; REC.ev('wheelSens', { nr: w.nr, lim: on }); }
 function wheelParse(w, dv) {
   if (dv.byteLength < 8 || dv.getUint8(0) !== 1) return;
-  const deg = dv.getInt16(2, true) / 100, lk = Math.min(WHEEL.LOCK, w.maxDeg || WHEEL.LOCK);
+  if (w.lim === undefined) w.lim = wheelLim(w);
+  const deg = dv.getInt16(2, true) / 100, lk = Math.min(w.lim ? WHEEL_LIM : WHEEL.LOCK, w.maxDeg || WHEEL.LOCK);
   const s = Math.abs(deg) < WHEEL.DEAD ? 0 : (deg - Math.sign(deg) * WHEEL.DEAD) / (lk - WHEEL.DEAD);
   w.deg = deg; w.steer = clamp(s, -1, 1); w.gas = dv.getUint8(4) / 255; w.brk = dv.getUint8(5) / 255;
   w.btn = dv.getUint8(6); w.flags = dv.getUint8(7); w.t = performance.now(); w.nMsg = (w.nMsg || 0) + 1;
@@ -2818,7 +2825,8 @@ function openLobby() {
           bt.onclick = e => { e.stopPropagation(); fn(); }; r2.append(bt); } body.append(r2); };
       const unassign = id => { for (const q of R.players) if (q.ctrl === id) q.ctrl = ctrlOptions().find(o => o !== id && !R.players.some(x => x.ctrl === o)) || 'k1'; };
       for (const w of wheels()) devRow(`🛞 ${w.nr}: ${w.name} – ${w.conn ? 'verbunden' : 'getrennt, verbinde neu …' + (w.tries > 3 ? ' (Lenkrad an?)' : '')}`,
-        [...(w.conn ? [['Mitte setzen', () => { wheelCmd(w, 1); toast('Lenkrad ' + w.nr + ': Mitte gespeichert'); }]] : []),
+        [...(w.conn ? [['Mitte setzen', () => { wheelCmd(w, 1); toast('Lenkrad ' + w.nr + ': Mitte gespeichert'); }],
+            ['Lenkung: ' + (wheelLim(w) ? 'eingeschränkt' : 'normal'), () => { const on = !wheelLim(w); wheelSetLim(w, on); toast('Lenkrad ' + w.nr + ': ' + (on ? 'eingeschränkt – voller Einschlag schon bei ' + WHEEL_LIM + '°' : 'normal – voller Einschlag bei ' + WHEEL.LOCK + '°')); render(); }]] : []),
           ['Trennen', () => { wheelRemove(w); unassign('wh:' + w.id); save(); render(); }]]);
       for (const g of myPads()) devRow(`🎮 ${g.index + 1}: ${padName(g)}`, [['Trennen', () => { PADS.delete(padKey(g)); padsSave(); REC.ev('padRemoved', g.index); unassign('gp' + g.index); save(); render(); }]]);
       for (const k of PADS) if (!pads().some(g => padKey(g) === k)) devRow(`🎮 ${k.split('|')[1].slice(0, 40)} – nicht da (einschalten, Taste drücken)`, [['Vergessen', () => { PADS.delete(k); padsSave(); render(); }]]);
