@@ -2,7 +2,7 @@
 
 > Zentrales Projektgedächtnis. Eine neue Session muss allein mit dieser Datei weiterarbeiten können.
 > Aufbau: erst **Arbeitsweise** (wie man hier baut, testet, veröffentlicht), dann **was das Spiel kann**, dann **wie es gebaut ist**,
-> am Ende **Entscheidungen, Versionen, offene Punkte**. Aktueller Stand: **Version 7.28** (2027-01-02).
+> am Ende **Entscheidungen, Versionen, offene Punkte**. Aktueller Stand: **Version 7.29** (2027-01-02).
 
 - Spielen im Browser: https://flo199213.github.io/ObstacleRacer/ (GitHub Pages, Branch `main`, Wurzelordner)
 - Vorschau als Artifact (am Handy testbar): https://claude.ai/artifact/9EKjEW1z5QpnULU2NFeeoe
@@ -84,7 +84,7 @@ nur als **allgemeine, abwärtskompatible Bausteine** (Tasten, Touch, Bluetooth L
 
 ---
 
-## 3. Funktionsumfang (Stand 7.28)
+## 3. Funktionsumfang (Stand 7.29)
 
 ### 3.1 Einrichten
 - **Plattform:** reine Browser-App, Hauptdatei `index.html` (Vanilla JS, Canvas 2D, keine Build-Schritte), läuft offline und am Handy.
@@ -219,7 +219,8 @@ nur als **allgemeine, abwärtskompatible Bausteine** (Tasten, Touch, Bluetooth L
   voll ≈ 0,5, einfache Stimmen klingen dumpfer).
 - **TV-Zeiger** (v7.27): Tizen meldet gehaltene Tasten als neue Drücke → gleiche Richtung setzt die Beschleunigung nicht zurück,
   Loslassen erst nach 120 ms; Tempo zeitbasiert (auch bei wenigen Bildern/s) und mit der Bildbreite skaliert.
-  v7.28: kurzer Druck = fester Schritt von 6 px (bei 1920 px Breite), Dauerfahrt erst ab 300 ms Halten.
+  Kurzer Druck = fester Schritt von 12 px (bei 1920 px Breite), Dauerfahrt erst ab 300 ms Halten. Als Fortsetzung (Beschleunigung
+  bleibt) gilt ein neuer Druck nur, wenn die Taste schon > 300 ms gehalten war – ein Doppelklick sind also zwei Schritte (v7.29).
   Siegeranimation: Rasterpunkte als ein Pfad (vorher Hunderte Einzel-Fills pro Bild).
 - **WebRTC-Ausweichweg für alte Fernseher** (Inline-Skript vor `peerjs.min.js`, v7.26): Lehnt `setRemoteDescription` das Angebot ab
   (Samsung-TV meldete „Vermittlung: Fehler webrtc“, ICE blieb „new“), zweiter Versuch mit alter SDP-Schreibweise
@@ -533,6 +534,7 @@ ESP: `Kraft·(Mitte − Winkel/max) − Dämpfung·Lenkgeschwindigkeit + Rubbeln
 | 7.14 | Schießen/Öl/Geschenke/Dreher, App-Empfehlung, iOS-Hülle 2 (Vibration) |
 | 7.15 | Joysticks wirklich Standard (`cmode2`), Android-Hülle 4 (Vibration), Wiesen teilen statt entfernen |
 | 7.16–7.16.1 | „Falsche Richtung“ am Handy, Handy-Vibration stärker, Vibrationsschalter wieder entfernt |
+| 7.29 | TV-Zeiger: Doppelklick = zwei Schritte statt Losfahren, Schritt 12 px |
 | 7.28 | Leichter Ton: Musik vorberechnet als Schleifen, Motoren lauter; TV-Zeiger: kurzer Druck = kleiner Schritt |
 | 7.27 | Leichter Ton für Fernseher, TV-Zeiger beschleunigt richtig, schnellere Siegeranimation; neue App-Symbole (adaptiv für Android, eckige TV-Kachel) |
 | 7.26 | WebRTC-Ausweichweg (alte SDP-Schreibweise) für Samsung-TV, vollständige Fehlermeldungen im Protokoll |

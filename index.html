@@ -4829,9 +4829,11 @@ function tvKey(k, down, rep) {
      oder eben erst losgelassen wurde (< 250 ms), setzt die Beschleunigung deshalb nicht zurück; Loslassen wirkt mit 120 ms Verzögerung. */
   if (down) {
     clearTimeout(TVC.relT); TVC.relT = 0;
-    const same = (v[0] && TVC.dx === v[0]) || (v[1] && TVC.dy === v[1]), cont = same || (TVC.relK === k && now - TVC.relAt < 250);
+    const same = (v[0] && TVC.dx === v[0]) || (v[1] && TVC.dy === v[1]);
+    /* v7.29: nur echtes Halten zählt als Fortsetzung – Tizen wiederholt erst nach ~0,4 s. Ein Doppelklick (erster Druck kurz) beginnt neu. */
+    const cont = (same || (TVC.relK === k && now - TVC.relAt < 250)) && now - TVC.t0 > 300;
     if (v[0]) TVC.dx = v[0]; if (v[1]) TVC.dy = v[1];
-    if (!cont) { TVC.t0 = now; const st = 6 * Math.max(0.5, innerWidth / 1920);   /* v7.28: kurzer Druck = kleiner fester Schritt, Dauerfahrt erst nach 300 ms */
+    if (!cont) { TVC.t0 = now; const st = 12 * Math.max(0.5, innerWidth / 1920);   /* kurzer Druck = fester Schritt (v7.29: 12 px bei 1920), Dauerfahrt erst nach 300 ms */
       TVC.x = clamp(TVC.x + v[0] * st, 0, innerWidth - 1); TVC.y = clamp(TVC.y + v[1] * st, 0, innerHeight - 1); tvDraw(); }
     tvShow(); if (!TVC.raf) { TVC.last = now; TVC.raf = requestAnimationFrame(tvStep); }
   } else {
