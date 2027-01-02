@@ -2,7 +2,7 @@
 
 > Zentrales Projektgedächtnis. Eine neue Session muss allein mit dieser Datei weiterarbeiten können.
 > Aufbau: erst **Arbeitsweise** (wie man hier baut, testet, veröffentlicht), dann **was das Spiel kann**, dann **wie es gebaut ist**,
-> am Ende **Entscheidungen, Versionen, offene Punkte**. Aktueller Stand: **Version 7.27** (2027-01-02).
+> am Ende **Entscheidungen, Versionen, offene Punkte**. Aktueller Stand: **Version 7.28** (2027-01-02).
 
 - Spielen im Browser: https://flo199213.github.io/ObstacleRacer/ (GitHub Pages, Branch `main`, Wurzelordner)
 - Vorschau als Artifact (am Handy testbar): https://claude.ai/artifact/9EKjEW1z5QpnULU2NFeeoe
@@ -84,7 +84,7 @@ nur als **allgemeine, abwärtskompatible Bausteine** (Tasten, Touch, Bluetooth L
 
 ---
 
-## 3. Funktionsumfang (Stand 7.27)
+## 3. Funktionsumfang (Stand 7.28)
 
 ### 3.1 Einrichten
 - **Plattform:** reine Browser-App, Hauptdatei `index.html` (Vanilla JS, Canvas 2D, keine Build-Schritte), läuft offline und am Handy.
@@ -212,10 +212,14 @@ nur als **allgemeine, abwärtskompatible Bausteine** (Tasten, Touch, Bluetooth L
   ICE-Zuständen und eigenen Verbindungswegen (host/srflx/relay). Klappt eine Anfrage nach 15 s nicht, meldet das Spielgerät es und zeigt das
   Protokoll im Rennen-Menü (sonst nur im Diagnosemodus); das Handy zeigt ab dem 2. Fehlversuch einen Hinweis mit ICE-Zustand. Auch in der Aufzeichnung (`netLog`).
 - **Leichter Ton** (v7.27, Lobby „Ton“: Auto/Voll/Leicht, `state.race.sndQ` 0/1/2; Auto = leicht auf Fernsehern, `TV_UA` bzw.
-  Hülle tv/tizen): AudioContext mit `latencyHint: 'playback'`, 3 einfache Motorstimmen (`engVoiceLite`: Oszillator + Tiefpass) für die
-  lautesten Autos, Motorwerte ~15×/s, Musik mit 0,4 s Vorlauf ohne Hi-Hats/Stabs; nach Aussetzern werden verpasste Noten übersprungen.
+  Hülle tv/tizen): AudioContext mit `latencyHint: 'balanced'`, 3 einfache Motorstimmen (`engVoiceLite`: Oszillator + Tiefpass) für die
+  lautesten Autos, Motorwerte ~15×/s. Musik (v7.28) wird beim Rennstart offline in 3 Intensitätsstufen vorberechnet (`musPrerender`,
+  je 4 Takte ≈ 7 s, `MUS_LV`) und als Schleifen überblendet (`musLoopsSet`, letzte Runde playbackRate 152/136) – keine Audio-Nodes
+  mehr während des Rennens; bis dahin Sequenzer mit 0,4 s Vorlauf. Pegel leicht: Motoren 0,3, Musik 0,42 (gemessen Motor:Musik-RMS ≈ 0,7;
+  voll ≈ 0,5, einfache Stimmen klingen dumpfer).
 - **TV-Zeiger** (v7.27): Tizen meldet gehaltene Tasten als neue Drücke → gleiche Richtung setzt die Beschleunigung nicht zurück,
   Loslassen erst nach 120 ms; Tempo zeitbasiert (auch bei wenigen Bildern/s) und mit der Bildbreite skaliert.
+  v7.28: kurzer Druck = fester Schritt von 6 px (bei 1920 px Breite), Dauerfahrt erst ab 300 ms Halten.
   Siegeranimation: Rasterpunkte als ein Pfad (vorher Hunderte Einzel-Fills pro Bild).
 - **WebRTC-Ausweichweg für alte Fernseher** (Inline-Skript vor `peerjs.min.js`, v7.26): Lehnt `setRemoteDescription` das Angebot ab
   (Samsung-TV meldete „Vermittlung: Fehler webrtc“, ICE blieb „new“), zweiter Versuch mit alter SDP-Schreibweise
@@ -529,6 +533,7 @@ ESP: `Kraft·(Mitte − Winkel/max) − Dämpfung·Lenkgeschwindigkeit + Rubbeln
 | 7.14 | Schießen/Öl/Geschenke/Dreher, App-Empfehlung, iOS-Hülle 2 (Vibration) |
 | 7.15 | Joysticks wirklich Standard (`cmode2`), Android-Hülle 4 (Vibration), Wiesen teilen statt entfernen |
 | 7.16–7.16.1 | „Falsche Richtung“ am Handy, Handy-Vibration stärker, Vibrationsschalter wieder entfernt |
+| 7.28 | Leichter Ton: Musik vorberechnet als Schleifen, Motoren lauter; TV-Zeiger: kurzer Druck = kleiner Schritt |
 | 7.27 | Leichter Ton für Fernseher, TV-Zeiger beschleunigt richtig, schnellere Siegeranimation; neue App-Symbole (adaptiv für Android, eckige TV-Kachel) |
 | 7.26 | WebRTC-Ausweichweg (alte SDP-Schreibweise) für Samsung-TV, vollständige Fehlermeldungen im Protokoll |
 | 7.25 | Verbindungsprotokoll für „Handy verbindet nicht“ (Spielgerät und Handy) |
