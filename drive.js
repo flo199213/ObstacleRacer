@@ -72,7 +72,7 @@
     wallFriction: 0.08,      // Tempoverlust entlang der Bande je Stoß (Anteil)
     wallSpin: 3,             // Drehimpuls bei schrägem Anprall
     wallAlign: 6,            // richtet das Auto beim Schrammen an der Bande aus (1/s)
-    wallDamage: 0.3, hitEvent: 0.15, hitFfb: 0.08, hitSparks: 0.25,
+    wallDamage: 0.26, hitEvent: 0.15, hitFfb: 0.08, hitSparks: 0.25,
   };
 
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;

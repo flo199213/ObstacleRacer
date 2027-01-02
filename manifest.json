@@ -1,7 +1,7 @@
 {
  "app": "ObstacleRacer",
  "format": 1,
- "version": "46be58d41334",
+ "version": "d263ab100f19",
  "minShell": 1,
  "entry": "index.html",
  "files": [
@@ -17,8 +17,8 @@
   },
   {
    "path": "drive.js",
-   "sha256": "72853cc38eb037c5effb099e495f082348ea3fe253b4fa88a8fddc05e91172cd",
-   "size": 13232
+   "sha256": "5ae59d167ea62f81ade09701daa579890eaa5c24064b6ecfb39d682b7669a48d",
+   "size": 13233
   },
   {
    "path": "fonts/bangers-latin-ext.woff2",
@@ -37,8 +37,8 @@
   },
   {
    "path": "index.html",
-   "sha256": "0b6a09240b4a7179578366b39c62f084225d8c542f19e944b14f26b2b513f6e1",
-   "size": 359538
+   "sha256": "9e7275ba3fa230be5acb6001ef064ce30283d5b336a6e8fdb256a18c2fcec24d",
+   "size": 364411
   },
   {
    "path": "jsQR.min.js",

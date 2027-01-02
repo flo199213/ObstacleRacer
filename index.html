@@ -169,6 +169,7 @@ body.port .cpad .cside{bottom:0;height:var(--ch);width:50%}
   background:rgba(255,255,255,.08);border:3px solid rgba(255,255,255,.55);pointer-events:none}
 .cpad .jknob{position:absolute;left:50%;top:50%;width:46%;height:46%;margin:-23% 0 0 -23%;border-radius:50%;background:#ffd23f;border:3px solid #111;box-shadow:3px 3px 0 #e8312f;pointer-events:none}
 .cpad .jzone.on .jbase{border-color:#ffd23f}
+body.nowpn .cpad .act{display:none}
 body.cstick .cpad .mainb{display:none}
 body.cstick .cpad .jzone{display:block}
 .rotate{position:fixed;inset:0;z-index:60;background:#000;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px}
@@ -368,7 +369,7 @@ function drawViewFrame() {
 const DIAG = { on: false };
 function setDiag(v) { DIAG.on = !!v; try { localStorage.setItem('obstacleracer.diag', DIAG.on ? '1' : '0'); } catch (e) {} }
 try { const q = new URLSearchParams(location.search).get('diag'); if (q !== null) setDiag(q !== '0'); else DIAG.on = localStorage.getItem('obstacleracer.diag') === '1'; } catch (e) {}
-const RACE_DEF = { laps: 3, bots: 2, botLvl: 1, damage: true, tires: true, pitTime: 4, smokeTime: 5, sound: true, players: [{ name: 'Spieler 1', color: 0, ctrl: 'k1' }] };
+const RACE_DEF = { laps: 3, bots: 2, botLvl: 1, damage: true, tires: true, weapons: true, pitTime: 4, smokeTime: 5, sound: true, players: [{ name: 'Spieler 1', color: 0, ctrl: 'k1' }] };
 const state = { objects: [], track: null, mode: 'edit', selected: null, drawFree: null, guide: [], drawGuide: false, settings: { size: 'medium', diff: 'medium', scale: 1 }, failTrack: null, race: JSON.parse(JSON.stringify(RACE_DEF)) };
 let nextId = 1;
 // Netzwerk-Zustand (Details im Abschnitt „Netzwerk“ weiter unten)
@@ -2542,7 +2543,7 @@ function wheelFFB(dt) {
     if (c.spin) { spring *= 0.3; center = 0; rumble = Math.max(rumble, 0.4); hz = 22; }              // Dreher (getroffen/Öl): Lenkrad leicht und rubbelt
     if (RC.clock < (c.hxUntil || 0)) { rumble = Math.max(rumble, c.hxS * 0.8); hz = 30; }           // Ereignis-Impuls (Schuss, Geschenk, Runde, Start …)
     if (c.broken > 0) { spring = 0; center = 0; damper = 0.05; rumble = 0.3; hz = 8; flags |= 2; } // Totalschaden: Lenkrad schlaff, raucht
-    if (!running || c.done || c.pit) { center = 0; rumble = RC.clock < (c.hxUntil || 0) ? c.hxS * 0.8 : 0; hz = rumble ? 30 : 0; if ((c.done || RC.phase === 'done') && !rumble) flags = 0; }
+    if (!running || c.done || c.pit || c.auto) { center = 0; rumble = RC.clock < (c.hxUntil || 0) ? c.hxS * 0.8 : 0; hz = rumble ? 30 : 0; if ((c.done || RC.phase === 'done') && !rumble) flags = 0; }
     const a = new Uint8Array(10), i8 = v => (Math.round(clamp(v, -1, 1) * 127) + 256) & 255;
     a[0] = 1; a[2] = Math.round(clamp(spring, 0, 1) * 255); a[3] = i8(center); a[4] = Math.round(clamp(damper, 0, 1) * 255);
     a[5] = Math.round(clamp(rumble, 0, 1) * 255); a[6] = hz; a[7] = i8(c.ffbJ || 0); a[8] = c.ffbJid || 0; a[9] = flags;
@@ -2564,7 +2565,7 @@ function padFFB(dt) {
     if (now - (c.padT || 0) < 80) continue;
     const fr = clamp(Math.hypot(c.vx, c.vy) / RC.vmax, 0, 1), grass = surfAt(c.x, c.y) === 1, slip = clamp(Math.abs(c.slipS || 0) * 3, 0, 1);
     let weak = 0, strong = c.padJ;
-    if (running && !c.done && !c.pit) {
+    if (running && !c.done && !c.pit && !c.auto) {
       if (fr > 0.04) weak = 0.012 + 0.028 * fr;               // Fahrbahn: ganz sachte, mit dem Tempo stärker (v7.14: war 0,03–0,10, „zu stark“)
       if (grass && fr > 0.05) weak = 0.25 + 0.4 * fr;
       if (slip > 0.15) weak = Math.max(weak, Math.min(0.7, slip * 0.7));
@@ -2853,7 +2854,8 @@ function openLobby() {
         b.onclick = e => { e.stopPropagation(); R.botLvl = ((R.botLvl ?? 1) + 1) % BOT_LVL.length; save(); render(); }; o.append(l, b); g1.append(o); }
       sec('Regeln');
       const hasPit = (state.track.decor || []).some(d => d.type === 'pit');
-      const g2 = grid2(); toggle(g2, 'Schaden', 'damage', !hasPit); toggle(g2, 'Reifen', 'tires', !hasPit);
+      if (R.weapons === undefined) R.weapons = true;
+      const g2 = grid2(); toggle(g2, 'Schießen & Öl', 'weapons'); toggle(g2, 'Schaden', 'damage', !hasPit); toggle(g2, 'Reifen', 'tires', !hasPit);
       stepper(g2, 'Boxen­stopp', 'pitTime', 1, 20, ' s', !hasPit || (!R.damage && !R.tires)); stepper(g2, 'Total­schaden', 'smokeTime', 1, 30, ' s', !hasPit || !R.damage);
       const h2 = document.createElement('div'); h2.className = 'hint';
       h2.textContent = hasPit ? 'Boxenstopp: so lange dauert das Reparieren in der Boxengasse. Totalschaden: so lange steht ein kaputtes Auto rauchend still.'
@@ -3017,7 +3019,11 @@ function buildRace(t, ents, R) {
   const pitsL = (t.decor || []).filter(d => d.type === 'pit').map(d => {
     let lane = d.lane.slice(); const ia = nearIdx(lane[0]), ib = nearIdx(last(lane));
     if (mod(ib - ia, n) > n / 2) lane.reverse();
-    return { lane, entry: nearIdx(lane[0]), c: d.label, r: hw0 * 2.2, ends: [lane[Math.min(lane.length - 1, 3)], lane[Math.max(0, lane.length - 4)]], zr2: (hw0 * 2.6) ** 2 };
+    const cum = [0]; for (let i = 1; i < lane.length; i++) cum.push(cum[i - 1] + V.len(V.sub(lane[i], lane[i - 1]))); const tot = last(cum);
+    // Knicke der Gasse bei 23 % / 77 % der Länge (Teilgeometrie: Schräge 1,153 u, Gerade 2,7 u, Schräge 1,153 u); Plätze vor den 4 Garagen
+    const kA = 1.153 / 5.006, kS = 2.7 / 5.006;
+    return { lane, cum, tot, s1: tot * kA, s2: tot * (kA + kS), spots: [1 / 6, 7 / 18, 11 / 18, 5 / 6].map(f => tot * (kA + f * kS)),
+      entry: nearIdx(lane[0]), c: d.label, r: hw0 * 2.2, ends: [lane[Math.min(lane.length - 1, 3)], lane[Math.max(0, lane.length - 4)]], zr2: (hw0 * 2.6) ** 2 };
   });
   // Korridor je Streckenpunkt und Seite: eigene Fahrbahn + eigener Rasen, aber nur bis dorthin, wo ein anderer
   // Streckenabschnitt näher liegt (Rasen zwischen zwei Abschnitten bzw. Brücke ist für die Abkürzung gesperrt)
@@ -3043,9 +3049,14 @@ function buildRace(t, ents, R) {
   // typisch: 20 % Geraden → ×1,04, 60 % → ×1,11).
   const radS = radii(t.pts, true, Math.max(3, Math.round(carL * 1.5 / (t.sp || 4))));
   const straight = radS.filter(r => r > carL * 8).length / n;
-  const vmaxF = clamp(1.04 + 0.18 * (straight - 0.2), 1.04, 1.2), vmax = hw0 * 6.5 * vmaxF;
-  const RC = { t, n, hw0, m, N, tan, rad, lapLen, under, pits: pitsL, vmax, vmaxF, straight, carL, carW, lw: Math.max(1.5, m / 320), limP, limN,
+  // v7.19 („mit langen Geraden schneller“): zusätzlich zählt die längste Gerade (in Wagenlängen), Obergrenze +50 %.
+  // Höheres Höchsttempo wirkt nur, wo genug Anlauf ist – kurvige Strecken bleiben fast wie bisher.
+  let run = 0, best = 0; for (let k = 0; k < 2 * n; k++) { if (radS[k % n] > carL * 8) { run++; best = Math.max(best, Math.min(run, n)); } else run = 0; }
+  const longest = best * (t.sp || 4) / carL;
+  const vmaxF = clamp(1.04 + 0.35 * Math.max(0, straight - 0.2) + 0.022 * Math.max(0, longest - 5), 1.04, 1.5), vmax = hw0 * 6.5 * vmaxF;
+  const RC = { t, n, hw0, m, N, tan, rad, lapLen, under, pits: pitsL, vmax, vmaxF, straight, longest, carL, carW, lw: Math.max(1.5, m / 320), limP, limN,
     dmgOn: R.damage && pitsL.length > 0, tireOn: R.tires && pitsL.length > 0,   // ohne Boxengasse keine Reparatur möglich → aus
+    wpnOn: R.weapons !== false,   // v7.19: Schießen & Öl (mit Geschenken) abschaltbar
     clock: 0, phase: 'count', cars: [], parts: [], conf: [], shots: [], oils: [], gifts: [], last: null, finishOrder: [], endT: 0, ev: [], fx: [], prevRank: null };
   // Startaufstellung hinter der Ziellinie, abwechselnd links/rechts, jedes Auto ganz in seinem Kästchen (gridSlot)
   ents.forEach((e, k) => {
@@ -3122,7 +3133,7 @@ function carActions(c, inp) {
 }
 function carAction(c, kind) {
   c.acts = c.acts || { fire: 0, drop: 0 }; c.acts[kind]++;   // Zähler (z. B. für Tests)
-  const RC = race; if (!RC || RC.client || c.spin || c.done) return;
+  const RC = race; if (!RC || RC.client || c.spin || c.done || !RC.wpnOn) return;
   const f = [Math.cos(c.a), Math.sin(c.a)], L = RC.carL;
   if (kind === 'fire') {
     if ((c.ammo ?? WPN.ammo) < 1) return;
@@ -3185,7 +3196,7 @@ function weaponsUpdate(dt, running) {
       }
       sh.x = nx; sh.y = ny;
       for (const c of RC.cars) {
-        if (c.done || c.pit > 0 || (c === sh.own && sh.t < 0.35)) continue;
+        if (c.done || c.pit > 0 || c.auto || (c === sh.own && sh.t < 0.35)) continue;
         if ((c.x - sh.x) ** 2 + (c.y - sh.y) ** 2 < (L * 0.42) ** 2) { dead = true; impactFx(sh.x, sh.y, sh.col); spinStart(c, 'shot'); break; }
       }
     }
@@ -3194,12 +3205,12 @@ function weaponsUpdate(dt, running) {
   // Ölflecken
   for (let i = RC.oils.length - 1; i >= 0; i--) {
     const o = RC.oils[i]; o.t += dt; if (o.t > WPN.oilLife) { RC.oils.splice(i, 1); continue; }
-    for (const c of RC.cars) { if (c.spin || c.done || c.pit > 0 || (c === o.own && o.t < 1.2)) continue;
+    for (const c of RC.cars) { if (c.spin || c.done || c.pit > 0 || c.auto || (c === o.own && o.t < 1.2)) continue;
       if ((c.x - o.x) ** 2 + (c.y - o.y) ** 2 < (o.r + RC.carW * 0.2) ** 2) spinStart(c, 'oil'); }
   }
   // Geschenke: tauchen ab und zu auf der Fahrbahn auf
   RC.giftT = (RC.giftT ?? rnd(...WPN.giftEvery)) - dt;
-  if (RC.giftT <= 0) { RC.giftT = rnd(...WPN.giftEvery);
+  if (RC.giftT <= 0 && RC.wpnOn) { RC.giftT = rnd(...WPN.giftEvery);
     if (RC.gifts.length < WPN.giftMax) { const t = RC.t;
       for (let tries = 0; tries < 20; tries++) { const i = Math.floor(Math.random() * RC.n); if (RC.under[i] || Math.abs(mod(i - t.start + RC.n / 2, RC.n) - RC.n / 2) < 8) continue;
         const off = rnd(-0.55, 0.55) * t.hw[i], P = t.pts[i], x = P[0] + RC.N[i][0] * off, y = P[1] + RC.N[i][1] * off;
@@ -3278,6 +3289,53 @@ function drawItemsOver() {
     ctx.beginPath(); ctx.arc(sh.x - ux * r * 0.3, sh.y - uy * r * 0.3, r * 0.4, 0, TAU); ctx.fillStyle = '#fff'; ctx.fill();
   }
 }
+// ---- Boxengasse mit Autopilot (v7.19) ----
+// Am Knick zur Geraden übernimmt das Spiel: Auto rollt zu einem freien Platz vor einer Garage, wird repariert (Tortendiagramm),
+// rollt zum Knick am Ende der Geraden und bekommt dort die Steuerung zurück.
+const PIT_V = 0.35;   // Tempo beim Übergeben (Anteil von vmax)
+function laneAt(p, s) {
+  s = clamp(s, 0, p.tot); let i = 1; while (i < p.lane.length - 1 && p.cum[i] < s) i++;
+  const a = p.lane[i - 1], b = p.lane[i], f = (s - p.cum[i - 1]) / Math.max(1e-6, p.cum[i] - p.cum[i - 1]);
+  return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+}
+const laneIdx = (p, s) => { let i = 0; while (i < p.cum.length - 1 && p.cum[i] < s) i++; return i; };
+function laneDir(p, s) { const d = race.hw0 * 0.6, a = laneAt(p, s - d), b = laneAt(p, s + d); return V.norm(V.sub(b, a)); }
+function pitSpot(c, p) {
+  const used = new Set(race.cars.filter(o => o !== c && o.auto && o.auto.p === p && o.auto.spot >= 0).map(o => o.auto.spot));
+  for (let k = p.spots.length - 1; k >= 0; k--) if (!used.has(k)) return k;   // hinterster freier Platz: Nachfolger fahren nicht durch
+  return -1;
+}
+function pitTrigger(c) {
+  const RC = race; if (c.auto || c.pitDone || c.spin || c.broken || c.done || !(RC.dmgOn || RC.tireOn) || surfAt(c.x, c.y) !== 3) return;
+  for (const p of RC.pits) {
+    const k = laneAt(p, p.s1), dx = c.x - k[0], dy = c.y - k[1];
+    if (dx * dx + dy * dy > (RC.hw0 * 0.8) ** 2) continue;
+    const t = laneDir(p, p.s1); if (c.vx * t[0] + c.vy * t[1] < 0) continue;   // nur in Fahrtrichtung
+    const v0 = clamp(Math.hypot(c.vx, c.vy), RC.vmax * 0.12, RC.vmax * 0.4), spot = pitSpot(c, p);
+    c.auto = { p, ph: spot < 0 ? 'wait' : 'in', spot, s: p.s1, s0: p.s1, v0, v: v0, off: -dx * t[1] + dy * t[0] };
+    c.boost = 0; c.drift = 0; return;
+  }
+}
+function pitAuto(c, dt) {
+  const RC = race, A = c.auto, p = A.p, vmin = RC.vmax * 0.05;
+  if (A.ph === 'wait') { A.v = 0; A.spot = pitSpot(c, p); if (A.spot >= 0) { A.ph = 'in'; A.s0 = A.s; A.v0 = RC.vmax * 0.15; } }
+  if (A.ph === 'in') {
+    const se = p.spots[A.spot], vc = clamp(A.v0, RC.vmax * 0.25, RC.vmax * 0.4), dec = vc * vc / (2 * RC.hw0 * 1.5);   // rollen, dann sanft bremsen
+    const tg = Math.max(vmin, Math.min(vc, Math.sqrt(2 * dec * Math.max(0, se - A.s)))); A.v = tg < A.v ? tg : Math.min(tg, A.v + dec * dt); A.s += A.v * dt;
+    if (A.s >= se) { A.s = se; A.v = 0; A.ph = 'fix'; c.pit = state.race.pitTime; c.pitT = state.race.pitTime; }
+  } else if (A.ph === 'fix') { A.v = 0; if (c.pit <= 0) { A.ph = 'out'; A.sf = A.s; A.spot = -1; } }
+  else if (A.ph === 'out') {
+    const vo = RC.vmax * PIT_V, acc = vo * vo / (2 * Math.max(1e-6, Math.min(p.s2 - A.sf, RC.hw0 * 1.5))); A.v = Math.min(vo, Math.max(vmin, A.v + acc * dt)); A.s += A.v * dt;
+    if (A.s >= p.s2) {   // Übergabe an den Spieler
+      const t = laneDir(p, p.s2), q = laneAt(p, p.s2); c.x = q[0]; c.y = q[1]; c.a = Math.atan2(t[1], t[0]); c.vx = t[0] * vo; c.vy = t[1] * vo; c.w = 0;
+      if (c.lane === p) c.li = laneIdx(p, p.s2);
+      c.auto = null; c.pitDone = true; return;
+    }
+  }
+  const q = laneAt(p, A.s), t = laneDir(p, A.s), off = A.off * Math.max(0, 1 - (A.s - p.s1) / (RC.hw0 * 2));
+  c.x = q[0] - t[1] * off; c.y = q[1] + t[0] * off; c.vx = t[0] * A.v; c.vy = t[1] * A.v; c.w = 0;
+  const ta = Math.atan2(t[1], t[0]); let da = ta - c.a; da = Math.atan2(Math.sin(da), Math.cos(da)); c.a += da * Math.min(1, dt * 8);
+}
 function raceUpdate(dt) {
   const RC = race, R = state.race; RC.clock += dt;
   if (RC.phase === 'count') { const pc = RC.clock - dt; if (RC.clock < COUNT && Math.floor(RC.clock) > Math.floor(pc)) raceEvent('beep'); if (pc < COUNT && RC.clock >= COUNT) raceEvent('go'); }
@@ -3287,10 +3345,12 @@ function raceUpdate(dt) {
   weaponsUpdate(dt, running);
   for (const c of RC.cars) {
     let inp = NO_INPUT;
-    if (running && !c.done && !c.broken && !c.pit) inp = c.bot ? botArms(c, botInput(c, dt), dt) : readCtrl(c.ctrl);
+    if (running) pitTrigger(c);
+    if (running && !c.done && !c.broken && !c.pit && !c.auto) inp = c.bot ? botArms(c, botInput(c, dt), dt) : readCtrl(c.ctrl);
     if (c.done) inp = NO_INPUT;
     c.lastInp = inp;   // für den Fahrtenschreiber (REC)
-    if (c.spin) { c.fireHeld = !!inp.fire; c.dropHeld = !!inp.drop; spinStep(c, dt); }   // dreht sich: keine Eingaben
+    if (c.auto) pitAuto(c, dt);
+    else if (c.spin) { c.fireHeld = !!inp.fire; c.dropHeld = !!inp.drop; spinStep(c, dt); }   // dreht sich: keine Eingaben
     else { carActions(c, inp); stepCar(c, inp, dt); }
     // Fortschritt entlang der Strecke (lokale Suche, damit Brücke/Kreuzung eindeutig bleibt)
     let bi = c.idx, bd = Infinity;
@@ -3302,14 +3362,12 @@ function raceUpdate(dt) {
     if (lapNow > c.lapN) { c.lapN = lapNow; if (running && lapNow >= 1) raceEvent(c.done ? 'finish' : lapNow === R.laps - 1 ? 'lastlap' : 'lap', c, lapNow + 1); }
     if (c.ovT > 0) c.ovT -= dt;
     // Totalschaden
-    if (c.broken > 0) { c.broken -= dt; if (c.broken <= 0) { c.broken = 0; c.dmg = 0.6; } }
+    if (c.broken > 0) { c.broken -= dt; if (c.broken <= 0) { c.broken = 0; c.dmg = 0; } }   // v7.19: danach wieder ganz heil (vorher 60 % Schaden)
     else if (race.dmgOn && c.dmg >= 1) { ffbKick(c, Math.sign(c.w || 1), 1); c.broken = R.smokeTime; c.vx = c.vy = 0; }   // Absturz/Totalschaden: harter Schlag
     // Boxenstopp: in der Boxengasse anhalten
-    const pit = RC.pits.find(p => V.len(V.sub([c.x, c.y], p.c)) < p.r && surfAt(c.x, c.y) === 3);
-    if (c.pit > 0) { c.pit -= dt; c.vx = c.vy = 0; if (c.pit <= 0) { c.pit = 0; c.dmg = 0; c.tire = 1; c.pitDone = true; } }
-    else if (pit && !c.pitDone && (race.dmgOn || race.tireOn) && running && Math.hypot(c.vx, c.vy) < RC.vmax * 0.06) { c.still += dt; if (c.still > 0.35) { c.pit = R.pitTime; c.pitT = R.pitTime; c.still = 0; } }
-    else c.still = 0;
-    if (!pit && surfAt(c.x, c.y) !== 3) c.pitDone = false;
+    // Boxenstopp: Reparatur läuft, während der Autopilot das Auto auf seinem Platz hält (pitAuto)
+    if (c.pit > 0) { c.pit -= dt; c.vx = c.vy = 0; if (c.pit <= 0) { c.pit = 0; c.dmg = 0; c.tire = 1; } }
+    if (!c.auto && surfAt(c.x, c.y) !== 3) c.pitDone = false;
     carPuff(c, dt);
   }
   collideCars();
@@ -3458,7 +3516,7 @@ function carFree(c, x, y, a) {
 function collideCars() {
   const RC = race, cs = RC.cars, rc = RC.carL * 0.45, R = state.race;
   for (let i = 0; i < cs.length; i++) for (let j = i + 1; j < cs.length; j++) {
-    const a = cs[i], b = cs[j]; if (RC.under[a.idx] !== RC.under[b.idx]) continue;   // Brücke: unterschiedliche Ebenen
+    const a = cs[i], b = cs[j]; if (RC.under[a.idx] !== RC.under[b.idx] || a.auto || b.auto) continue;   // Autopilot in der Box: keine Stöße   // Brücke: unterschiedliche Ebenen
     const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy); if (d >= rc * 2 || d < 1e-6) continue;
     const nx = dx / d, ny = dy / d, ov = (rc * 2 - d) / 2;
     if (carFree(a, a.x - nx * ov, a.y - ny * ov, a.a)) { a.x -= nx * ov; a.y -= ny * ov; }
@@ -3468,7 +3526,7 @@ function collideCars() {
       const sp = -rel / RC.vmax; if (sp > 0.15) { raceEvent('hit', a, sp); raceEvent('hit', b, sp); } else if (sp > 0.06) { raceEvent('bump', a, sp / 0.15); raceEvent('bump', b, sp / 0.15); }
       if (sp > 0.06) { ffbKick(a, Math.sign(V.cross([Math.cos(a.a), Math.sin(a.a)], [nx, ny]) || 1), 0.25 + sp * 1.3); ffbKick(b, -Math.sign(V.cross([Math.cos(b.a), Math.sin(b.a)], [nx, ny]) || 1), 0.25 + sp * 1.3); }   // Gegnerkontakt
       a.w = (a.w || 0) + Math.sign(V.cross([Math.cos(a.a), Math.sin(a.a)], [nx, ny]) || 1) * sp * 4; b.w = (b.w || 0) - Math.sign(V.cross([Math.cos(b.a), Math.sin(b.a)], [nx, ny]) || 1) * sp * 4;
-      if (race.dmgOn && -rel > RC.vmax * 0.3) { const dd = (-rel / RC.vmax - 0.2) * 0.12; a.dmg = Math.min(1, a.dmg + dd); b.dmg = Math.min(1, b.dmg + dd); } }
+      if (race.dmgOn && -rel > RC.vmax * 0.3) { const dd = (-rel / RC.vmax - 0.2) * 0.1;   /* v7.19: etwas langsamer (war 0,12) */ a.dmg = Math.min(1, a.dmg + dd); b.dmg = Math.min(1, b.dmg + dd); } }
   }
 }
 
@@ -3551,7 +3609,7 @@ function drawHud() {
   }
   if (h.mode === 'full') { ctx.font = `${Math.round(fs * 0.85)}px system-ui, sans-serif`; ctx.fillStyle = '#aaa'; ctx.textAlign = 'right';
     ctx.fillText(R.laps + (R.laps === 1 ? ' Runde' : ' Runden'), xr0, hy); }
-  const status = c => c.done ? '🏁' : c.broken ? '💥' : c.pit ? '🔧' : '';
+  const status = c => c.done ? '🏁' : c.broken ? '💥' : c.pit || c.auto ? '🔧' : '';
   ord.forEach((c, k) => {
     if (h.mode === 'compact') {
       const col = k % h.cols, row = Math.floor(k / h.cols), cw = (h.w - fs * 0.8) / h.cols, x = h.x + fs * 0.4 + col * cw, y = h.y + h.hh + row * h.rowH + h.rowH / 2;
@@ -3672,7 +3730,7 @@ function renderRace() {
   if (RC.br) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(RC.br, 0, 0); baseT(); }
   for (const c of over) drawCar(c, L, Wd, lw, time);
   drawItemsOver();
-  if (RC.phase !== 'done') for (const c of RC.cars) if (!c.bot && !c.done) drawAmmo(c);
+  if (RC.phase !== 'done' && RC.wpnOn) for (const c of RC.cars) if (!c.bot && !c.done) drawAmmo(c);
   for (const p of RC.parts) { const a = 1 - p.t / p.life; ctx.fillStyle = `rgba(${p.col[0]},${p.col[1]},${p.col[2]},${(a * 0.7).toFixed(3)})`; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, TAU); ctx.fill(); }
   for (const c of RC.cars) if (c.pit > 0) drawPitRing(c, 1 - c.pit / (c.pitT || 1), lw);
   drawFx();
@@ -3846,7 +3904,7 @@ function netPendingIn() {
 function sendRace(cl) {
   if (!race || race.client) return;
   const RC = race, R = state.race;
-  sendCtl(cl.conn, { t: 'race', track: state.track, obst: state.objects.filter(o => !o.piece), laps: R.laps, pitTime: R.pitTime, smokeTime: R.smokeTime, dmgOn: RC.dmgOn, tireOn: RC.tireOn,
+  sendCtl(cl.conn, { t: 'race', track: state.track, obst: state.objects.filter(o => !o.piece), laps: R.laps, pitTime: R.pitTime, smokeTime: R.smokeTime, dmgOn: RC.dmgOn, tireOn: RC.tireOn, wpnOn: RC.wpnOn,
     cars: RC.cars.map(c => ({ name: c.name, color: c.color, bot: c.bot, ctrl: c.ctrl && c.ctrl.startsWith('net:') ? 'net' : '' })), me: RC.cars.findIndex(c => c.ctrl === 'net:' + cl.cid) });
 }
 function netRaceStart() { if (NET.role !== 'host') return; NET.evq = []; for (const cl of NET.clients.values()) sendRace(cl); netRefresh(); }
@@ -4086,8 +4144,9 @@ function clientRace(m) {
   const t = m.track; if (!t || !t.pts) return;
   W = t.W; H = t.H;
   state.track = t; state.objects = Array.isArray(m.obst) ? m.obst : [];
-  Object.assign(state.race, { laps: m.laps, pitTime: m.pitTime, smokeTime: m.smokeTime, damage: m.dmgOn, tires: m.tireOn });
-  race = buildRace(t, m.cars.map(c => ({ name: c.name, color: c.color, bot: c.bot, ctrl: c.ctrl })), { damage: m.dmgOn, tires: m.tireOn });
+  Object.assign(state.race, { laps: m.laps, pitTime: m.pitTime, smokeTime: m.smokeTime, damage: m.dmgOn, tires: m.tireOn, weapons: m.wpnOn !== false });
+  document.body.classList.toggle('nowpn', m.wpnOn === false);   // Handy: Feuer/Ablegen ausblenden
+  race = buildRace(t, m.cars.map(c => ({ name: c.name, color: c.color, bot: c.bot, ctrl: c.ctrl })), { damage: m.dmgOn, tires: m.tireOn, weapons: m.wpnOn !== false });
   race.client = true; race.me = m.me; race.mask = buildMask(t);
   NET.snaps = []; NET.offs = []; NET.off = null; NET.lastSeq = -1; NET.lastHT = 0; NET.cam = null; NET.hudKey = NET.msgKey = '';
   clientLayers(); clientScreen('race');
@@ -4182,7 +4241,7 @@ function renderClient() {
   if (RC.br) { layer(RC.br); wT(); }
   for (const c of over) drawCar(c, L, Wd, lw, RC.clock);
   drawItemsOver();
-  if (RC.phase !== 'done') for (const c of RC.cars) if (!c.bot && !c.done) drawAmmo(c);
+  if (RC.phase !== 'done' && RC.wpnOn) for (const c of RC.cars) if (!c.bot && !c.done) drawAmmo(c);
   for (const p of RC.parts) { const a = 1 - p.t / p.life; ctx.fillStyle = `rgba(${p.col[0]},${p.col[1]},${p.col[2]},${(a * 0.7).toFixed(3)})`; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, TAU); ctx.fill(); }
   for (const c of RC.cars) if (c.pit > 0) drawPitRing(c, 1 - c.pit / (c.pitT || 1), lw);
   drawFx();

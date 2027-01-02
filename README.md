@@ -2,7 +2,7 @@
 
 > Zentrales Projektgedächtnis. Eine neue Session muss allein mit dieser Datei weiterarbeiten können.
 > Aufbau: erst **Arbeitsweise** (wie man hier baut, testet, veröffentlicht), dann **was das Spiel kann**, dann **wie es gebaut ist**,
-> am Ende **Entscheidungen, Versionen, offene Punkte**. Aktueller Stand: **Version 7.18** (2027-01-01).
+> am Ende **Entscheidungen, Versionen, offene Punkte**. Aktueller Stand: **Version 7.19** (2027-01-02).
 
 - Spielen im Browser: https://flo199213.github.io/ObstacleRacer/ (GitHub Pages, Branch `main`, Wurzelordner)
 - Vorschau als Artifact (am Handy testbar): https://claude.ai/artifact/9EKjEW1z5QpnULU2NFeeoe
@@ -68,7 +68,7 @@ nur als **allgemeine, abwärtskompatible Bausteine** (Tasten, Touch, Bluetooth L
 
 ---
 
-## 3. Funktionsumfang (Stand 7.18)
+## 3. Funktionsumfang (Stand 7.19)
 
 ### 3.1 Einrichten
 - **Plattform:** reine Browser-App, Hauptdatei `index.html` (Vanilla JS, Canvas 2D, keine Build-Schritte), läuft offline und am Handy.
@@ -112,7 +112,7 @@ nur als **allgemeine, abwärtskompatible Bausteine** (Tasten, Touch, Bluetooth L
 
 ### 3.2 Rennen
 - **Lobby** (Knopf „🏁 Rennen“): Fahrer (bis 6 lokal, 12 gesamt; Farbe, Name, Steuerung als durchschaltbares Icon), Runden 1–20,
-  Bots 0–8, Bot-Stärke Leicht/Mittel/Schwer, Regeln Schaden, Reifen, Boxenstopp-Dauer 1–20 s, Totalschaden-Dauer 1–30 s.
+  Bots 0–8, Bot-Stärke Leicht/Mittel/Schwer, Regeln **Schießen & Öl** (an/aus; aus = keine Geschenke, keine Munitionsanzeige, am Handy keine Feuer-/Ablegen-Knöpfe), Schaden, Reifen, Boxenstopp-Dauer 1–20 s, Totalschaden-Dauer 1–30 s.
   **Ohne Boxengasse sind Schaden und Reifen aus.** „🎮 Controller verbinden“ (ein Dialog für Lenkräder und Gamepads).
   „Aufzeichnen“ nur im **Diagnosemodus** (3.7).
 - **Anzeige:** Zeit, Runden, Platzierung; liegt auf freier Fläche und verkleinert sich stufenweise (voll → kompakt → mini → nur ✕).
@@ -121,11 +121,14 @@ nur als **allgemeine, abwärtskompatible Bausteine** (Tasten, Touch, Bluetooth L
   den Rasen zu einem anderen Abschnitt und an der Brücke.
 - **Fahrgefühl** (Vorbild klassische Top-down-Racer): sofortiges Anfahren, direktes Einlenken, Lenkung erst beim Rollen (Bogen wie ein
   Auto), tempoabhängig ruhiger, leichtes Driften bei Vollgas, federnde Banden ohne Kleben, Zusammenstöße mit Wegdrehen.
-  Rasen: langsamer, weniger Haftung, mehr Reifenverschleiß. Höchsttempo wächst mit dem Geradenanteil der Strecke.
+  Rasen: langsamer, weniger Haftung, mehr Reifenverschleiß. Höchsttempo wächst mit dem Geradenanteil und der längsten Geraden der Strecke (bis +50 %).
   **Drift-Boost:** > 0,55 s Drift → 0,9 s Boost (+25 % Tempo, Auspuffflamme).
 - **Schaden/Reifen:** Dach als Schadensanzeige (gelb/orange/rot), Risse, Rauch ab 60 %. Reifen < 25 %: Auto blinkt; abgefahrene Reifen
-  rutschen in Kurven. **Totalschaden:** Auto raucht die eingestellte Zeit, dann mit 60 % Schaden weiter.
-  **Boxenstopp:** in der Garage der Boxengasse anhalten → Schaden und Reifen zurückgesetzt (Fortschrittsring).
+  rutschen in Kurven. **Totalschaden:** Auto raucht die eingestellte Zeit, danach ist es wieder ganz heil (Reifen bleiben, wie sie sind).
+  **Boxenstopp mit Autopilot:** Am Knick zur Geraden der Boxengasse übernimmt das Spiel: Das Auto rollt zum hintersten freien Platz vor
+  einer Garage (4 Plätze; sind alle belegt, wartet es am Knick), wird mit dem Fortschrittsring repariert (Schaden und Reifen), rollt zum
+  Knick am Ende der Geraden und wird dort mit 35 % Tempo wieder übergeben. Nur wenn Schaden oder Reifen an sind; sonst ist die Gasse eine normale Fahrspur.
+  Schaden entsteht seit v7.19 etwas langsamer (Bande 0,26 statt 0,3, Auto gegen Auto 0,1 statt 0,12).
 - **Schießen und Öl** (alle Steuerungen, Belegung in 3.3):
   - 5 Schuss, 1 Schuss je 4 s nachgeladen. Das Geschoss kommt vorne aus dem Auto, prallt bis zu 6-mal an Banden/Hindernissen/Korridoren
     ab und schlägt beim 7. Kontakt ein, außer es trifft vorher ein Auto.
@@ -304,8 +307,10 @@ Asphalt, Tusche, Mittellinie, Startaufstellung, Pfeile, Deko (Boxengasse, Kuppe,
   (Indexabstand > K = 2,6·hw0/sp) näher liegt. `passable(c,x,y)` = Maske befahrbar UND (Boxengasse ODER nahe Ein-/Ausfahrt der Gasse
   (Radius 2,6·hw0) ODER im Korridor des nächsten Punkts im Fenster −20…+30 um `c.idx`). `carFree()` prüft 6 Punkte des Autos.
 - Fortschritt/Runden über lokale Suche des nächsten Streckenpunkts (`c.idx`, `c.prog`). `race.dmgOn`/`tireOn` = Einstellung UND Boxengasse.
-- Boxengasse: `RC.pits` mit `lane` (in Fahrtrichtung), `entry`, Mitte `c`, Radius `r`, Enden `ends`. Stopp, wenn das Auto in der Garage
-  (Abstand < r, Untergrund 3) 0,35 s fast steht.
+- Boxengasse: `RC.pits` mit `lane` (in Fahrtrichtung), Bogenlänge `cum`/`tot`, Knicke `s1`/`s2` (23 %/77 % der Länge laut Teilgeometrie),
+  `spots` (4 Plätze vor den Garagen), `entry`, Mitte `c`, Enden `ends`. `pitTrigger()` startet den Autopilot `c.auto = {p, ph: wait|in|fix|out, s, v, off}`
+  (Auto in Untergrund 3, näher als 0,8·hw0 am Knick, in Fahrtrichtung, `!pitDone`); `pitAuto()` setzt Lage/Tempo aus der Bogenlänge (`laneAt`,
+  `laneDir`), seitlicher Versatz klingt aus. Während `c.auto`: keine Eingaben, keine Stöße, keine Treffer; `c.pit` zählt die Reparatur herunter.
 - Ablauf: `raceLoop()`/`raceStep(dt)` → `raceUpdate()` (Waffen, Eingaben, Physik, Fortschritt, Schaden, Box) → `finishRace()` → `endRace()`.
   Zeichnen `renderRace()` mit `drawCar`, `drawItemsUnder/Over`, `drawAmmo`, `drawHud`, `drawCountdown`, `drawWinner`.
 - Anzeige: `occGrid()` + `findFree()` + `hudLayout()` (Stufen `full` → `compact` → `mini` → `btn`). Siegerbild `winnerBox()`.
@@ -320,7 +325,8 @@ Asphalt, Tusche, Mittellinie, Startaufstellung, Pfeile, Deko (Boxengasse, Kuppe,
 `stepCar(c, inp, dt)` ruft `DRIVE.step(c, inp, dt, driveWorld())`. `driveWorld()`: `vmax`, `carL`, `carW`, `lapLen`, `dmgOn`, `tireOn`,
 `surf`, `free` (= `carFree`), Rückrufe `event`, `ffb`, `puff`, `sparks`, `skid`. Stellschrauben in `DRIVE.P`. Teilschritte ≤ 1/120 s:
 `surface` → `steer` → `drive` → `tires` → `move`.
-- Höchsttempo `vmax = 6,5·hw0·vmaxF`, `vmaxF = clamp(1,04 + 0,18·(Geradenanteil − 0,2), 1,04, 1,2)`; Zieltempo = vmax·Gas^(1/3).
+- Höchsttempo `vmax = 6,5·hw0·vmaxF`, `vmaxF = clamp(1,04 + 0,35·max(0, Geradenanteil − 0,2) + 0,022·max(0, längste Gerade in Wagenlängen − 5), 1,04, 1,5)`
+  (gemessen: kurvig ×1,05, mittel ×1,19, viele lange Geraden ×1,37–1,5; Bots kommen ohne Mehr an Bandenkontakten durch); Zieltempo = vmax·Gas^(1/3).
 - Lenkung: Drehrate ∝ Tempo bis zum kleinsten Wendekreis (0,6 WL), tempoabhängig reduziert (`yawHighSpeedCut` 0,5, `yawCutPow` 1,5),
   analog mit `steerExpo` 0,35 und schnellerer Antwort (`steerRespAnalog`).
 - Bande: nur der Normalanteil wird zurückgeworfen (0,3), entlang gleiten, Ausrichten, nie in die Bande hineindrehen, `unstick`.
@@ -422,6 +428,7 @@ ESP: `Kraft·(Mitte − Winkel/max) − Dämpfung·Lenkgeschwindigkeit + Rubbeln
 | 2027-01-01 | Handy-Standard Joysticks (`cmode2`); Vibration ohne Schalter und ohne Hinweise | Wunsch des Nutzers: übersichtlich, „geht, wo es geht“ |
 | 2027-01-01 | Wiesen zwischen nahen Abschnitten teilen statt entfernen | Wunsch des Nutzers; kein Festfahren, trotzdem Rasen |
 | 2027-01-01 | Alle Steuerungen mit gleichen Voraussetzungen: eine Bremskennlinie, umgerechnete Totzonen, Feedback an denselben Stellen (Tabelle 3.3) | Wunsch des Nutzers; Unterschiede nur, wo die Bedienart sie erzwingt |
+| 2027-01-02 | Boxengasse per Autopilot (Knick → Platz → Reparatur → Knick) | Wunsch des Nutzers; kein Rangieren in der engen Gasse |
 | 2027-01-01 | Aufzeichnen nur im Diagnosemodus (5× „Rennen“ oder `?diag=1`) | Diagnose gehört nicht ins normale Menü (Wunsch des Nutzers) |
 | 2027-01-01 | Magnet-Idee (Zug zur Streckenmitte): nicht umgesetzt; falls, dann nur schwach, nur am Rand/auf Rasen, beim aktiven Lenken ausgeblendet, als zuschaltbare Fahrhilfe | ein starker Magnet nimmt Können aus dem Spiel |
 
@@ -480,5 +487,6 @@ ESP: `Kraft·(Mitte − Winkel/max) − Dämpfung·Lenkgeschwindigkeit + Rubbeln
 | 7.14 | Schießen/Öl/Geschenke/Dreher, App-Empfehlung, iOS-Hülle 2 (Vibration) |
 | 7.15 | Joysticks wirklich Standard (`cmode2`), Android-Hülle 4 (Vibration), Wiesen teilen statt entfernen |
 | 7.16–7.16.1 | „Falsche Richtung“ am Handy, Handy-Vibration stärker, Vibrationsschalter wieder entfernt |
+| 7.19 | Boxenstopp mit Autopilot, Totalschaden danach heil, Schaden etwas langsamer, Schalter „Schießen & Öl“, deutlich schneller bei langen Geraden |
 | 7.18 | Steuerungen gleichgestellt (Bremse, Totzonen, Ereignis- und Dreher-Feedback an Gamepad/Lenkrad, Rutschen/Dreher/leichte Stöße am Handy) |
 | 7.17 | Boxengasse wieder befahrbar (Kantenglättungs-Nähte in der Maske, Trichter, kürzere Mauer, Einfahrtszone), Aufzeichnen nur im Diagnosemodus, README neu gegliedert |
