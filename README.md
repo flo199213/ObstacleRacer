@@ -449,6 +449,10 @@ ESP: `Kraft·(Mitte − Winkel/max) − Dämpfung·Lenkgeschwindigkeit + Rubbeln
   Geräteauswahl nennt die Ursache; ggf. Hüllen-Baustein für Standort-Einstellungen).
 - [ ] iOS-Hülle 2 einmal auf einem Mac bauen und testen (Vibration über Core Haptics ist ungetestet).
 - [ ] Samsung-TV auf echtem Gerät (signieren mit Samsung-Zertifikat).
+- [ ] **Lenkrad-Tasten A/B kommen unregelmäßig an** (auch auf `lenkrad.html`, also im Lenkrad, nicht im Spiel; 2027-01-02). Verdacht: fehlender
+  Pull-up/Pull-down (Eingang schwebt) oder Tasten werden nur selten/ohne Entprellung abgefragt. Abhilfe in der Firmware (nicht in diesem Repo):
+  `pinMode(PIN, INPUT_PULLUP)`, Taster gegen GND (gedrückt = LOW); Tasten in der 1-kHz-Regelschleife abfragen, ~5 ms entprellen und Drücke bis zur
+  nächsten Meldung festhalten (ODER), damit kein Druck verloren geht; keine Strapping-/USB-Pins des ESP32-C3 (GPIO 2, 8, 9, 18, 19), ggf. 100 nF am Taster.
 - [ ] Lenkrad-Aussetzer: Ursache im Lenkrad (elektrischer Einbruch: Winkel- und Gassprung ~45 ms vor dem Verstummen). Mit `lenkrad.html`
   eingrenzen (FFB aus ↔ stark), Reset-Grund des ESP (`esp_reset_reason()`), Verkabelung/Versorgung prüfen.
 - [ ] Force Feedback und Lenkgefühl (`WHEEL.LOCK`, Stärken in `wheelFFB`) mit echten Fahrern abstimmen; Fahrgefühl der tempoabhängigen
