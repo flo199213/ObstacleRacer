@@ -2,7 +2,7 @@
 
 > Zentrales Projektgedächtnis. Eine neue Session muss allein mit dieser Datei weiterarbeiten können.
 > Aufbau: erst **Arbeitsweise** (wie man hier baut, testet, veröffentlicht), dann **was das Spiel kann**, dann **wie es gebaut ist**,
-> am Ende **Entscheidungen, Versionen, offene Punkte**. Aktueller Stand: **Version 7.21** (2027-01-02).
+> am Ende **Entscheidungen, Versionen, offene Punkte**. Aktueller Stand: **Version 7.22** (2027-01-02).
 
 - Spielen im Browser: https://flo199213.github.io/ObstacleRacer/ (GitHub Pages, Branch `main`, Wurzelordner)
 - Vorschau als Artifact (am Handy testbar): https://claude.ai/artifact/9EKjEW1z5QpnULU2NFeeoe
@@ -68,7 +68,7 @@ nur als **allgemeine, abwärtskompatible Bausteine** (Tasten, Touch, Bluetooth L
 
 ---
 
-## 3. Funktionsumfang (Stand 7.21)
+## 3. Funktionsumfang (Stand 7.22)
 
 ### 3.1 Einrichten
 - **Plattform:** reine Browser-App, Hauptdatei `index.html` (Vanilla JS, Canvas 2D, keine Build-Schritte), läuft offline und am Handy.
@@ -112,7 +112,7 @@ nur als **allgemeine, abwärtskompatible Bausteine** (Tasten, Touch, Bluetooth L
 
 ### 3.2 Rennen
 - **Lobby** (Knopf „🏁 Rennen“): Fahrer (bis 6 lokal, 12 gesamt; Farbe, Name, Steuerung als durchschaltbares Icon), Runden 1–20,
-  Bots 0–8, Bot-Stärke Leicht/Mittel/Schwer, Regeln **Schießen & Öl** (an/aus; aus = keine Geschenke, keine Munitionsanzeige, am Handy keine Feuer-/Ablegen-Knöpfe), Schaden, Reifen, Boxenstopp-Dauer 1–20 s, Totalschaden-Dauer 1–30 s.
+  Bots 0–8, Bot-Stärke Leicht/Mittel/Schwer, Regeln **Schießen & Öl** (an/aus; aus = keine Geschenke, keine Munitionsanzeige, am Handy keine Feuer-/Ablegen-Knöpfe), Schaden, Reifen, Boxenstopp-Dauer 1–20 s (Standard 1 s), Totalschaden-Dauer 1–30 s (Standard 3 s; ältere gespeicherte Standardwerte 4 s/5 s werden einmalig umgestellt, eigene Werte bleiben).
   **Ohne Boxengasse sind Schaden und Reifen aus.** „🎮 Controller verbinden“ (ein Dialog für Lenkräder und Gamepads).
   „Aufzeichnen“ nur im **Diagnosemodus** (3.7).
 - **Anzeige:** Zeit, Runden, Platzierung; liegt auf freier Fläche und verkleinert sich stufenweise (voll → kompakt → mini → nur ✕).
@@ -131,7 +131,7 @@ nur als **allgemeine, abwärtskompatible Bausteine** (Tasten, Touch, Bluetooth L
   Schaden entsteht seit v7.19 etwas langsamer (Bande 0,26 statt 0,3, Auto gegen Auto 0,1 statt 0,12).
 - **Schießen und Öl** (alle Steuerungen, Belegung in 3.3):
   - 5 Schuss, 1 Schuss je 4 s nachgeladen. Das Geschoss kommt vorne aus dem Auto, prallt bis zu 6-mal an Banden/Hindernissen/Korridoren
-    ab und schlägt beim 7. Kontakt ein, außer es trifft vorher ein Auto.
+    ab (je Abpraller winziger Zufallswinkel ±2°, `WPN.bounceJit`) und schlägt beim 7. Kontakt ein, außer es trifft vorher ein Auto.
   - **Ölflecken** nur mit Vorrat (max. 3) aus **Geschenken**: goldene, leuchtende, hüpfende Pakete, alle 7–14 s zufällig auf der Fahrbahn
     (max. 3, nach 22 s weg). Fleck hält 30 s.
   - **Getroffen oder Öl:** Auto dreht sich 1,6 s schnell um den Mittelpunkt (2 Umdrehungen), behält seine Bewegungsrichtung und endet
@@ -323,7 +323,7 @@ Asphalt, Tusche, Mittellinie, Startaufstellung, Pfeile, Deko (Boxengasse, Kuppe,
   rückwärts bei Festfahren; `BOT_LVL` (Tempoanteil Leicht 0,62–0,70, Mittel 0,72–0,80, Schwer 0,86–0,97), Gummiband `botBand()`,
   Waffen `botArms()`.
 - **Waffen:** `WPN = {ammo 5, reload 4, shotSpd 1.7, bounces 6, shotLife 5, spinT 1.6, spinTurns 2, oilLife 30, oilMax 3,
-  giftEvery [7,14], giftMax 3, giftLife 22}`; `carActions()` (Flanke) → `carAction(c, 'fire'|'drop')`, `weaponsUpdate()`, `shotFree()`,
+  giftEvery [7,14], giftMax 3, giftLife 22, bounceJit ±2°}`; `carActions()` (Flanke) → `carAction(c, 'fire'|'drop')`, `weaponsUpdate()`, `shotFree()`,
   `spinStart()`/`spinStep()` (Physik mit Blick in Fahrtrichtung und `SPIN_INPUT` thr 0,3, dann Dreh-Ease), `impactFx()`.
 
 ### 4.5 Fahrphysik `drive.js`
@@ -496,6 +496,7 @@ ESP: `Kraft·(Mitte − Winkel/max) − Dämpfung·Lenkgeschwindigkeit + Rubbeln
 | 7.14 | Schießen/Öl/Geschenke/Dreher, App-Empfehlung, iOS-Hülle 2 (Vibration) |
 | 7.15 | Joysticks wirklich Standard (`cmode2`), Android-Hülle 4 (Vibration), Wiesen teilen statt entfernen |
 | 7.16–7.16.1 | „Falsche Richtung“ am Handy, Handy-Vibration stärker, Vibrationsschalter wieder entfernt |
+| 7.22 | Zufallswinkel ±2° beim Abprallen, Standardwerte Boxenstopp 1 s / Totalschaden 3 s |
 | 7.21 | Eingeschränkt = ±30°, normal = max. Winkel des Lenkrads; `lenkrad.html` zeigt/stellt die Lenkung ein und protokolliert jeden Tastendruck |
 | 7.20 | Lenkrad-Empfindlichkeit normal/eingeschränkt (voller Einschlag bei 90° bzw. 45°) |
 | 7.19 | Boxenstopp mit Autopilot, Totalschaden danach heil, Schaden etwas langsamer, Schalter „Schießen & Öl“, deutlich schneller bei langen Geraden |

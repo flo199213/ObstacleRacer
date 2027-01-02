@@ -369,7 +369,7 @@ function drawViewFrame() {
 const DIAG = { on: false };
 function setDiag(v) { DIAG.on = !!v; try { localStorage.setItem('obstacleracer.diag', DIAG.on ? '1' : '0'); } catch (e) {} }
 try { const q = new URLSearchParams(location.search).get('diag'); if (q !== null) setDiag(q !== '0'); else DIAG.on = localStorage.getItem('obstacleracer.diag') === '1'; } catch (e) {}
-const RACE_DEF = { laps: 3, bots: 2, botLvl: 1, damage: true, tires: true, weapons: true, pitTime: 4, smokeTime: 5, sound: true, players: [{ name: 'Spieler 1', color: 0, ctrl: 'k1' }] };
+const RACE_DEF = { laps: 3, bots: 2, botLvl: 1, damage: true, tires: true, weapons: true, pitTime: 1, smokeTime: 3, def2: 1, sound: true, players: [{ name: 'Spieler 1', color: 0, ctrl: 'k1' }] };
 const state = { objects: [], track: null, mode: 'edit', selected: null, drawFree: null, guide: [], drawGuide: false, settings: { size: 'medium', diff: 'medium', scale: 1 }, failTrack: null, race: JSON.parse(JSON.stringify(RACE_DEF)) };
 let nextId = 1;
 // Netzwerk-Zustand (Details im Abschnitt „Netzwerk“ weiter unten)
@@ -618,7 +618,8 @@ function load() {
       state.mode = d.mode === 'proj' ? 'proj' : 'edit';
       if (d.settings && SIZE[d.settings.size] && DIFF[d.settings.diff]) state.settings = { scale: 1, ...d.settings };
       if (d.view && d.view.w > 0 && d.view.h > 0) state.view = d.view;
-      if (d.race && typeof d.race === 'object') { state.race = { ...JSON.parse(JSON.stringify(RACE_DEF)), ...d.race }; if (!Array.isArray(state.race.players)) state.race.players = []; state.race.players = state.race.players.filter(p => p && !p.net); }
+      if (d.race && typeof d.race === 'object') { state.race = { ...JSON.parse(JSON.stringify(RACE_DEF)), ...d.race };
+        if (!d.race.def2) { if (state.race.pitTime === 4) state.race.pitTime = 1; if (state.race.smokeTime === 5) state.race.smokeTime = 3; state.race.def2 = 1; }   /* v7.22: neue Standardwerte, nur unveränderte alte übernehmen */ if (!Array.isArray(state.race.players)) state.race.players = []; state.race.players = state.race.players.filter(p => p && !p.net); }
       nextId = state.objects.reduce((m, o) => Math.max(m, o.id || 0), 0) + 1;
     }
   } catch (e) {}
@@ -3136,7 +3137,7 @@ const COUNT = 3;
 // Getroffen oder über Öl: Das Auto dreht sich schnell um seinen Mittelpunkt (WPN.spinT s, 2 Umdrehungen) und endet im
 // Ausgangswinkel ±10°; die Bewegungsrichtung bleibt dabei erhalten. Alles rechnet der Host; Handys bekommen 'it'-Nachrichten.
 const WPN = { ammo: 5, reload: 4, shotSpd: 1.7, bounces: 6, shotLife: 5, spinT: 1.6, spinTurns: 2, oilLife: 30, oilMax: 3,
-  giftEvery: [7, 14], giftMax: 3, giftLife: 22 };
+  giftEvery: [7, 14], giftMax: 3, giftLife: 22, bounceJit: 2 * Math.PI / 180 };   // bounceJit: ±2° Zufall je Abpraller
 function carActions(c, inp) {
   for (const k of ['fire', 'drop']) { const on = !!inp[k], held = k === 'fire' ? 'fireHeld' : 'dropHeld';
     if (on && !c[held]) carAction(c, k); c[held] = on; }
@@ -3200,7 +3201,8 @@ function weaponsUpdate(dt, running) {
         for (let a = 0; a < 8; a++) { const ca = Math.cos(a * TAU / 8), sa = Math.sin(a * TAU / 8); if (!shotFree(sh, nx + ca * rr, ny + sa * rr)) { gx -= ca; gy -= sa; } }
         let gl = Math.hypot(gx, gy); if (gl < 1e-6) { gx = -sh.vx; gy = -sh.vy; gl = Math.hypot(gx, gy) || 1; }
         gx /= gl; gy /= gl; const vn = sh.vx * gx + sh.vy * gy;
-        if (vn < 0) { sh.vx -= 2 * vn * gx; sh.vy -= 2 * vn * gy; }
+        if (vn < 0) { sh.vx -= 2 * vn * gx; sh.vy -= 2 * vn * gy;
+          const ja = rnd(-1, 1) * WPN.bounceJit, cj = Math.cos(ja), sj = Math.sin(ja), vx2 = sh.vx * cj - sh.vy * sj; sh.vy = sh.vx * sj + sh.vy * cj; sh.vx = vx2; }   // v7.22: winziger Zufallswinkel beim Abprallen
         sh.b++; raceEvent('bounce', null, sh.b / WPN.bounces); RC.parts.push({ x: sh.x, y: sh.y, vx: 0, vy: 0, r: RC.carW * 0.22, life: 0.18, t: 0, col: [255, 240, 170] });
         continue;
       }
