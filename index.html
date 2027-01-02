@@ -2840,6 +2840,9 @@ function openLobby() {
           ['Trennen', () => { wheelRemove(w); unassign('wh:' + w.id); save(); render(); }]]);
       for (const g of myPads()) devRow(`🎮 ${g.index + 1}: ${padName(g)}`, [['Trennen', () => { PADS.delete(padKey(g)); padsSave(); REC.ev('padRemoved', g.index); unassign('gp' + g.index); save(); render(); }]]);
       for (const k of PADS) if (!pads().some(g => padKey(g) === k)) devRow(`🎮 ${k.split('|')[1].slice(0, 40)} – nicht da (einschalten, Taste drücken)`, [['Vergessen', () => { PADS.delete(k); padsSave(); render(); }]]);
+      if (NETLOG.length && (DIAG.on || NET.connFail)) { const lg = document.createElement('div'); lg.className = 'hint netlog';
+        lg.style.cssText = 'white-space:pre-wrap;font:12px/1.35 ui-monospace,Consolas,monospace;max-height:150px;overflow:auto;background:#111;border:1px solid #333;border-radius:8px;padding:6px';
+        lg.textContent = 'Verbindungsprotokoll:\n' + NETLOG.slice(-14).join('\n'); body.append(lg); }
       if (NET.code) { const nh = document.createElement('div'); nh.className = 'hint nethint'; nh.innerHTML = '📱 Mit dem Handy mitfahren: diese Seite öffnen → „Spiel beitreten“ → Code <b></b>'; nh.querySelector('b').textContent = NET.code; body.append(nh); }
       // Optionen
       const grid2 = () => { const g = document.createElement('div'); g.className = 'opts'; body.append(g); return g; };
@@ -3801,6 +3804,18 @@ const rtSend = (dc, s) => { if (dc && dc.readyState === 'open' && dc.bufferedAmo
 async function wakeLock() { try { if (navigator.wakeLock && !NET.wl && document.visibilityState === 'visible') { NET.wl = await navigator.wakeLock.request('screen'); NET.wl.addEventListener('release', () => { NET.wl = null; }); } } catch (e) {} }
 document.addEventListener('visibilitychange', () => { if (NET.role && document.visibilityState === 'visible') wakeLock(); });
 
+// --- Verbindungsprotokoll (v7.25): warum ein Handy nicht verbindet, sichtbar im Rennen-Menü und in der Aufzeichnung ---
+const NETLOG = [];
+function netLog(t) { NETLOG.push(Math.round(performance.now() / 1000) + ' s  ' + t); if (NETLOG.length > 40) NETLOG.shift(); REC.ev('netLog', t); if (lobbyRender && NET.role === 'host') lobbyRender(); }
+function iceWatch(pc, who) {
+  const seen = {};
+  pc.addEventListener('icecandidate', e => { if (e.candidate) { const m = / typ (\w+)/.exec(e.candidate.candidate || ''), ty = m ? m[1] : '?'; seen[ty] = (seen[ty] || 0) + 1; }
+    else netLog(who + ': eigene Verbindungswege ' + (Object.keys(seen).map(k => k + '×' + seen[k]).join(', ') || 'keine')); });
+  pc.addEventListener('iceconnectionstatechange', () => netLog(who + ': ICE ' + pc.iceConnectionState));
+  return seen;
+}
+const uaShort = () => { const m = /Chrom(?:e|ium)\/(\d+)/.exec(navigator.userAgent); return (m ? 'Chromium ' + m[1] : navigator.userAgent.slice(0, 40)) + (/Tizen/.test(navigator.userAgent) ? ' (Tizen)' : ''); };
+
 // --- Host ---
 const codeTag = document.getElementById('codeTag'), pendBar = document.getElementById('pendBar');
 function netHost() {
@@ -3808,6 +3823,7 @@ function netHost() {
   const code = newCode();   // bei jedem Wechsel vom Startmenü ins Spiel ein neuer Code
   try { localStorage.setItem(CODE_KEY, code); } catch (e) {}
   NET.code = code; showCode(); hostPeer(); wakeLock();
+  netLog('Spielgerät: ' + uaShort() + ', WebRTC ' + (typeof RTCPeerConnection === 'function' ? 'da' : 'FEHLT') + (typeof RTCPeerConnection === 'function' && RTCPeerConnection.prototype.createDataChannel ? ', Datenkanäle da' : ', keine Datenkanäle'));
 }
 function hostPeer() {
   clearTimeout(NET.retryT);
@@ -3815,11 +3831,12 @@ function hostPeer() {
   if (NET.peer) try { NET.peer.destroy(); } catch (e) {}
   NET.status = 'wait'; showCode();
   const p = NET.peer = new Peer(PEER_PREFIX + NET.code, peerOpts());
-  p.on('open', () => { if (p !== NET.peer) return; NET.status = 'on'; NET.idTries = 0; showCode(); });
+  p.on('open', () => { if (p !== NET.peer) return; NET.status = 'on'; NET.idTries = 0; showCode(); netLog('Vermittlung verbunden (Code ' + NET.code + ')'); });
   p.on('connection', conn => hostConn(conn));
   p.on('disconnected', () => { if (p !== NET.peer || p.destroyed) return; NET.status = 'wait'; showCode(); clearTimeout(NET.retryT); NET.retryT = setTimeout(() => { try { p.reconnect(); } catch (e) { hostPeer(); } }, 1500); });
   p.on('error', err => {
     if (p !== NET.peer) return;
+    netLog('Vermittlung: Fehler ' + err.type + (err.message ? ' – ' + String(err.message).slice(0, 80) : ''));
     if (err.type === 'unavailable-id') {   // Code gerade belegt (z. B. zweiter Tab oder alte Sitzung): kurz warten, dann neuen Code nehmen
       if (++NET.idTries > 3) { NET.code = newCode(); NET.idTries = 0; try { localStorage.setItem(CODE_KEY, NET.code); } catch (e) {} if (lobbyRender) lobbyRender(); }
       clearTimeout(NET.retryT); NET.retryT = setTimeout(hostPeer, 2500); return;
@@ -3832,13 +3849,17 @@ function hostPeer() {
 }
 function hostConn(conn) {
   const cl = { conn, dc: null, cid: '', name: '', parts: null };
-  conn.on('open', () => {
+  netLog('Handy fragt an …'); const pc0 = conn.peerConnection; if (pc0) iceWatch(pc0, 'Spielgerät'); else netLog('keine WebRTC-Verbindung erzeugt');
+  setTimeout(() => { if (conn.open) return; const st = conn.peerConnection ? conn.peerConnection.iceConnectionState : '–';
+    netLog('Handy NICHT verbunden (ICE ' + st + ')'); NET.connFail = (NET.connFail || 0) + 1;
+    toast('📱 Ein Handy konnte nicht verbinden (ICE: ' + st + '). Gleiches WLAN? Details im Rennen-Menü.', 6000); }, 15000);
+  conn.on('open', () => { netLog('Handy verbunden');
     cl.dc = openRt(conn, d => hostRt(cl, d));
     const pc = conn.peerConnection; if (pc) pc.addEventListener('iceconnectionstatechange', () => { if (['failed', 'closed'].includes(pc.iceConnectionState)) hostDrop(cl); });
   });
   conn.on('data', d => recvCtl(cl, d, m => hostMsg(cl, m)));
   conn.on('close', () => hostDrop(cl));
-  conn.on('error', () => hostDrop(cl));
+  conn.on('error', e => { netLog('Handy-Verbindung: Fehler ' + ((e && (e.type || e.message)) || '')); hostDrop(cl); });
 }
 const netPlayer = cid => state.race.players.find(q => q.ctrl === 'net:' + cid);
 function freeColor(from = -1, self = null) {
@@ -4114,9 +4135,13 @@ function clientPeer() {
 }
 function clientConnect() {
   const conn = NET.conn = NET.peer.connect(PEER_PREFIX + NET.code, { reliable: true, serialization: 'raw' });
-  const to = setTimeout(() => { if (conn === NET.conn && !conn.open) { try { conn.close(); } catch (e) {} clientRetry(); } }, 9000);
+  if (conn.peerConnection) iceWatch(conn.peerConnection, 'Handy');
+  const to = setTimeout(() => { if (conn === NET.conn && !conn.open) {
+    const st = conn.peerConnection ? conn.peerConnection.iceConnectionState : '–'; NET.fails = (NET.fails || 0) + 1;
+    if (NET.fails >= 2) clientBanner('Die Verbindung zum Spielgerät klappt nicht (ICE: ' + st + '). Sind Handy und Spielgerät im selben WLAN? Ich versuche es weiter …');
+    try { conn.close(); } catch (e) {} clientRetry(); } }, 9000);
   conn.on('open', () => {
-    clearTimeout(to); if (conn !== NET.conn) return;
+    clearTimeout(to); if (conn !== NET.conn) return; NET.fails = 0; clientBanner(null);
     NET.everOpen = true; NET.dc = openRt(conn, clientRt);
     sendCtl(conn, { t: 'join', cid: NET.cid, name: NET.name, v: 1 });
     const pc = conn.peerConnection; if (pc) pc.addEventListener('iceconnectionstatechange', () => { if (conn === NET.conn && ['failed', 'closed'].includes(pc.iceConnectionState)) clientLost(); });
@@ -4751,7 +4776,7 @@ function tvTouch(a) {
 tvInit();
 // Samsung/Tizen: Seiten wechseln über die Hülle (sie lädt die Seite mit Schnittstelle und richtigem Stand)
 if (SHELL && typeof window.ObstacleShell.openPage === 'function') document.getElementById('hGuide').addEventListener('click', e => { e.preventDefault(); shellCall('openPage', 'anleitung.html'); });
-window.ObstacleRacer = { get race() { return race; }, passable, carFree, surfAt, readCtrl, raceEvent, ctrlOptions, openCtrlDialog, REC, TVC, tvKey, worldPoly, toScreen, stepCar, engVoice, engGear, openLobby, openSettings, showHelp, NET, SND, MUS, netKick, startRace, endRace, raceStep, renderRace, pieceGeom, passEnds, snapPiece, reverseRace, findJoins, FAIL, state, generateTrack, draw, save, attempt, params, prepare, syncPiece, countCurves };
+window.ObstacleRacer = { get race() { return race; }, get netlog() { return NETLOG; }, passable, carFree, surfAt, readCtrl, raceEvent, ctrlOptions, openCtrlDialog, REC, TVC, tvKey, worldPoly, toScreen, stepCar, engVoice, engGear, openLobby, openSettings, showHelp, NET, SND, MUS, netKick, startRace, endRace, raceStep, renderRace, pieceGeom, passEnds, snapPiece, reverseRace, findJoins, FAIL, state, generateTrack, draw, save, attempt, params, prepare, syncPiece, countCurves };
 }
 </script>
 </body>
