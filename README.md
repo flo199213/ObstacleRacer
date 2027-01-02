@@ -2,7 +2,7 @@
 
 > Zentrales Projektgedächtnis. Eine neue Session muss allein mit dieser Datei weiterarbeiten können.
 > Aufbau: erst **Arbeitsweise** (wie man hier baut, testet, veröffentlicht), dann **was das Spiel kann**, dann **wie es gebaut ist**,
-> am Ende **Entscheidungen, Versionen, offene Punkte**. Aktueller Stand: **Version 7.23** (2027-01-02).
+> am Ende **Entscheidungen, Versionen, offene Punkte**. Aktueller Stand: **Version 7.24** (2027-01-02).
 
 - Spielen im Browser: https://flo199213.github.io/ObstacleRacer/ (GitHub Pages, Branch `main`, Wurzelordner)
 - Vorschau als Artifact (am Handy testbar): https://claude.ai/artifact/9EKjEW1z5QpnULU2NFeeoe
@@ -68,6 +68,8 @@ Chromium < 80 verwirft dann das **ganze** Skript → schwarzes Bild mit leerem V
   `structuredClone`); `flat`/`flatMap` werden am Anfang von `index.html` nachgerüstet.
 - CSS: kein `inset` (top/right/bottom/left schreiben); vor jedes `clamp()`/`min()`/`max()` einen festen Ersatzwert
   (`font-size:22px;font-size:clamp(…)`), sonst fällt die Angabe weg. `gap` bei Flexbox fehlt unter Chromium 84 (nur Optik).
+  `conic-gradient` erst ab Chromium 69 → Ersatz aus `linear-gradient` davor (Zielflaggen-Streifen des Startmenüs). Unbekannte Pseudoklassen
+  wie `:focus-visible` (ab 86) nie mit anderen Selektoren in eine Liste schreiben – sonst fällt die ganze Regel weg (z. B. Hover am TV).
 - Fremdbibliotheken einmal herunterrechnen: `npx esbuild datei.js --target=chrome63 --minify --legal-comments=inline` (so bei `peerjs.min.js`, `jsQR.min.js`).
 - `python3 tools/make_manifest.py` warnt bei `??`, `?.` und `inset`.
 - Test mit alten Chromium-Versionen: Snapshots von `storage.googleapis.com/chromium-browser-snapshots/Linux_x64/<rev>/chrome-linux.zip`
@@ -82,7 +84,7 @@ nur als **allgemeine, abwärtskompatible Bausteine** (Tasten, Touch, Bluetooth L
 
 ---
 
-## 3. Funktionsumfang (Stand 7.23)
+## 3. Funktionsumfang (Stand 7.24)
 
 ### 3.1 Einrichten
 - **Plattform:** reine Browser-App, Hauptdatei `index.html` (Vanilla JS, Canvas 2D, keine Build-Schritte), läuft offline und am Handy.
@@ -243,7 +245,7 @@ Rennen, Handy und Steuerung. Einmaliger Stand (etwa Version 6.5); wird nicht aut
 | Android-Handy | `apps/android-phone/dist/ObstacleRacer-Android.apk` | 4 (App 4.0, versionCode 4) |
 | Windows 10/11 | `apps/windows/dist/ObstacleRacer.exe` (eine portable Datei) | 2 (Dateiversion 2.1.0) |
 | iPhone/iPad | nur auf einem Mac mit Xcode baubar | 2 |
-| Samsung Smart TV (Tizen ≥ 5.0, Chromium ≥ 63) | `apps/samsung-tv/dist/ObstacleRacer-SamsungTV-unsigniert.wgt` | Lader 1 |
+| Samsung Smart TV (Tizen ≥ 5.0, Chromium ≥ 63; läuft beim Nutzer) | `apps/samsung-tv/dist/ObstacleRacer-SamsungTV-unsigniert.wgt` | Lader 1 |
 
 - Leere Hülle im Vollbild; beim Start höchstens 4 s Update-Prüfung gegen GitHub Pages (nur geänderte Dateien), offline mitgelieferte Kopie.
   Dauert ein Update länger, gilt es beim nächsten Start („Update bereit – jetzt neu starten“).
@@ -510,6 +512,7 @@ ESP: `Kraft·(Mitte − Winkel/max) − Dämpfung·Lenkgeschwindigkeit + Rubbeln
 | 7.14 | Schießen/Öl/Geschenke/Dreher, App-Empfehlung, iOS-Hülle 2 (Vibration) |
 | 7.15 | Joysticks wirklich Standard (`cmode2`), Android-Hülle 4 (Vibration), Wiesen teilen statt entfernen |
 | 7.16–7.16.1 | „Falsche Richtung“ am Handy, Handy-Vibration stärker, Vibrationsschalter wieder entfernt |
+| 7.24 | Zielflaggen-Streifen und Hover auf älteren Fernsehern (Ersatz für conic-gradient, :focus-visible getrennt) |
 | 7.23 | Läuft auf älteren Fernsehern (Samsung Tizen 5/6, Chromium 63–79): kein `??`, CSS-Ersatzwerte, PeerJS/jsQR herabgerechnet, Warnung in `make_manifest.py` |
 | 7.22 | Zufallswinkel ±2° beim Abprallen, Standardwerte Boxenstopp 1 s / Totalschaden 3 s |
 | 7.21 | Eingeschränkt = ±30°, normal = max. Winkel des Lenkrads; `lenkrad.html` zeigt/stellt die Lenkung ein und protokolliert jeden Tastendruck |

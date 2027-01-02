@@ -29,7 +29,7 @@ body.proj.mhide #cv{cursor:none}
 .menu button.it{display:block;width:100%;min-height:46px;font:600 17px/1.2 inherit;font-family:inherit;padding:11px 14px;background:none;border:0;
   color:#fff;text-align:left;border-radius:9px;cursor:pointer}
 .menu button.it small{display:block;font-weight:400;font-size:13px;color:#aaa;margin-top:2px}
-.menu button.it:hover,.menu button.it:focus-visible{background:#2a2a31;outline:none}
+.menu button.it:hover{background:#2a2a31;outline:none}.menu button.it:focus-visible{background:#2a2a31;outline:none}
 .menu button.it:active{background:#3a3a44}
 .menu button.it.danger{color:#ff6b6b}
 .menu .sep{height:2px;background:#333;margin:4px 8px}
@@ -78,7 +78,7 @@ html.shell .racebtn.fsbtn{display:none!important}
 #sndBtn{width:44px;height:44px;min-height:0}   /* Grundgröße; im Rennen setzt placeRaceBtn() die Maße */
 .racebtn.fsbtn{left:auto;right:calc(10px + var(--sar,0px));top:calc(10px + var(--sat,0px));width:44px;height:44px;min-height:0;z-index:31;font-size:20px;box-shadow:3px 3px 0 #ffd23f;transition:opacity .2s}
 body.proj .racebtn.fsbtn{opacity:.28}
-body.proj .racebtn.fsbtn:hover,body.proj .racebtn.fsbtn:focus-visible{opacity:1}
+body.proj .racebtn.fsbtn:hover{opacity:1}body.proj .racebtn.fsbtn:focus-visible{opacity:1}
 .racebtn.stop{background:#16161a;color:#fff;border-color:#fff;box-shadow:4px 4px 0 #ffd23f;font-size:18px}
 .lobby{width:400px;width:min(400px,calc(100vw - 16px))}
 .lobby .sec{font:400 19px/1 Bangers,Impact,sans-serif;letter-spacing:.5px;color:#ffd23f;margin:10px 10px 6px;display:flex;align-items:center;gap:8px}
@@ -112,7 +112,7 @@ body.proj .racebtn.fsbtn:hover,body.proj .racebtn.fsbtn:focus-visible{opacity:1}
 /* Startmenü */
 .home{position:fixed;top:0;right:0;bottom:0;left:0;z-index:30;display:flex;align-items:center;justify-content:center;padding:16px 16px 16px 16px;padding:max(16px,var(--sat,0px)) max(16px,var(--sar,0px)) max(16px,var(--sab,0px)) max(16px,var(--sal,0px));overflow:auto;
   background:radial-gradient(circle at 1px 1px,rgba(255,210,63,.13) 1.4px,transparent 1.6px) 0 0/14px 14px,#000}
-.home::before,.home::after{content:"";position:fixed;left:0;right:0;height:18px;background:repeating-conic-gradient(#fff 0 25%,#111 0 50%) 0 0/18px 18px}
+.home::before,.home::after{content:"";position:fixed;left:0;right:0;height:18px;background:linear-gradient(45deg,#111 25%,transparent 25%,transparent 75%,#111 75%) 0 0/18px 18px,linear-gradient(45deg,#111 25%,#fff 25%,#fff 75%,#111 75%) 9px 9px/18px 18px;background:repeating-conic-gradient(#fff 0 25%,#111 0 50%) 0 0/18px 18px}   /* Ersatz ohne conic-gradient (erst ab Chromium 69) */
 .home::before{top:0}.home::after{bottom:0}
 .hcard{width:460px;width:min(460px,100%);text-align:center}
 .logo{display:flex;flex-direction:column;align-items:center;line-height:.86;transform:rotate(-4deg);margin:10px 0 14px}
